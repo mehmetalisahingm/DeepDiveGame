@@ -212,16 +212,39 @@ namespace DeepDive.Trip
                 Quaternion.Euler(0f, BoatYaw.Value, 0f));
         }
 
+        // #327: a HUD with no controls that IMGUI called for layout, repaint and every input event, formatting its lines
+        // each time (0.7 KB of garbage a frame in the world profile). It now skips the layout pass, draws on repaint only
+        // and formats a line only when what it says changes. Same boxes, same text.
+        private string phaseLine, seatLine, refusedLine;
+        private (byte Phase, int Seated) phaseShown = (byte.MaxValue, -1);
+        private (FixedString32Bytes Seat, bool Owner) seatShown;
+        private FixedString32Bytes refusedShown;
+
         private void OnGUI()
         {
             if (!IsSpawned || !IsOwner) return;
+            useGUILayout = false;
+            if (Event.current.type != EventType.Repaint) return;
             var phase = (BoatTripPhase)Phase.Value;
-            GUI.Box(new Rect(20, 306, 300, 24), $"SANDAL: {phase} ({SeatedCount.Value}/4)");
+            if (phaseLine == null || phaseShown != (Phase.Value, SeatedCount.Value))
+            { phaseShown = (Phase.Value, SeatedCount.Value); phaseLine = $"SANDAL: {phase} ({SeatedCount.Value}/4)"; }
+            GUI.Box(new Rect(20, 306, 300, 24), phaseLine);
             if (IsSeated)
-                GUI.Box(new Rect(20, 334, 300, 24), $"KOLTUK: {MySeatId.Value}" + (AmOwner.Value ? " (SEFER SORUMLUSU)" : string.Empty));
+            {
+                if (seatLine == null || seatShown.Seat != MySeatId.Value || seatShown.Owner != AmOwner.Value)
+                {
+                    seatShown = (MySeatId.Value, AmOwner.Value);
+                    seatLine = $"KOLTUK: {MySeatId.Value}" + (AmOwner.Value ? " (SEFER SORUMLUSU)" : string.Empty);
+                }
+                GUI.Box(new Rect(20, 334, 300, 24), seatLine);
+            }
             GUI.Box(new Rect(20, 362, 300, 24), "B: bin | G: in | O: rotaya cik | R: donus");
             if (LastRequestId.Value > 0 && !LastAccepted.Value)
-                GUI.Box(new Rect(20, 390, 300, 24), $"SANDAL RED: {LastReasonCode.Value}");
+            {
+                if (refusedLine == null || refusedShown != LastReasonCode.Value)
+                { refusedShown = LastReasonCode.Value; refusedLine = $"SANDAL RED: {LastReasonCode.Value}"; }
+                GUI.Box(new Rect(20, 390, 300, 24), refusedLine);
+            }
             if (WindyDay.Value && phase == BoatTripPhase.Docked)
                 GUI.Box(new Rect(20, 418, 440, 24), "RUZGAR: DERIN ROTA KAPALI - DONUS HER ZAMAN ACIK");
         }
