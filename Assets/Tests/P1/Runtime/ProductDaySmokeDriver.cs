@@ -43,7 +43,8 @@ namespace DeepDive.P1.Lab
             public int westShoreWalks;
             public float westShoreHighestY;
             public int shoreRampWalks;
-            public float shoreRampLowestY;
+            public float shoreRampLowestY, shoreRampNightAtTop;
+            public bool shoreRampHullPresent;
             public List<string> shoreRampFrames = new List<string>();
             public bool cameraHudRecording, cameraHudTimerAdvanced, cameraHudStopped;
             public bool cameraAutomaticLimit;
@@ -370,6 +371,7 @@ namespace DeepDive.P1.Lab
         }
         private void Tick()
         {
+            if (ShoreRampWalk) ShoreRampMaybeRestore();
             if ((step == 1 || step == 2 || step == 3 || step == 5 || step == 6 || step == 8 || step == 9 || step == 13) && Time.realtimeSinceStartup < moveAfter)
             { Stop(); return; }
             switch (step)
@@ -397,7 +399,7 @@ namespace DeepDive.P1.Lab
                     if (StoreStreetWalk && substep == 0 && !StoreStreetTick()) return;
                     if (EastCourtWalk && substep == 0 && !EastCourtTick()) return;
                     if (WestShoreWalkOn && substep == 0 && !WestShoreTick()) return;
-                    if (ShoreRampWalk && substep == 0 && !ShoreRampTick()) return;
+                    if (ShoreRampWalk && !ShoreRampAfterRepair && substep == 0 && !ShoreRampTick()) return;
                     if (substep == 0 && !(RepairPurchase && purchaseHomeExited))
                     {
                         if (route == null) SetRoute(Outward());
@@ -438,7 +440,10 @@ namespace DeepDive.P1.Lab
                     if(ActionVideo && local.GetComponent<PlayerActionView>().ActiveKind==PlayerVisualAction.Disembark)return;
                     localDone = true; break;
                 case 12: NoteTripBoarding(); TripBack(); break;
-                case 13: NoteTripBoarding(); TripNightClock(false); HomePc(); break;
+                case 13:
+                    NoteTripBoarding(); TripNightClock(false);
+                    if (ShoreRampWalk && ShoreRampAfterRepair && !shoreRampDone && !ShoreRampTick()) return;
+                    HomePc(); break;
                 case 14: Sleep(); break;
                 case 15: Snapshot(); localDone = report.income > 0 || HabitatHunt; break;
             }
@@ -926,9 +931,10 @@ namespace DeepDive.P1.Lab
         }
         private void HomePc()
         {
+            // #323: the after-repair shore walk already ends in the square (0, -24), single file; go home from there.
             if (route == null) SetRoute(new[] { P(9f, -9f), P(9f, -12.5f), P(0f, -12.5f), P(0f, -16f),
                 P(0f, -24f), P(0f, -36f), ContinuousTownLayout.HomeRig.Door, H(4.95f, 5f),
-                H(4.95f, -2.5f), H(2f + report.slot * 0.8f, -2.4f) });
+                H(4.95f, -2.5f), H(2f + report.slot * 0.8f, -2.4f) }.Skip(ShoreRampWalk && ShoreRampAfterRepair ? 5 : 0));
             if (!Follow()) return;
             Stop();
             if (!HomePcView.PanelOpen) return;
