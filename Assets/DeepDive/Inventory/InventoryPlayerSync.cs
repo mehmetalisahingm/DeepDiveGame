@@ -48,12 +48,24 @@ namespace DeepDive.Inventory
 
         // Own on-screen readout, separate from NetworkPlayer's O2/health/action boxes so this
         // module does not need to edit that file to show bag state.
+        // #327: a HUD with no controls that IMGUI called for layout, repaint and every input event, formatting its line each
+        // time (0.6-0.9 KB of garbage a frame). It now skips the layout pass, draws on repaint only and formats the line only
+        // when the bag changes. Same boxes, same text.
+        private string bagLine;
+        private (int Grams, int Items) bagShown = (int.MinValue, 0);
+
         private void OnGUI()
         {
             if (!IsSpawned || !IsOwner) return;
-            var ratio = Mathf.Clamp01(BagWeightGrams.Value / (float)InventoryManager.CapacityGrams);
-            GUI.Box(new Rect(20, 110, 230, 24),
-                $"BAG {BagWeightGrams.Value}/{InventoryManager.CapacityGrams}g x{BagItemCount.Value} ({ratio * 100f:0}%)");
+            useGUILayout = false;
+            if (Event.current.type != EventType.Repaint) return;
+            if (bagLine == null || bagShown != (BagWeightGrams.Value, BagItemCount.Value))
+            {
+                bagShown = (BagWeightGrams.Value, BagItemCount.Value);
+                var ratio = Mathf.Clamp01(BagWeightGrams.Value / (float)InventoryManager.CapacityGrams);
+                bagLine = $"BAG {BagWeightGrams.Value}/{InventoryManager.CapacityGrams}g x{BagItemCount.Value} ({ratio * 100f:0}%)";
+            }
+            GUI.Box(new Rect(20, 110, 230, 24), bagLine);
             if (SafelyReturned.Value)
                 GUI.Box(new Rect(20, 138, 230, 24), "SAFE - CATCH SECURED FOR RETURN");
         }
