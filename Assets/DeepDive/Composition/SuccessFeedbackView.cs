@@ -69,6 +69,9 @@ namespace DeepDive.Composition
         private void OnGUI()
         {
             if (!Visible || (sync != null && !sync.IsOwner)) return;   // (no sync: the look probe shows a card without a network)
+            // #327: drawing only, no controls: skip the layout pass and every non-repaint event.
+            useGUILayout = false;
+            if (Event.current.type != EventType.Repaint) return;
             Styles();
             var age = Time.unscaledTime - shownAt;
             var fade = Mathf.Clamp01((until - Time.unscaledTime) / 0.6f);

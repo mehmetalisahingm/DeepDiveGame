@@ -1,0 +1,660 @@
+{
+ "note": "Real Windows player processes, tools/Test-P46-ProductDay.ps1, silent. before = unchanged integration bc6f6db; after = this branch (per-slot beach waypoint + -TripNight labelled 22:00 clock fixture for the trip). Boardings/disembarks per process: out at the pier end, back aboard at the anchorage, off at the anchorage to dive, off at the pier.",
+ "before": [
+  {
+   "label": "day-4p-1",
+   "result": "FAIL",
+   "run": "P46-product-20261129-150210-610-4",
+   "players": [
+    {
+     "passed": false,
+     "tripPhases": [],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": "Timeout step=5 sub=0 waypoint=0 position=(8.90, 8.48, -12.81)"
+    },
+    {
+     "passed": false,
+     "tripPhases": [],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": "Timeout step=5 sub=0 waypoint=4 position=(1.94, 5.33, -4.04)"
+    },
+    {
+     "passed": false,
+     "tripPhases": [],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": "Timeout step=5 sub=0 waypoint=0 position=(9.08, 8.48, -12.07)"
+    },
+    {
+     "passed": false,
+     "tripPhases": [],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": "Timeout step=5 sub=0 waypoint=0 position=(9.21, 8.48, -11.29)"
+    }
+   ]
+  },
+  {
+   "label": "day-4p-2",
+   "result": "PASS",
+   "run": "P46-product-20261129-150647-147-4",
+   "players": [
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "day-4p-3",
+   "result": "FAIL",
+   "run": "P46-product-20261129-151149-573-4",
+   "players": [
+    {
+     "passed": false,
+     "tripPhases": [],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": "Timeout step=5 sub=0 waypoint=0 position=(8.89, 8.48, -12.82)"
+    },
+    {
+     "passed": false,
+     "tripPhases": [],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": "Timeout step=5 sub=0 waypoint=4 position=(1.93, 5.33, -4.04)"
+    },
+    {
+     "passed": false,
+     "tripPhases": [],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": "Timeout step=5 sub=0 waypoint=0 position=(9.09, 8.48, -12.08)"
+    },
+    {
+     "passed": false,
+     "tripPhases": [],
+     "tripBoardings": null,
+     "tripDisembarks": null,
+     "tripSeatedTogether": null,
+     "tripNightAtBoard": null,
+     "tripNightAtDisembark": null,
+     "failure": "Timeout step=5 sub=0 waypoint=0 position=(8.37, 8.48, -12.24)"
+    }
+   ]
+  }
+ ],
+ "after": [
+  {
+   "label": "day-4p-1",
+   "result": "PASS",
+   "run": "P46-product-20261129-152009-290-4",
+   "players": [
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "day-4p-2",
+   "result": "PASS",
+   "run": "P46-product-20261129-152514-885-4",
+   "players": [
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "day-4p-3",
+   "result": "PASS",
+   "run": "P46-product-20261129-153025-773-4",
+   "players": [
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "night-4p-1",
+   "result": "PASS",
+   "run": "P46-product-20261129-153527-037-4",
+   "players": [
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "night-4p-2",
+   "result": "PASS",
+   "run": "P46-product-20261129-154028-574-4",
+   "players": [
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "night-4p-3",
+   "result": "PASS",
+   "run": "P46-product-20261129-154528-929-4",
+   "players": [
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 4,
+     "tripNightAtBoard": 1.0,
+     "tripNightAtDisembark": 1.0,
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "day-2p",
+   "result": "PASS",
+   "run": "P46-product-20261129-155029-780-2",
+   "players": [
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 2,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 2,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "day-1p",
+   "result": "PASS",
+   "run": "P46-product-20261129-155508-252-1",
+   "players": [
+    {
+     "passed": true,
+     "tripPhases": [
+      "Docked",
+      "Outbound",
+      "Anchored",
+      "Inbound",
+      "Docked"
+     ],
+     "tripBoardings": 2,
+     "tripDisembarks": 2,
+     "tripSeatedTogether": 1,
+     "tripNightAtBoard": 0.0,
+     "tripNightAtDisembark": 0.0,
+     "failure": ""
+    }
+   ]
+  }
+ ]
+}

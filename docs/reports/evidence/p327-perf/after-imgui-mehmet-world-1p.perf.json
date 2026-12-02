@@ -1,0 +1,224 @@
+{
+    "build": "0.0.0-p0",
+    "unity": "6000.3.23f1",
+    "device": "Victus by HP Gaming Laptop 15-fa1xxx (HP)",
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13700H",
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "graphicsApi": "Direct3D11",
+    "resolution": "1280x720",
+    "quality": "Ultra",
+    "cpuCores": 20,
+    "systemMemoryMb": 16024,
+    "gpuMemoryMb": 7956,
+    "vSyncCount": 0,
+    "targetFrameRate": -1,
+    "players": 0,
+    "uncapped": true,
+    "developmentBuild": true,
+    "counterGcAlloc": true,
+    "counterMainThread": true,
+    "counterRenderThread": true,
+    "counterGpu": true,
+    "seconds": 88.16215515136719,
+    "loadingSeconds": 9.41045093536377,
+    "monoUsedMb": 6.171875,
+    "totalAllocatedMb": 380.90264892578127,
+    "totalReservedMb": 478.33203125,
+    "buckets": [
+        {
+            "key": "Coast/day",
+            "frames": 1010,
+            "over33": 0,
+            "over50": 0,
+            "gcCollections": 17,
+            "p50": 7.945202350616455,
+            "p95": 13.739498138427735,
+            "p99": 16.822498321533204,
+            "max": 25.42439842224121,
+            "mean": 8.5296049118042,
+            "allocKbPerFrame": 5.073267459869385,
+            "gcAllocKbPerFrame": 14.1769380569458,
+            "mainThreadMs": 8.392061233520508,
+            "renderThreadMs": 1.9888917207717896,
+            "gpuMs": 1.5692039728164673
+        },
+        {
+            "key": "Dock/day",
+            "frames": 700,
+            "over33": 0,
+            "over50": 0,
+            "gcCollections": 12,
+            "p50": 7.273398399353027,
+            "p95": 12.796995162963868,
+            "p99": 16.078201293945314,
+            "max": 28.240001678466798,
+            "mean": 8.002484321594239,
+            "allocKbPerFrame": 4.971428394317627,
+            "gcAllocKbPerFrame": 15.458833694458008,
+            "mainThreadMs": 7.921717643737793,
+            "renderThreadMs": 1.8386095762252808,
+            "gpuMs": 1.382438063621521
+        },
+        {
+            "key": "Home/day",
+            "frames": 1803,
+            "over33": 16,
+            "over50": 12,
+            "gcCollections": 32,
+            "p50": 7.12349796295166,
+            "p95": 13.995400428771973,
+            "p99": 30.797697067260743,
+            "max": 520.516845703125,
+            "mean": 8.685041427612305,
+            "allocKbPerFrame": 5.200222015380859,
+            "gcAllocKbPerFrame": 14.699342727661133,
+            "mainThreadMs": 7.940292835235596,
+            "renderThreadMs": 1.8825674057006837,
+            "gpuMs": 1.1670482158660889
+        },
+        {
+            "key": "noPlayer",
+            "frames": 1,
+            "over33": 1,
+            "over50": 1,
+            "gcCollections": 0,
+            "p50": 332.74761962890627,
+            "p95": 332.74761962890627,
+            "p99": 332.74761962890627,
+            "max": 332.74761962890627,
+            "mean": 332.74761962890627,
+            "allocKbPerFrame": 52.0,
+            "gcAllocKbPerFrame": 75.8701171875,
+            "mainThreadMs": 326.67999267578127,
+            "renderThreadMs": 8.111100196838379,
+            "gpuMs": 10.7325439453125
+        },
+        {
+            "key": "Sea/day",
+            "frames": 457,
+            "over33": 1,
+            "over50": 0,
+            "gcCollections": 8,
+            "p50": 9.543296813964844,
+            "p95": 17.394203186035158,
+            "p99": 23.569700241088868,
+            "max": 35.70630645751953,
+            "mean": 10.358972549438477,
+            "allocKbPerFrame": 6.1269145011901859,
+            "gcAllocKbPerFrame": 13.856009483337403,
+            "mainThreadMs": 10.248459815979004,
+            "renderThreadMs": 2.5528018474578859,
+            "gpuMs": 1.8882761001586915
+        },
+        {
+            "key": "Town/day",
+            "frames": 5656,
+            "over33": 1,
+            "over50": 0,
+            "gcCollections": 105,
+            "p50": 7.104903221130371,
+            "p95": 12.66650390625,
+            "p99": 18.020896911621095,
+            "max": 43.65410232543945,
+            "mean": 7.727569103240967,
+            "allocKbPerFrame": 5.803394794464111,
+            "gcAllocKbPerFrame": 15.832393646240235,
+            "mainThreadMs": 7.599480628967285,
+            "renderThreadMs": 1.850690484046936,
+            "gpuMs": 1.1755146980285645
+        }
+    ],
+    "hitches": [
+        {
+            "time": 85.998046875,
+            "ms": 51.41960144042969,
+            "key": "Home/day",
+            "position": "(-3.4, 8.5, -47.6)",
+            "gc": false
+        },
+        {
+            "time": 86.20968627929688,
+            "ms": 50.739200592041019,
+            "key": "Home/day",
+            "position": "(-3.4, 8.5, -47.6)",
+            "gc": false
+        },
+        {
+            "time": 86.28450775146485,
+            "ms": 86.99510192871094,
+            "key": "Home/day",
+            "position": "(-3.4, 8.5, -47.6)",
+            "gc": false
+        },
+        {
+            "time": 86.39393615722656,
+            "ms": 82.88689422607422,
+            "key": "Home/day",
+            "position": "(-3.4, 8.5, -47.6)",
+            "gc": false
+        },
+        {
+            "time": 86.44780731201172,
+            "ms": 63.9253044128418,
+            "key": "Home/day",
+            "position": "(-3.4, 8.5, -47.6)",
+            "gc": false
+        },
+        {
+            "time": 86.53562927246094,
+            "ms": 70.68159484863281,
+            "key": "Home/day",
+            "position": "(-3.4, 8.5, -47.6)",
+            "gc": false
+        },
+        {
+            "time": 86.60690307617188,
+            "ms": 104.65199279785156,
+            "key": "Home/day",
+            "position": "(-3.4, 8.5, -47.6)",
+            "gc": false
+        },
+        {
+            "time": 86.94532012939453,
+            "ms": 77.32099914550781,
+            "key": "Home/day",
+            "position": "(-1.5, 8.4, -49.5)",
+            "gc": false
+        },
+        {
+            "time": 87.45960998535156,
+            "ms": 326.6907958984375,
+            "key": "Home/day",
+            "position": "(-1.5, 8.5, -49.5)",
+            "gc": false
+        },
+        {
+            "time": 87.60897064208985,
+            "ms": 520.516845703125,
+            "key": "Home/day",
+            "position": "(-1.5, 8.5, -49.5)",
+            "gc": true
+        },
+        {
+            "time": 87.69530487060547,
+            "ms": 119.93390655517578,
+            "key": "Home/day",
+            "position": "(-1.5, 8.5, -49.5)",
+            "gc": false
+        },
+        {
+            "time": 87.78141784667969,
+            "ms": 100.64610290527344,
+            "key": "Home/day",
+            "position": "(-1.5, 8.5, -49.5)",
+            "gc": false
+        },
+        {
+            "time": 88.1364517211914,
+            "ms": 332.74761962890627,
+            "key": "noPlayer",
+            "position": "(0.0, 0.0, 0.0)",
+            "gc": false
+        }
+    ]
+}
