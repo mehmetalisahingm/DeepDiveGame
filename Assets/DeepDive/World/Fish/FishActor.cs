@@ -42,7 +42,6 @@ namespace DeepDive.World
         // #311: the host's live fish, so a schooling fish can find its mates without a scene search every step.
         private static readonly List<FishActor> Live = new List<FishActor>();
         private readonly List<Vector3> mates = new List<Vector3>();
-        private readonly Collider[] threatBuffer = new Collider[16];
 
         private FishHealth state;
         private FishMotion motion;
@@ -274,18 +273,35 @@ namespace DeepDive.World
 
         // Divers are found by their CharacterController rather than by Mehmet's NetworkPlayer
         // type, so World does not reach into another module's gameplay classes to see them.
+        // #327: every fish swept every collider within its flee radius each physics step (sea bed, rocks, reef) and walked
+        // up each one's parents looking for a diver: the costliest game script on the main thread in the world profile.
+        // The divers are the scene's few CharacterControllers, gathered once a frame for all fish; a diver counts when the
+        // nearest point of its capsule is inside the radius, as with the overlap query. The 16-slot overlap buffer could
+        // also fill with scenery in the reef and miss a diver altogether; this list cannot.
+        private static CharacterController[] divers = new CharacterController[0];
+        private static int diversFrame = -1;
+
+        private static CharacterController[] Divers()
+        {
+            if (diversFrame != Time.frameCount)
+            {
+                diversFrame = Time.frameCount;
+                divers = FindObjectsByType<CharacterController>(FindObjectsSortMode.None);
+            }
+            return divers;
+        }
+
         private void GatherThreats()
         {
             threats.Clear();
             if (tuning.FleeRadius <= 0f) return;
-            var count = Physics.OverlapSphereNonAlloc(transform.position, tuning.FleeRadius,
-                threatBuffer, threatLayers, QueryTriggerInteraction.Ignore);
-            for (var i = 0; i < count; i++)
+            var position = transform.position;
+            var radiusSq = tuning.FleeRadius * tuning.FleeRadius;
+            foreach (var diver in Divers())
             {
-                var hit = threatBuffer[i];
-                if (hit == null) continue;
-                var diver = hit.GetComponentInParent<CharacterController>();
-                if (diver == null) continue;
+                if (diver == null || !diver.enabled || !diver.gameObject.activeInHierarchy) continue;
+                if ((threatLayers.value & (1 << diver.gameObject.layer)) == 0) continue;
+                if ((diver.ClosestPoint(position) - position).sqrMagnitude > radiusSq) continue;
                 threats.Add(diver.transform.position);
             }
         }
