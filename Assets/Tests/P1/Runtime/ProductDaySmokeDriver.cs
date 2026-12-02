@@ -43,7 +43,8 @@ namespace DeepDive.P1.Lab
             public int westShoreWalks;
             public float westShoreHighestY;
             public int shoreRampWalks;
-            public float shoreRampLowestY;
+            public float shoreRampLowestY, shoreRampNightAtTop;
+            public bool shoreRampHullPresent;
             public List<string> shoreRampFrames = new List<string>();
             public bool cameraHudRecording, cameraHudTimerAdvanced, cameraHudStopped;
             public bool cameraAutomaticLimit;
@@ -85,6 +86,9 @@ namespace DeepDive.P1.Lab
             public string oceanGpu="";
             public List<MotionSample> motionSamples=new List<MotionSample>();
             public List<string> trace = new List<string>(), tripPhases = new List<string>();
+            // #326: boat boarding/disembarking as this process saw it, and its own sky at those moments.
+            public int tripBoardings, tripDisembarks, tripSeatedTogether;
+            public float tripNightAtBoard, tripNightAtDisembark;
             public List<ulong> fishIds = new List<ulong>();
             public List<ulong> primaryFishIds = new List<ulong>();
             public List<string> fullyPopulatedDives = new List<string>();
@@ -367,6 +371,7 @@ namespace DeepDive.P1.Lab
         }
         private void Tick()
         {
+            if (ShoreRampWalk) ShoreRampMaybeRestore();
             if ((step == 1 || step == 2 || step == 3 || step == 5 || step == 6 || step == 8 || step == 9 || step == 13) && Time.realtimeSinceStartup < moveAfter)
             { Stop(); return; }
             switch (step)
@@ -394,7 +399,7 @@ namespace DeepDive.P1.Lab
                     if (StoreStreetWalk && substep == 0 && !StoreStreetTick()) return;
                     if (EastCourtWalk && substep == 0 && !EastCourtTick()) return;
                     if (WestShoreWalkOn && substep == 0 && !WestShoreTick()) return;
-                    if (ShoreRampWalk && substep == 0 && !ShoreRampTick()) return;
+                    if (ShoreRampWalk && !ShoreRampAfterRepair && substep == 0 && !ShoreRampTick()) return;
                     if (substep == 0 && !(RepairPurchase && purchaseHomeExited))
                     {
                         if (route == null) SetRoute(Outward());
@@ -425,15 +430,20 @@ namespace DeepDive.P1.Lab
                     Record(); break;
                 case 10:
                     if (GuestCameraLimit) { GuestCameraProof(); return; }
+                    TripNightClock(true); NoteTripBoarding();
                     TripOut(); break;
                 case 11:
+                    NoteTripBoarding();
                     Stop();
                     if(ActionVideo&&!Host&&ActionWorker!=null)Aim(ActionWorker.GetComponent<PlayerActionView>().ActionFocus);
                     if (trip.IsSeated) { Act(trip.RequestDisembarkLocal); return; }
                     if(ActionVideo && local.GetComponent<PlayerActionView>().ActiveKind==PlayerVisualAction.Disembark)return;
                     localDone = true; break;
-                case 12: TripBack(); break;
-                case 13: HomePc(); break;
+                case 12: NoteTripBoarding(); TripBack(); break;
+                case 13:
+                    NoteTripBoarding(); TripNightClock(false);
+                    if (ShoreRampWalk && ShoreRampAfterRepair && !shoreRampDone && !ShoreRampTick()) return;
+                    HomePc(); break;
                 case 14: Sleep(); break;
                 case 15: Snapshot(); localDone = report.income > 0 || HabitatHunt; break;
             }
@@ -570,12 +580,17 @@ namespace DeepDive.P1.Lab
             Aim(target + Vector3.up * 0.3f);
             if (Settled()) Act(local.SubmitPickupLocal);
         }
+        // #326: the host back from town and the guests off the ledge all made for (9, -12.5) before the wade, and three of
+        // them could lock there, each needing to get within 0.3 m of it (4p product day, step 5, 2 of 3 runs on 29 Nov).
+        // Each slot now has its own point on the sand, 0.8 m apart.
+        private static Vector3 BeachLane(int slot) => P(7.6f + slot * 0.8f, -12.6f);
+
         private void WaitInWater()
         {
             // Guests reach the wade together with the host, so each takes its own entry point east of the host's
             // (-6.5) entry and shore hold (-7.6) instead of all pressing on one waypoint (#188; 4p jam 29 Oct, #155).
             var entryX = -6.5f + report.slot * 0.9f;
-            if (route == null) SetRoute(new[] { P(9f, -12.5f), P(-6.5f, -11.2f), new Vector3(entryX, 6f, -5f),
+            if (route == null) SetRoute(new[] { BeachLane(report.slot), P(-6.5f, -11.2f), new Vector3(entryX, 6f, -5f),
                 new Vector3(1f + report.slot * 1.2f, 5.3f, -4f) });
             localDone = Follow(true);
         }
@@ -594,7 +609,7 @@ namespace DeepDive.P1.Lab
             {
                 if (route == null)
                 {
-                    var approach=new List<Vector3>{P(9f,-12.5f),P(-6.5f,-11.2f),new Vector3(-6.5f,6f,-5f)};
+                    var approach=new List<Vector3>{BeachLane(report.slot),P(-6.5f,-11.2f),new Vector3(-6.5f,6f,-5f)};
                     // Cross the wade's north toe before descending to a catch. CI's ordinary
                     // two-player hunt hit the same solid fill as the video crew's first run.
                     approach.Add(new Vector3(-6.5f,6f,0));approach.Add(new Vector3(-6.5f,4f,2));
@@ -916,9 +931,10 @@ namespace DeepDive.P1.Lab
         }
         private void HomePc()
         {
+            // #323: the after-repair shore walk already ends in the square (0, -24), single file; go home from there.
             if (route == null) SetRoute(new[] { P(9f, -9f), P(9f, -12.5f), P(0f, -12.5f), P(0f, -16f),
                 P(0f, -24f), P(0f, -36f), ContinuousTownLayout.HomeRig.Door, H(4.95f, 5f),
-                H(4.95f, -2.5f), H(2f + report.slot * 0.8f, -2.4f) });
+                H(4.95f, -2.5f), H(2f + report.slot * 0.8f, -2.4f) }.Skip(ShoreRampWalk && ShoreRampAfterRepair ? 5 : 0));
             if (!Follow()) return;
             Stop();
             if (!HomePcView.PanelOpen) return;

@@ -1,0 +1,355 @@
+{
+ "note": "Real Windows player processes, tools/Test-P46-ProductDay.ps1 -ShoreRamp, silent. hull = the unrepaired hull collider present when the walk started (BoatRepairNetworkBinding.Blocking); nightTop = this process's own SharedDaylight.Night() at its landing shot; lowY = lowest feet over the apron/ramp join (0 = never inside that box, e.g. the 4th player on the before-repair x 6.6 lane).",
+ "runs": [
+  {
+   "label": "night-4p-render",
+   "result": "PASS",
+   "run": "P46-product-20261201-133546-759-4",
+   "players": [
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": true,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 8.401427268981934,
+     "shoreRampFrames": [
+      "start hull=True night=0,00 afterRepair=False",
+      "shot 1 from=(6.31, 8.48, -14.92) walker=none",
+      "shot 2 from=(8.06, 8.48, -9.75) walker=client1 at=(6.61, 8.46, -10.87)",
+      "back allUp=True waited=6,8"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": true,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 8.380279541015625,
+     "shoreRampFrames": [
+      "start hull=True night=1,00 afterRepair=False",
+      "shot 1 from=(7.24, 8.48, -14.91) walker=none",
+      "shot 2 from=(8.85, 8.48, -9.01) walker=client3 at=(6.63, 8.45, -10.86)",
+      "back allUp=True waited=0,0"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": true,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 8.356550216674805,
+     "shoreRampFrames": [
+      "start hull=True night=1,00 afterRepair=False",
+      "shot 1 from=(8.14, 8.48, -14.93) walker=client1 at=(6.61, 8.46, -10.87)",
+      "shot 2 from=(7.87, 8.48, -8.61) walker=client3 at=(6.63, 8.45, -10.86)",
+      "back allUp=True waited=0,0"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": true,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 0.0,
+     "shoreRampFrames": [
+      "start hull=True night=1,00 afterRepair=False",
+      "shot 1 from=(9.04, 8.48, -14.91) walker=none",
+      "shot 2 from=(10.04, 8.48, -10.42) walker=none",
+      "back allUp=False waited=25,0"
+     ],
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "night-4p",
+   "result": "PASS",
+   "run": "P46-product-20261201-134151-912-4",
+   "players": [
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": true,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 8.401483535766602,
+     "shoreRampFrames": [
+      "start hull=True night=0,00 afterRepair=False",
+      "shot 1 from=(6.31, 8.48, -14.92) walker=none",
+      "shot 2 from=(8.06, 8.48, -9.75) walker=client1 at=(6.61, 8.46, -10.87)",
+      "back allUp=True waited=6,8"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": true,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 8.3719482421875,
+     "shoreRampFrames": [
+      "start hull=True night=1,00 afterRepair=False",
+      "shot 0 from=(7.25, 8.48, -14.91) walker=none",
+      "shot 0 from=(8.84, 8.48, -9.01) walker=client3 at=(6.63, 8.46, -10.87)",
+      "back allUp=True waited=0,0"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": true,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 8.35708999633789,
+     "shoreRampFrames": [
+      "start hull=True night=1,00 afterRepair=False",
+      "shot 0 from=(8.15, 8.48, -14.95) walker=client1 at=(6.61, 8.47, -10.89)",
+      "shot 0 from=(7.87, 8.48, -8.62) walker=client3 at=(6.63, 8.45, -10.86)",
+      "back allUp=True waited=0,0"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": true,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 0.0,
+     "shoreRampFrames": [
+      "start hull=True night=1,00 afterRepair=False",
+      "shot 0 from=(9.04, 8.48, -14.91) walker=none",
+      "shot 0 from=(10.05, 8.48, -10.42) walker=none",
+      "back allUp=False waited=25,0"
+     ],
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "after-4p-render",
+   "result": "PASS",
+   "run": "P46-product-20261201-134751-455-4",
+   "players": [
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 7.977232933044434,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 1 from=(5.47, 8.48, -13.13) walker=none",
+      "shot 2 from=(8.02, 8.48, -9.66) walker=client1 at=(6.24, 8.28, -10.60)",
+      "back allUp=True waited=6,7"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 8.15345573425293,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 1 from=(6.44, 8.48, -13.14) walker=none",
+      "shot 2 from=(8.84, 8.48, -8.99) walker=client2 at=(5.24, 8.32, -10.67)",
+      "back allUp=True waited=2,8"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 7.899548530578613,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 1 from=(5.44, 8.48, -14.29) walker=none",
+      "shot 2 from=(7.78, 8.48, -8.54) walker=client3 at=(6.23, 8.33, -10.67)",
+      "back allUp=True waited=0,0"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 8.150264739990234,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 1 from=(6.42, 8.48, -14.30) walker=none",
+      "shot 2 from=(10.04, 8.48, -10.39) walker=none",
+      "back allUp=False waited=25,0"
+     ],
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "after-4p",
+   "result": "PASS",
+   "run": "P46-product-20261201-135345-036-4",
+   "players": [
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 7.977411270141602,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 1 from=(5.47, 8.48, -13.14) walker=none",
+      "shot 2 from=(8.02, 8.48, -9.66) walker=client1 at=(6.23, 8.16, -10.42)",
+      "back allUp=True waited=6,5"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 8.153234481811523,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 0 from=(6.45, 8.48, -13.14) walker=none",
+      "shot 0 from=(8.84, 8.48, -8.99) walker=client2 at=(5.24, 8.32, -10.66)",
+      "back allUp=True waited=2,9"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 7.90689754486084,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 0 from=(5.44, 8.48, -14.29) walker=none",
+      "shot 0 from=(7.79, 8.48, -8.54) walker=client3 at=(6.23, 8.32, -10.66)",
+      "back allUp=True waited=0,0"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 8.149810791015625,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 0 from=(6.43, 8.48, -14.29) walker=none",
+      "shot 0 from=(10.04, 8.48, -10.39) walker=none",
+      "back allUp=False waited=25,0"
+     ],
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "after-night-4p",
+   "result": "PASS",
+   "run": "P46-product-20261201-135937-947-4",
+   "players": [
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 7.977224349975586,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 1 from=(5.47, 8.48, -13.14) walker=none",
+      "shot 2 from=(8.01, 8.48, -9.67) walker=client1 at=(6.23, 8.16, -10.39)",
+      "back allUp=True waited=6,5"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 8.15323543548584,
+     "shoreRampFrames": [
+      "start hull=False night=1,00 afterRepair=True",
+      "shot 0 from=(6.45, 8.48, -13.14) walker=none",
+      "shot 0 from=(8.85, 8.48, -8.99) walker=client2 at=(5.24, 8.32, -10.67)",
+      "back allUp=True waited=2,8"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 7.902405738830566,
+     "shoreRampFrames": [
+      "start hull=False night=1,00 afterRepair=True",
+      "shot 0 from=(5.44, 8.48, -14.30) walker=none",
+      "shot 0 from=(7.79, 8.48, -8.54) walker=client3 at=(6.24, 8.33, -10.68)",
+      "back allUp=True waited=0,0"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 1.0,
+     "shoreRampLowestY": 8.150264739990234,
+     "shoreRampFrames": [
+      "start hull=False night=1,00 afterRepair=True",
+      "shot 0 from=(6.44, 8.48, -14.29) walker=none",
+      "shot 0 from=(10.04, 8.48, -10.39) walker=none",
+      "back allUp=False waited=25,0"
+     ],
+     "failure": ""
+    }
+   ]
+  },
+  {
+   "label": "after-2p",
+   "result": "PASS",
+   "run": "P46-product-20261201-140527-273-2",
+   "players": [
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 7.977617263793945,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 1 from=(5.48, 8.48, -13.13) walker=none",
+      "shot 2 from=(8.01, 8.48, -9.67) walker=client1 at=(6.23, 8.16, -10.43)",
+      "back allUp=True waited=0,0"
+     ],
+     "failure": ""
+    },
+    {
+     "passed": true,
+     "shoreRampWalks": 1,
+     "shoreRampHullPresent": false,
+     "shoreRampNightAtTop": 0.0,
+     "shoreRampLowestY": 8.15328598022461,
+     "shoreRampFrames": [
+      "start hull=False night=0,00 afterRepair=True",
+      "shot 0 from=(6.45, 8.48, -13.14) walker=none",
+      "shot 0 from=(8.87, 8.48, -9.10) walker=none",
+      "back allUp=False waited=25,0"
+     ],
+     "failure": ""
+    }
+   ]
+  }
+ ]
+}

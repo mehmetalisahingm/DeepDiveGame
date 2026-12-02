@@ -42,7 +42,6 @@ namespace DeepDive.World
         // #311: the host's live fish, so a schooling fish can find its mates without a scene search every step.
         private static readonly List<FishActor> Live = new List<FishActor>();
         private readonly List<Vector3> mates = new List<Vector3>();
-        private readonly Collider[] threatBuffer = new Collider[16];
 
         private FishHealth state;
         private FishMotion motion;
@@ -53,6 +52,35 @@ namespace DeepDive.World
         private Renderer[] visuals;
         private Collider[] colliders;
         private bool[] visualEnabled, colliderEnabled;
+        private Animation[] swimClips;
+        private Animator[] swimAnimators;
+        private bool[] clipEnabled, animatorEnabled;
+        private bool? swimPresentation;
+
+        // Cosmetic only: every peer reads replicated health, not its local host-only
+        // FishHealth instance. Preserve authored disabled components over scene reuse.
+        public void SetSwimPresentation(bool alive)
+        {
+            if (swimClips == null)
+            {
+                swimClips = GetComponentsInChildren<Animation>(true);
+                swimAnimators = GetComponentsInChildren<Animator>(true);
+                clipEnabled = Array.ConvertAll(swimClips, a => a.enabled);
+                animatorEnabled = Array.ConvertAll(swimAnimators, a => a.enabled);
+            }
+            if (swimPresentation == alive) return;
+            swimPresentation = alive;
+            for (var i = 0; i < swimClips.Length; i++)
+            {
+                var clip = swimClips[i];
+                if (clip == null) continue;
+                if (!alive) clip.Stop();
+                clip.enabled = alive && clipEnabled[i];
+                if (clip.enabled && clip.playAutomatically && clip.clip != null) clip.Play();
+            }
+            for (var i = 0; i < swimAnimators.Length; i++)
+                if (swimAnimators[i] != null) swimAnimators[i].enabled = alive && animatorEnabled[i];
+        }
 
         private void SetPresent(bool present)
         {
@@ -90,6 +118,58 @@ namespace DeepDive.World
         {
             baseScale = transform.localScale * ModelLengthFactor();
             baseScaleKnown = true;
+            FitColliderToBody();
+        }
+
+        // #310 (Mehmet, 21 Nov): the harpoon's ray hits this capsule, which was authored 1.1 m long round a 0.25 m model
+        // and grew with it to ~4.4x the drawn fish. It now wraps the drawn body (its length along the longest side, its
+        // radius the mean half of the other two) with this much headroom, in the fish's own space, so it still grows
+        // with the reference length and the specimen's size.
+        public const float BodyColliderTolerance = 1.2f;
+
+        public void FitColliderToBody()
+        {
+            if (!TryGetComponent<CapsuleCollider>(out var capsule)) return;
+            if (!FittedCapsule(transform, GetComponentsInChildren<Renderer>(true), BodyColliderTolerance,
+                    out var center, out var radius, out var height, out var direction)) return;
+            capsule.direction = direction;
+            capsule.center = center;
+            capsule.radius = radius;
+            capsule.height = height;
+        }
+
+        // The drawn body's box in `root`'s space, from each mesh's own bounds, then the capsule round it.
+        public static bool FittedCapsule(Transform root, IEnumerable<Renderer> renderers, float tolerance,
+            out Vector3 center, out float radius, out float height, out int direction)
+        {
+            center = Vector3.zero; radius = height = 0f; direction = 2;
+            var any = false;
+            var box = new Bounds();
+            var toRoot = root.worldToLocalMatrix;
+            foreach (var r in renderers)
+            {
+                Mesh mesh = null;
+                if (r is SkinnedMeshRenderer skinned) mesh = skinned.sharedMesh;
+                else if (r is MeshRenderer && r.TryGetComponent<MeshFilter>(out var filter)) mesh = filter.sharedMesh;
+                if (mesh == null) continue;
+                var b = mesh.bounds;
+                var toRootFromMesh = toRoot * r.transform.localToWorldMatrix;
+                for (var i = 0; i < 8; i++)
+                {
+                    var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var p = toRootFromMesh.MultiplyPoint3x4(corner);
+                    if (!any) { box = new Bounds(p, Vector3.zero); any = true; }
+                    else box.Encapsulate(p);
+                }
+            }
+            if (!any) return false;
+            var size = box.size;
+            direction = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+            var across = (size[(direction + 1) % 3] + size[(direction + 2) % 3]) / 4f;
+            radius = across * tolerance;
+            height = Mathf.Max(size[direction] * tolerance, radius * 2f);
+            center = box.center;
+            return radius > 0.001f;
         }
 
         // #310: how much the authored fish must grow for a mid-weight specimen to be the species' reference length.
@@ -125,6 +205,8 @@ namespace DeepDive.World
         public override void OnNetworkSpawn()
         {
             SetPresent(true);
+            // A retained object may still hold its previous dead health until the host initializes it.
+            SetSwimPresentation(false);
             sizeScale.OnValueChanged -= ApplySize;
             sizeScale.OnValueChanged += ApplySize;
             ApplySize(sizeScale.Value);
@@ -161,6 +243,7 @@ namespace DeepDive.World
             habitat = new HabitatWaterBounds(SwimVolumeBounds.Instance, transform.position);
             if (!Live.Contains(this)) Live.Add(this);
             health.Value = state.Health;
+            SetSwimPresentation(true);
         }
 
         // Host-only. A dead fish is a catch lying on the ground, so it stops swimming the
@@ -194,12 +277,15 @@ namespace DeepDive.World
 
         private void LateUpdate()
         {
-            if (nightGlow != null) nightGlow.enabled = IsSpawned && nightActive.Value && !IsDead;
+            var alive = IsSpawned && health.Value > 0f;
+            SetSwimPresentation(alive);
+            if (nightGlow != null) nightGlow.enabled = alive && nightActive.Value;
         }
 
         public override void OnNetworkDespawn()
         {
             SetPresent(false);
+            SetSwimPresentation(false);
             Live.Remove(this);
             sizeScale.OnValueChanged -= ApplySize;
             // A living scene fish can despawn and respawn in the same frame at next dive.
@@ -239,18 +325,35 @@ namespace DeepDive.World
 
         // Divers are found by their CharacterController rather than by Mehmet's NetworkPlayer
         // type, so World does not reach into another module's gameplay classes to see them.
+        // #327: every fish swept every collider within its flee radius each physics step (sea bed, rocks, reef) and walked
+        // up each one's parents looking for a diver: the costliest game script on the main thread in the world profile.
+        // The divers are the scene's few CharacterControllers, gathered once a frame for all fish; a diver counts when the
+        // nearest point of its capsule is inside the radius, as with the overlap query. The 16-slot overlap buffer could
+        // also fill with scenery in the reef and miss a diver altogether; this list cannot.
+        private static CharacterController[] divers = new CharacterController[0];
+        private static int diversFrame = -1;
+
+        private static CharacterController[] Divers()
+        {
+            if (diversFrame != Time.frameCount)
+            {
+                diversFrame = Time.frameCount;
+                divers = FindObjectsByType<CharacterController>(FindObjectsSortMode.None);
+            }
+            return divers;
+        }
+
         private void GatherThreats()
         {
             threats.Clear();
             if (tuning.FleeRadius <= 0f) return;
-            var count = Physics.OverlapSphereNonAlloc(transform.position, tuning.FleeRadius,
-                threatBuffer, threatLayers, QueryTriggerInteraction.Ignore);
-            for (var i = 0; i < count; i++)
+            var position = transform.position;
+            var radiusSq = tuning.FleeRadius * tuning.FleeRadius;
+            foreach (var diver in Divers())
             {
-                var hit = threatBuffer[i];
-                if (hit == null) continue;
-                var diver = hit.GetComponentInParent<CharacterController>();
-                if (diver == null) continue;
+                if (diver == null || !diver.enabled || !diver.gameObject.activeInHierarchy) continue;
+                if ((threatLayers.value & (1 << diver.gameObject.layer)) == 0) continue;
+                if ((diver.ClosestPoint(position) - position).sqrMagnitude > radiusSq) continue;
                 threats.Add(diver.transform.position);
             }
         }
@@ -287,6 +390,7 @@ namespace DeepDive.World
             // The same NetworkObject becomes a catch on death. Clear the replicated night
             // indicator immediately so clients never render a glowing dead fish.
             nightActive.Value = false;
+            SetSwimPresentation(false);
             var catchObject = GetComponent<CatchObject>();
             if (catchObject == null)
             {

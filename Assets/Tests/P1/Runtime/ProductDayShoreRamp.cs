@@ -18,6 +18,12 @@ namespace DeepDive.P1.Lab
     public sealed partial class ProductDaySmokeDriver
     {
         private bool ShoreRampWalk => Arg("-p297-shore-ramp") == "1";
+        // #323: -p297-night 1 has the host hold a LABELLED 22:00 clock fixture for the walk. -p297-after-repair 1 runs the
+        // walk once the boat is repaired and back (before the home step), when the cradle is empty: everyone walks from the
+        // pier down onto the beach and up the apron on its own lane across its whole width, and back to the pier.
+        private bool ShoreRampNight => Arg("-p297-night") == "1";
+        private bool ShoreRampAfterRepair => Arg("-p297-after-repair") == "1";
+        private int shoreRampSavedMinute = -1;
         private bool shoreRampDone, shoreRampStarted;
         private int shoreRampPoint, shoreRampShot;
         private float shoreRampHold, shoreRampHoldStart, shoreRampStartAt, shoreRampWalkerSince, shoreRampReleaseAt, shoreRampUpSince;
@@ -33,30 +39,63 @@ namespace DeepDive.P1.Lab
             {
                 shoreRampStarted = true;
                 shoreRampStartAt = Time.realtimeSinceStartup + report.slot * 1.2f;
-                // Until the boat is repaired its hull sits on the beach cradle (x 1.1 .. 6.1, z -13.8 .. -11.4, 0.4 m high),
-                // 0.4 m short of the apron's foot, so the apron is reached through the sand east of the hull (x 6.1 .. 7):
-                // round the hull's south side, a hold spot each, then single file up x 6.6 onto the apron.
-                var footSpot = P(6.6f + report.slot * 0.9f, -14.9f);
+                ShoreRampClock(true);
+                var repair = BoatRepairNetworkBinding.Instance;
+                report.shoreRampHullPresent = repair != null && repair.Blocking;
+                report.shoreRampFrames.Add($"start hull={report.shoreRampHullPresent} night={SharedDaylight.Night():0.00} afterRepair={ShoreRampAfterRepair}");
                 var landing = new[] { P(8.3f, -9.6f), P(9.1f, -9.0f), P(8.0f, -8.4f), P(10.3f, -10.4f) }[report.slot];
                 var backX = 7.8f + (report.slot % 2) * 0.6f;
-                var points = new List<Vector3>
+                List<Vector3> points;
+                int foot, top;
+                if (ShoreRampAfterRepair)
                 {
-                    H(-4.7f, -2f), H(-4.7f, 5f), ContinuousTownLayout.HomeRig.Door, P(0f, -36f), P(0f, -24f), P(-1.8f, -16f),
-                    P(0.3f, -15.1f), footSpot
-                };
-                var foot = points.Count - 1;
-                points.Add(P(6.6f, -13.2f));
-                points.Add(P(6.6f, -10.4f));   // up the apron's east half and onto the ramp
-                points.Add(landing);
-                var top = points.Count - 1;
+                    // From the pier (where the trip left everyone) down the ledge on two lanes, onto the sand east of the
+                    // empty cradle, a hold spot each, then up the apron on the lanes P297ShoreDockAudit walked (x 5.2 / 6.2).
+                    var laneX = report.slot % 2 == 0 ? 5.2f : 6.2f;
+                    points = new List<Vector3>
+                    {
+                        P(8.5f + (report.slot % 2) * 1.0f, -8.6f - (report.slot / 2) * 1.0f),
+                        P(7.6f + report.slot * 0.8f, -12.9f),
+                        P(laneX, report.slot < 2 ? -13.2f : -14.4f)
+                    };
+                    foot = points.Count - 1;
+                    points.Add(P(laneX, -10.0f));
+                    points.Add(landing);
+                    top = points.Count - 1;
+                    // Back the way the before-repair walk returns (two lanes, 2 s apart, single file into the square), which
+                    // keeps clear of the landing spots the others still stand on; the home step goes on from the square.
+                    var backZ = report.slot % 2 == 0 ? -14.8f : -15.35f;
+                    points.Add(P(backX, -11.8f));
+                    points.Add(P(backX, backZ));
+                    points.Add(P(0.3f, backZ));
+                    points.Add(P(-1.8f, -16f));
+                    points.Add(P(0f, -24f));
+                }
+                else
+                {
+                    // Until the boat is repaired its hull sits on the beach cradle (x 1.1 .. 6.1, z -13.8 .. -11.4, 0.4 m high),
+                    // 0.4 m short of the apron's foot, so the apron is reached through the sand east of the hull (x 6.1 .. 7):
+                    // round the hull's south side, a hold spot each, then single file up x 6.6 onto the apron.
+                    var footSpot = P(6.6f + report.slot * 0.9f, -14.9f);
+                    points = new List<Vector3>
+                    {
+                        H(-4.7f, -2f), H(-4.7f, 5f), ContinuousTownLayout.HomeRig.Door, P(0f, -36f), P(0f, -24f), P(-1.8f, -16f),
+                        P(0.3f, -15.1f), footSpot
+                    };
+                    foot = points.Count - 1;
+                    points.Add(P(6.6f, -13.2f));
+                    points.Add(P(6.6f, -10.4f));   // up the apron's east half and onto the ramp
+                    points.Add(landing);
+                    top = points.Count - 1;
+                    // Back over the ramp top and the platform and round the hull's south side, two lanes, 2 s apart.
+                    var backZ = report.slot % 2 == 0 ? -14.8f : -15.35f;
+                    points.Add(P(backX, -11.8f));
+                    points.Add(P(backX, backZ));
+                    points.Add(P(0.3f, backZ));
+                    points.Add(P(-1.8f, -16f));
+                    points.Add(P(0f, -24f));
+                }
                 shoreRampTop = top;
-                // Back over the ramp top and the platform and round the hull's south side, two lanes, 2 s apart.
-                var backZ = report.slot % 2 == 0 ? -14.8f : -15.35f;
-                points.Add(P(backX, -11.8f));
-                points.Add(P(backX, backZ));
-                points.Add(P(0.3f, backZ));
-                points.Add(P(-1.8f, -16f));
-                points.Add(P(0f, -24f));
                 var apronMiddle = new Vector3((ShoreRampApron.MinX + ShoreRampApron.MaxX) / 2f, ShoreRampApron.PlatformTopY,
                     ShoreRampApron.SeamZ + ShoreRampApron.Run / 2f);
                 shoreRampShots[foot] = apronMiddle + Vector3.up * 0.9f;
@@ -78,6 +117,7 @@ namespace DeepDive.P1.Lab
                 if (held < ShoreRampMinHold || (!walkerFramed && now < shoreRampHold)) return false;
                 if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
                     CaptureView(".shore-ramp-" + (++shoreRampShot) + ".png");
+                if (shoreRampPoint == shoreRampTop) report.shoreRampNightAtTop = SharedDaylight.Night();
                 report.shoreRampFrames.Add($"shot {shoreRampShot} from={local.transform.position} " +
                     (walker != null ? $"walker=client{walker.OwnerClientId} at={walker.transform.position}" : "walker=none"));
                 shoreRampHold = 0f;
@@ -99,6 +139,26 @@ namespace DeepDive.P1.Lab
             report.shoreRampWalks++;
             shoreRampDone = true; route = null;
             return true;
+        }
+
+        // The host puts the clock back only once its own walk is done and nobody is still on the apron, the ramp top or the
+        // pier root (x > 4, z > -12.2), so the last walker still crosses at night but the rest of the day is not night.
+        private void ShoreRampMaybeRestore()
+        {
+            if (!Host || !ShoreRampNight || shoreRampSavedMinute < 0 || !shoreRampDone) return;
+            if (FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None).Any(p => p.IsSpawned &&
+                p.transform.position.x > 4f && p.transform.position.z > -12.2f)) return;
+            ShoreRampClock(false);
+        }
+
+        private void ShoreRampClock(bool night)
+        {
+            if (!Host || !ShoreRampNight) return;
+            var engine = adapter.GetComponent<DayNetworkBinding>()?.Engine;
+            if (engine == null) return;
+            var saved = engine.ExportDay();
+            if (night && shoreRampSavedMinute < 0) { shoreRampSavedMinute = saved.ClockMinute; saved.ClockMinute = 22 * 60; engine.RestoreDay(saved); }
+            else if (!night && shoreRampSavedMinute >= 0) { saved.ClockMinute = shoreRampSavedMinute; shoreRampSavedMinute = -1; engine.RestoreDay(saved); }
         }
 
         // Once everyone is past the apron's foot (or after 25 s), leave in slot order 2 s apart.

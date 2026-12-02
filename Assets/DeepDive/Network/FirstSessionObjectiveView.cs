@@ -78,6 +78,9 @@ namespace DeepDive.Network
         {
             if (player == null || !player.IsSpawned || !player.IsOwner || !enabledByPlayer ||
                 (Time.unscaledTime > visibleUntil && Time.unscaledTime > successUntil)) return;
+            // #327: drawing only, no controls: skip the layout pass and every non-repaint event.
+            useGUILayout = false;
+            if (Event.current.type != EventType.Repaint) return;
 
             // Narrow windows cannot fit the map and the guidance below it.
             if (Screen.width < 640 && Screen.height < 340) return;
