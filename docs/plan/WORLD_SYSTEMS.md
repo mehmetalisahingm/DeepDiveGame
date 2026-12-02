@@ -1,5 +1,7 @@
 # Yaşayan dünya: ev, gün, kanal, keşif ve boss
 
+2 Aralık P4.11 ürün kararı: Tekne ön koltuktan elle sürülür. Güvenli sudaki konumunu ekip seçer, halatlı çapa tekneyi sabitler ve ekip güverteden dalar. Av ve klip için aynı tekneye yüzerek geri çıkılır. Çapa kalkınca limana elle dönülür ve mevcut güvenli dönüş/satış uygulanır. Dört kişilik ortak kampanyada, av geliriyle alınan kafa kamerası elleri zıpkına açık tutar. Dalış yeri ve liman haritada görünür. #360–#363 yeni uygulama işidir.
+
 4 Kasım kullanıcı kararı: Ortak kanalın ana hedefi 10.000.000 abone; gerçek av/çekim, balık büyüklüğü ve kamera seviyesi oynanabilir döngüye bağlanır. [10M döngü hedefi](CHANNEL_GOAL_10M.md), #252–#255. Bu hedef kaydı tamamlanmış özellik veya tarih taahhüdü değildir.
 
 4 Kasım P4.10 hedefi: Sahilden uzak şehirde her hizmet gerçek bir binanın zemin katında; mağazaya sokaktan kesintisiz yürünür. Ekipman mağazası ilk örnektir: okunabilir ve erişilebilir ürün rafları, taşıma, ayrı kasa ve esnaf iç mekânda. Dükkânları sahilden uzaklaştırmak tek başına boş yol uzatmak değildir; sokak/çevre içeriği, rota ve dört oyuncu erişimiyle birlikte ölçülür. Sahne, ortak anchor ve sanat işleri #153/#162 üzerinden Utku/Mert/Mehmet arasında koordine edilir. Hedef henüz uygulanmış veya kabul edilmiş değildir.
@@ -12,7 +14,7 @@
 
 ## 13 Ekim 2026 oyuncu deneyimi revizyonu
 
-P4.7–P4.12'nin bağlayıcı yeni planı [PLAYER_EXPERIENCE_EXPANSION](PLAYER_EXPERIENCE_EXPANSION.md) içindedir. Tek kasaba büyütülür; sanat kısa gerçek oyun örneğiyle kabul edilir. Sandalın üç sabit katkısı elde taşıma, yerleştirme ve kısa keser/çivi eylemiyle görünür hâle gelir; her katkıda model değişir. Gövde tahta yamalarıyla, motor/tank kendi parça sunumuyla düzelir. Genel crafting, ikinci ada veya serbest dümen eklenmez. P4.6 açık temel kabulü korunur; nihai genişletilmiş dünya kabulü P4.12'dedir.
+P4.7–P4.12'nin deneyim planı [PLAYER_EXPERIENCE_EXPANSION](PLAYER_EXPERIENCE_EXPANSION.md) içindedir. Tek kasaba büyütülür; sanat kısa gerçek oyun örneğiyle kabul edilir. Sandalın üç sabit katkısı elde taşıma, yerleştirme ve kısa keser/çivi eylemiyle görünür hâle gelir; her katkıda model değişir. Gövde tahta yamalarıyla, motor/tank kendi parça sunumuyla düzelir. Serbest dümen 2 Aralık kararıyla P4.11 kapsamındadır. Genel crafting ve ikinci ada kapsam dışıdır. Nihai genişletilmiş dünya kabulü P4.12'dedir.
 
 ## Oyunun iki gelir yolu
 
@@ -120,7 +122,7 @@ Görüntü alıcısına hemen satmak ile daha yüksek ama gecikmeli kanal beklen
 
 Üçü de en fazla dört oyuncu taşır; daha büyük tekne daha çok insan slotu demek değildir. Satın alınanlar kampanyanın liman koleksiyonunda kalır; **aynı anda denizde bir aktif tekne** bulunur. Değişim yalnız bütün oyuncular güvenle dönmüşken yapılır; sandıktaki av/eşya tekil olarak devredilir veya liman deposuna bırakılır. Satın alma tekneyi iki kez oluşturmaz; eski sandal silinip borç kilidi yaratılmaz.
 
-İlk tam sürümde rota üzerinde görünür yolculuk korunur. Serbest dümen, fiziksel dalga simülasyonu, tekne batırma/satın alma kaybı, yakıt borcu ve çok araçlı filo yönetimi ayrı kapsamdır. Canlı harita aktif boatId ve konumunu gösterir; limanda bekleyen tekneler aktif ikon olarak kopyalanmaz.
+P4.11'de rota üstünde otomatik yol yerine ön koltuktan elle sürüş, güvenli suda demirleme ve elle dönüş teslim edilir. Fiziksel dalga simülasyonu, tekne batırma/satın alma kaybı, yakıt borcu ve çok araçlı filo yönetimi ayrı kapsamdır. Canlı harita aktif boatId ve konumunu gösterir; limanda bekleyen tekneler aktif ikon olarak kopyalanmaz.
 
 ## Efsanevi canlı ve gerçek boss — P4.4
 

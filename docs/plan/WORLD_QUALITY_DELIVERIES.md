@@ -55,7 +55,7 @@ Kabul kanıtı yoksa durum açık yazılır; bu satırlar uygulanmış gibi işa
 | Q11 | P4.11 / #163 | Derinlik, tür, risk ve kazanç zinciri | Mert ekonomi/save, Utku habitat, Mehmet erişim | Yeni kampanyadan gerçek sığ/resif/derin avları ve satış dökümü |
 | Q12 | P4.11 / #163 | Bulunabilir, ayrı görünümlü ve okunur boss karşılaşması | Utku davranış, Mert yaratık/ses, Mehmet oyuncu/ağ | İpuçlarından arena bulma; araştırma ve mücadele yolları |
 | Q13 | P4.11 / #163 | Üç teknenin canlı yolculuk sunumu | Mehmet; Mert araç/ses, Utku rota | Koltuk/güverte, motor/kürek, su izi, gerçek gidiş/dönüş |
-| Q14 | P4.12 / #164 | Aynı pakette bütün dünya ve içerik kabulü | Üç alan ve gerçek kullanıcı değerlendirmesi | İki bilgisayarda dört süreç/üç gün; solo tur; kalite/performans/kayıt |
+| Q14 | P4.12 / #164 | Aynı pakette bütün dünya ve içerik kabulü | Üç alan ve gerçek kullanıcı değerlendirmesi | Ayrı bilgisayarlarda dört oyuncu/üç gün; serbest sürüş, çapa, kafa kamerası; kalite/performans/kayıt |
 
 Q kodları yeni faz veya açılmış GitHub issue numarası değildir. İşler sırayla küçük PR/build teslimlerine ayrılır; üst issue tek görsel veya katalog testiyle kapanmaz. Her paketin sorumlusu kendi co-op bağlantısını da teslim eder.
 
@@ -130,6 +130,6 @@ Her Q işinin açılabilir görev metni: kullanıcı sorunu, sorumlu alan ve etk
 - [ ] Boss yeni kampanyadan bulunabilir, araştırma ve savaş yolları görünür/oynanabilir.
 - [ ] Sandal/diğer tekneler, eller/eylemler ve yerel/arkadaş görünümü son kaliteyle kabul edildi.
 - [ ] Eski 2/3 kayıt, kopma, 00:00, clip/diskten devam ve tek ödül/ödeme korunuyor.
-- [ ] Aynı sabit build'de gerçek iki bilgisayar/dört süreç/üç gün ve solo değerlendirme, kullanıcı grafik/ses/tempo kabulü ve donanımı belirtilmiş performans kanıtı var.
+- [ ] Aynı sabit build'de ayrı bilgisayarlarda dört gerçek oyuncu üç oyun günü oynar. Elle sürüş, çapa/dalış, avlanırken kafa kamerası, güvenli dönüş, grafik/ses/tempo ve donanımı belirtilmiş performans kaydı doğrulanır.
 
 Bu kutuların hiçbiri bu plan değişikliğiyle işaretlenmez. Mevcut #161/#162/#163/#164 üst işleri korunur; Q alt işleri açıldığında gerçek GitHub bağlantıları ayrıca eklenir. Issue açılması, PR birleşmesi ve oyuncu kabulü ayrı kayıtlardır.
