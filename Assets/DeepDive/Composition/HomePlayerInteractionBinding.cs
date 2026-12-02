@@ -641,11 +641,18 @@ namespace DeepDive.Composition
             closeFreezeApplied = false;
         }
 
+        // #327: no controls here; IMGUI called this for layout, repaint and every input event and it rebuilt the key help
+        // line and the ping labels on each (0.7 KB of garbage a frame). It now skips the layout pass, draws on repaint
+        // only, keeps the constant help line and one label per player. Same boxes, same text.
+        private static readonly string KeyHelp = $"{HomeInteractionKey}: YATAK/DEPO   {MapPingKey}: HARITA PING   M: HARITA";
+        private readonly Dictionary<ulong, string> pingLabels = new Dictionary<ulong, string>();
+
         private void OnGUI()
         {
             if (manager == null || !manager.IsListening || !manager.IsConnectedClient) return;
-            GUI.Box(new Rect(20, Screen.height - 58, 330, 38),
-                $"{HomeInteractionKey}: YATAK/DEPO   {MapPingKey}: HARITA PING   M: HARITA");
+            useGUILayout = false;
+            if (Event.current.type != EventType.Repaint) return;
+            GUI.Box(new Rect(20, Screen.height - 58, 330, 38), KeyHelp);
             if (Time.unscaledTime < statusUntil && !string.IsNullOrEmpty(statusMessage))
                 GUI.Box(new Rect(360, Screen.height - 58, 240, 38), statusMessage);
 
@@ -666,7 +673,8 @@ namespace DeepDive.Composition
                 GUI.color = new Color(1f, 0.95f, 0.25f, 0.9f);
                 GUI.DrawTexture(new Rect(center.x - 5f, center.y - 5f, 10f, 10f), Texture2D.whiteTexture);
                 GUI.color = previous;
-                GUI.Label(new Rect(center.x + 7f, center.y - 9f, 80f, 18f), "PING P" + ping.PlayerId);
+                if (!pingLabels.TryGetValue(ping.PlayerId, out var label)) pingLabels[ping.PlayerId] = label = "PING P" + ping.PlayerId;
+                GUI.Label(new Rect(center.x + 7f, center.y - 9f, 80f, 18f), label);
             }
         }
 

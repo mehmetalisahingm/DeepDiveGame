@@ -936,14 +936,29 @@ namespace DeepDive.Network
             else if (feedback.Cue == PlayerFeedbackCue.PickupAccepted) PlayOneShot(pickupConfirmClip);
         }
 
+        // #327: this HUD has no controls, yet IMGUI called it for layout, repaint and every input event and it formatted
+        // its two lines on each (0.9 KB of garbage a frame in the world profile). It now skips the layout pass, draws on
+        // repaint only and formats a line only when a number it shows changes. Same boxes, same text.
+        private string oxygenLine, healthLine;
+        private (int Value, int Capacity, int Percent) oxygenShown = (-1, -1, -1), healthShown = (-1, -1, -1);
+
         private void OnGUI()
         {
             if (!IsSpawned || !IsOwner) return;
+            useGUILayout = false;
+            if (Event.current.type != EventType.Repaint) return;
             var capacity = OxygenCapacity.Value > 0f ? OxygenCapacity.Value : Mathf.Max(1f, maxOxygen);
             var oxygenRatio = Mathf.Clamp01(Oxygen.Value / capacity);
             var healthRatio = Mathf.Clamp01(Health.Value / Mathf.Max(1f, maxHealth));
-            GUI.Box(new Rect(20, 20, 230, 24), $"O2 {Oxygen.Value:0}/{capacity:0} ({oxygenRatio * 100f:0}%)");
-            GUI.Box(new Rect(20, 48, 230, 24), $"HEALTH {Health.Value:0}/{maxHealth:0} ({healthRatio * 100f:0}%)");
+            // The same rounding as the "0" format strings, so the cached text is the text the old code built.
+            var oxygenNow = (Round(Oxygen.Value), Round(capacity), Round(oxygenRatio * 100f));
+            if (oxygenLine == null || oxygenNow != oxygenShown)
+            { oxygenShown = oxygenNow; oxygenLine = $"O2 {Oxygen.Value:0}/{capacity:0} ({oxygenRatio * 100f:0}%)"; }
+            var healthNow = (Round(Health.Value), Round(maxHealth), Round(healthRatio * 100f));
+            if (healthLine == null || healthNow != healthShown)
+            { healthShown = healthNow; healthLine = $"HEALTH {Health.Value:0}/{maxHealth:0} ({healthRatio * 100f:0}%)"; }
+            GUI.Box(new Rect(20, 20, 230, 24), oxygenLine);
+            GUI.Box(new Rect(20, 48, 230, 24), healthLine);
             var lowOxygenWarning = !Passive.Value && Oxygen.Value > 0f &&
                                    Oxygen.Value <= capacity * lowOxygenFraction;
             if (lowOxygenWarning)
@@ -971,6 +986,9 @@ namespace DeepDive.Network
             if (Time.unscaledTime < actionMessageUntil && !string.IsNullOrEmpty(actionMessage))
                 GUI.Box(new Rect(centerX - 90, centerY + 90, 180, 28), actionMessage);
         }
+
+        // Matches the "0" custom format (round half away from zero) for the change test above.
+        private static int Round(float value) => (int)System.Math.Round(value, System.MidpointRounding.AwayFromZero);
 
         private void LateUpdate()
         {
