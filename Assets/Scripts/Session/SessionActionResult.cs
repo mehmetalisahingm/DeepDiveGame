@@ -10,6 +10,7 @@ namespace DeepDive.Session
         NotHost,
         SceneLoadFailed,
         RoomFull,
-        CrewIncomplete
+        CrewIncomplete,
+        PlayerConnecting
     }
 }
