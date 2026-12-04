@@ -200,6 +200,32 @@ namespace DeepDive.P1.Tests
             Assert.IsEmpty(gate.Sweep(26d));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReconnectRejectedCompletionQueuesDisconnectAndPreservesOriginalTicket(bool expired)
+        {
+            var gate = new CampaignReconnectAdmission();
+            gate.Reset("campaign");
+            Assert.IsTrue(gate.TryReserveFresh(1, true, true, 0d, out _, out _));
+            Assert.IsTrue(gate.TryRegisterConnected(1, out var ticket));
+            gate.Disconnect(1, 10d);
+            Assert.IsTrue(gate.TryBegin("campaign", ticket, 9, true, false, 11d, out _, out _));
+
+            var now = expired ? 26d : 12d;
+            var calls = 0;
+            Assert.IsFalse(gate.TryComplete(9, true, now, (_, __) => { calls++; return false; }, out var rotated));
+            Assert.IsNull(rotated);
+            Assert.AreEqual(expired ? 0 : 1, calls);
+            Assert.AreEqual(-1, gate.SlotOf(9));
+            Assert.IsFalse(gate.TryReserveFresh(9, true, true, now, out _, out _));
+            Assert.IsFalse(gate.TryBegin("campaign", ticket, 9, true, false, now, out _, out _));
+            CollectionAssert.AreEqual(new[] { 9UL }, gate.Sweep(now));
+            Assert.IsEmpty(gate.Sweep(now));
+            Assert.IsTrue(gate.TryBegin("campaign", ticket, 10, true, false, now + 1d, out _, out _));
+            Assert.IsTrue(gate.TryComplete(10, true, now + 2d, (_, __) => true, out var next));
+            Assert.AreNotEqual(ticket, next);
+        }
+
         [Test] public void InvalidInputCannotPoisonPositionOrConsumeSequence()
         {
             var buffer = new ServerInputBuffer();
