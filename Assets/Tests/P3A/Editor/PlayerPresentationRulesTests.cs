@@ -43,6 +43,49 @@ namespace DeepDive.P3A.Tests
         }
 
         [Test]
+        public void FootstepCadenceUsesGroundTravelAndStopsOnJumpSwimOrSeat()
+        {
+            float travelled = 0f;
+            for (var i = 0; i < 9; i++)
+                Assert.IsFalse(FootstepRules.Advance(ref travelled, LocomotionMode.Land, true, false, .08f, 1d));
+            Assert.IsTrue(FootstepRules.Advance(ref travelled, LocomotionMode.Land, true, false, .09f, 1d));
+            Assert.AreEqual(0f, travelled);
+            foreach (var mode in new[] { LocomotionMode.Surface, LocomotionMode.Underwater, LocomotionMode.Seated, LocomotionMode.Passive })
+            {
+                travelled = .79f;
+                Assert.IsFalse(FootstepRules.Advance(ref travelled, mode, true, false, .1f, 1d));
+                Assert.AreEqual(0f, travelled);
+            }
+            travelled = .79f;
+            Assert.IsFalse(FootstepRules.Advance(ref travelled, LocomotionMode.Land, false, false, .1f, 1d));
+            Assert.AreEqual(0f, travelled);
+            Assert.IsFalse(FootstepRules.Advance(ref travelled, LocomotionMode.Land, true, false, 8f, 1d));
+            Assert.IsFalse(FootstepRules.Advance(ref travelled, LocomotionMode.Land, true, false, float.NaN, 1d));
+        }
+
+        [Test]
+        public void FootstepSurfaceNamesOverrideSharedPlaceholderMaterial()
+        {
+            Assert.AreEqual(FootstepSurface.Wood, FootstepRules.Classify("Dock_Town", "Sand", true));
+            Assert.AreEqual(FootstepSurface.Wood, FootstepRules.Classify("HomePlot", "Sand", false));
+            Assert.AreEqual(FootstepSurface.Stone, FootstepRules.Classify("MainStreet", "Sand", false));
+            Assert.AreEqual(FootstepSurface.Sand, FootstepRules.Classify("Beach_Platform", "", false));
+            Assert.AreEqual(FootstepSurface.WetSand, FootstepRules.Classify("Shore_Ramp", "", true));
+            Assert.AreEqual(FootstepSurface.Stone, FootstepRules.Classify("Unknown", "", false));
+        }
+
+        [Test]
+        public void FootstepPulseReplicatesSurfaceAndSequenceTogetherIncludingWrap()
+        {
+            var first = FootstepRules.NextPulse(0, FootstepSurface.Wood);
+            var second = FootstepRules.NextPulse(first, FootstepSurface.Wood);
+            Assert.AreNotEqual(first, second);
+            Assert.AreEqual(FootstepSurface.Wood, FootstepRules.SurfaceOf(second));
+            var wrapped = FootstepRules.NextPulse(uint.MaxValue, FootstepSurface.WetSand);
+            Assert.AreEqual(FootstepSurface.WetSand, FootstepRules.SurfaceOf(wrapped));
+        }
+
+        [Test]
         public void LandJumpRequiresGroundedActivePlayerAndNeverAllowsDoubleJump()
         {
             Assert.IsTrue(LandJumpRules.CanJump(LocomotionMode.Land, true, false, false, -2f));
