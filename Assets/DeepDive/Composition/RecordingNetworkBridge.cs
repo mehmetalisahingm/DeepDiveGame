@@ -182,7 +182,7 @@ namespace DeepDive.Composition
                 if (cameraHud == null) cameraHud = gameObject.AddComponent<RecordingCameraHud>();
                 cameraHud.Show(OwnerCamera(player), localRecording, RecordingElapsedSeconds,
                     headCameraMode ? HeadCameraEquipment.RecordingTier : player.CurrentCameraTier,
-                    Time.unscaledTime < localStatusUntil ? localStatus : string.Empty);
+                    Time.unscaledTime < localStatusUntil ? localStatus : string.Empty, headCameraMode);
             }
             else if (cameraHud != null) cameraHud.Hide();
         }
