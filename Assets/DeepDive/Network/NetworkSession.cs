@@ -15,6 +15,11 @@ namespace DeepDive.Network
     // approval reservation or a stale roster entry alone.
     public static class CampaignStartNetworkRules
     {
+        // NGO's connection callback precedes scene synchronization and authoritative
+        // spawn confirmation. All three stages must be clear before a scene transition.
+        public static bool HasPendingJoin(int approvals, int approvedPoses, int syncDeadlines) =>
+            approvals != 0 || approvedPoses != 0 || syncDeadlines != 0;
+
         public static bool CanStart(IEnumerable<PlayerId> roster, int required, bool pendingJoin,
             Func<PlayerId, bool> isSynchronizedLivePlayer)
         {
@@ -88,13 +93,16 @@ namespace DeepDive.Network
         public bool TryGetPlayerSpawnPose(ulong clientId, out Pose pose) =>
             TryGetSpawnPose(admission.SlotOf(clientId), out pose);
 
+        private bool HasPendingJoin => CampaignStartNetworkRules.HasPendingJoin(
+            pendingConnections.Count, approvedJoinPoses.Count, joinSyncDeadlines.Count);
+
         public bool CanStartProductCampaign(IEnumerable<PlayerId> roster)
         {
             if (!IsHost || Status != ConnectionStatus.Connected || IsSceneLoading ||
                 manager.ConnectedClients.Count != AdmissionPolicy.MaxPlayers ||
                 admission.Count != AdmissionPolicy.MaxPlayers) return false;
             return CampaignStartNetworkRules.CanStart(roster, AdmissionPolicy.MaxPlayers,
-                pendingConnections.Count != 0 || approvedJoinPoses.Count != 0 || joinSyncDeadlines.Count != 0,
+                HasPendingJoin,
                 id => admission.SlotOf(id.Value) >= 0 &&
                     manager.ConnectedClients.TryGetValue(id.Value, out var client) &&
                     client.PlayerObject != null &&
@@ -300,7 +308,7 @@ namespace DeepDive.Network
             }
             if (IsSceneLoading) return activeRequest == requestId && activeScene == sceneName;
             if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName)) return Fail("InvalidScene");
-            if (pendingConnections.Count > 0) return Fail("PlayerConnecting");
+            if (HasPendingJoin) return Fail("PlayerConnecting");
             var previousJoinPolicy = joinAllowed;
             joinAllowed = false; IsSceneLoading = true; activeRequest = requestId; activeScene = sceneName;
             var progress = manager.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
