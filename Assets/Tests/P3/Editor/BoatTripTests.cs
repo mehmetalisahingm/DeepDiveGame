@@ -28,6 +28,21 @@ namespace DeepDive.P3.Tests
         private PlayerId alice, bob, carol, dave;
         private ulong nextRequestId;
 
+        [TestCase(true, true, true, false, false, true)]
+        [TestCase(false, true, true, false, false, false)]
+        [TestCase(true, false, true, false, false, false)]
+        [TestCase(true, true, false, false, false, false)]
+        [TestCase(true, true, true, true, false, false)]
+        [TestCase(true, true, true, false, true, false)]
+        public void ManualBoatKeyboardRequiresLiveCapturedGameplayInput(bool keyboard,
+            bool focused, bool captured, bool passive, bool busy, bool expected)
+        {
+            Assert.AreEqual(expected, ManualBoatInputRules.CanUseKeyboard(keyboard, focused, captured, passive, busy));
+            Assert.AreEqual(expected ? 1f : 0f, ManualBoatInputRules.Axis(expected, true, false));
+            Assert.AreEqual(expected ? -1f : 0f, ManualBoatInputRules.Axis(expected, false, true));
+            Assert.AreEqual(0f, ManualBoatInputRules.Axis(expected, true, true));
+        }
+
         [Test]
         public void PassengerPresentationUsesHostSpeedAndHullAndStopsAtRest()
         {

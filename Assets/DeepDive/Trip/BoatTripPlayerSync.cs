@@ -41,6 +41,16 @@ namespace DeepDive.Trip
         }
     }
 
+    public static class ManualBoatInputRules
+    {
+        public static bool CanUseKeyboard(bool readKeyboard, bool focused, bool cursorCaptured,
+            bool passive, bool repairHandsBusy) =>
+            readKeyboard && focused && cursorCaptured && !passive && !repairHandsBusy;
+
+        public static float Axis(bool active, bool positive, bool negative) =>
+            active ? (positive ? 1f : 0f) - (negative ? 1f : 0f) : 0f;
+    }
+
     // Per-player network mirror of the shared BoatTripState. Trip rules remain in BoatTripManager;
     // this class only carries owner input plus presentation data to guests.
     [DefaultExecutionOrder(200)] // after NetworkPlayer writes the absolute local look rotation
@@ -128,13 +138,22 @@ namespace DeepDive.Trip
             EnsureBoatVisual();
             UpdateBoatVisual();
 
-            if (Input.GetKeyDown(KeyCode.B)) RequestBoardNearestLocal();
-            if (Input.GetKeyDown(KeyCode.G)) RequestDisembarkLocal();
             if (ManualMode.Value)
             {
-                UpdateManualControls();
+                var active = passengerPlayer != null &&
+                    ManualBoatInputRules.CanUseKeyboard(passengerPlayer.ReadKeyboard, Application.isFocused,
+                        Cursor.lockState == CursorLockMode.Locked, passengerPlayer.Passive.Value,
+                        passengerPlayer.RepairHandsBusy);
+                if (active)
+                {
+                    if (Input.GetKeyDown(KeyCode.B)) RequestBoardNearestLocal();
+                    if (Input.GetKeyDown(KeyCode.G)) RequestDisembarkLocal();
+                }
+                UpdateManualControls(active);
                 return;
             }
+            if (Input.GetKeyDown(KeyCode.B)) RequestBoardNearestLocal();
+            if (Input.GetKeyDown(KeyCode.G)) RequestDisembarkLocal();
             if (Input.GetKeyDown(KeyCode.O)) RequestStartRouteLocal(BoatTripIds.NearRouteId);
             if (Input.GetKeyDown(KeyCode.R)) RequestReturnLocal();
         }
@@ -260,13 +279,13 @@ namespace DeepDive.Trip
             ManualAnchorDeployed.Value = deployed;
         }
 
-        private void UpdateManualControls()
+        private void UpdateManualControls(bool active)
         {
             var phase = (BoatTripPhase)Phase.Value;
-            if (Application.isFocused && IsSeated && Input.GetKeyDown(KeyCode.U))
+            if (active && IsSeated && Input.GetKeyDown(KeyCode.U))
                 RequestHelmSeatServerRpc(HelmRevision.Value, ++localRequestId);
             if (MySeatId.Value.ToString() != BoatTripManager.HelmSeatId) return;
-            if (Application.isFocused)
+            if (active)
             {
                 if (Input.GetKeyDown(KeyCode.O) && phase == BoatTripPhase.Docked)
                     RequestManualPhaseLocal(BoatTripPhase.Outbound);
@@ -283,9 +302,8 @@ namespace DeepDive.Trip
             nextHelmSample = now + .05d;
             // Loss of focus / released look capture sends neutral. Loss of network
             // packets instead lets the server's input lease expire.
-            var active = Application.isFocused && Cursor.lockState == CursorLockMode.Locked;
-            var throttle = active ? (Input.GetKey(KeyCode.W) ? 1f : 0f) - (Input.GetKey(KeyCode.S) ? 1f : 0f) : 0f;
-            var steering = active ? (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f) : 0f;
+            var throttle = ManualBoatInputRules.Axis(active, Input.GetKey(KeyCode.W), Input.GetKey(KeyCode.S));
+            var steering = ManualBoatInputRules.Axis(active, Input.GetKey(KeyCode.D), Input.GetKey(KeyCode.A));
             SubmitHelmInputLocal(throttle, steering);
         }
 
