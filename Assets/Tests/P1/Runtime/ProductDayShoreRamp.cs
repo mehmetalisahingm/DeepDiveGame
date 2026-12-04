@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using DeepDive.Composition;
+using DeepDive.Core.Contracts;
 using DeepDive.Network;
+using DeepDive.World;
 using UnityEngine;
 
 namespace DeepDive.P1.Lab
@@ -13,7 +15,7 @@ namespace DeepDive.P1.Lab
     // behind are coming up). At each stop it waits up to 8 s for another player to be on the apron and then aims at that
     // player, so the frame shows someone walking it; with nobody there it frames the empty apron (the foot stop waits only
     // 1.5 s). Nobody starts back until everyone is up, then 2 s apart on two lanes, so the way back never crosses a climber's lane.
-    // Lanes and landing spots are the four P297ShoreDockAudit proved with the real controller;
+    // The route depends on the repair cradle (ShoreRampCorridorZ). Landing spots are the four P297ShoreDockAudit proved;
     // starts are 1.2 s apart. No teleport, no speed change.
     public sealed partial class ProductDaySmokeDriver
     {
@@ -47,6 +49,7 @@ namespace DeepDive.P1.Lab
                 var backX = 7.8f + (report.slot % 2) * 0.6f;
                 List<Vector3> points;
                 int foot, top;
+                var corridor = ShoreRampAfterRepair ? float.NaN : ShoreRampCorridorZ();
                 if (ShoreRampAfterRepair)
                 {
                     // From the pier (where the trip left everyone) down the ledge on two lanes, onto the sand east of the
@@ -70,6 +73,30 @@ namespace DeepDive.P1.Lab
                     points.Add(P(0.3f, backZ));
                     points.Add(P(-1.8f, -16f));
                     points.Add(P(0f, -24f));
+                }
+                else if (!float.IsNaN(corridor))
+                {
+                    points = new List<Vector3>
+                    {
+                        H(-4.7f, -2f), H(-4.7f, 5f), ContinuousTownLayout.HomeRig.Door, P(0f, -36f), P(0f, -24f), P(-1.8f, -16f)
+                    };
+                    // #297 moved cradle: through the town gate and single file along the corridor between the hull's north
+                    // rim and the platform edge, each to its own apron column; back the same way once everyone is up.
+                    var column = 5.0f + 0.5f * report.slot;
+                    points.Add(P(-0.6f, -13.5f));
+                    points.Add(P(-0.6f - 0.9f * report.slot, corridor));
+                    foot = points.Count - 1;
+                    points.Add(P(column, corridor));
+                    points.Add(P(column, -10.0f));   // up the apron onto the ramp
+                    points.Add(landing);
+                    top = points.Count - 1;
+                    points.Add(P(column, -10.2f));   // back down the apron
+                    points.Add(P(column, corridor));
+                    points.Add(P(-0.6f, corridor));
+                    points.Add(P(-0.6f, -13.5f));
+                    points.Add(P(-1.8f, -16f));
+                    points.Add(P(0f, -24f));
+                    report.shoreRampFrames.Add($"route=north-corridor z={corridor:0.00}");
                 }
                 else
                 {
@@ -175,6 +202,15 @@ namespace DeepDive.P1.Lab
                 report.shoreRampFrames.Add($"back allUp={allUp} waited={now - shoreRampUpSince:0.0}");
             }
             return now >= shoreRampReleaseAt;
+        }
+
+        // The middle of the walkable corridor between the cradle hull's north rim and the beach platform's edge (z -11),
+        // or NaN when it is under a metre wide (the S1 cradle leaves 0.4 m). The hull is 2.4 m across at the cradle's yaw.
+        private static float ShoreRampCorridorZ()
+        {
+            if (!WorldAnchors.TryGetPose(RepairAnchorIds.Cradle, out var cradle)) return float.NaN;
+            var rim = cradle.position.z + 1.2f;
+            return ShoreRampApron.SeamZ - rim >= 1.0f ? (rim + ShoreRampApron.SeamZ) / 2f : float.NaN;
         }
 
         // Another live player standing on the apron or where it meets the ramp.
