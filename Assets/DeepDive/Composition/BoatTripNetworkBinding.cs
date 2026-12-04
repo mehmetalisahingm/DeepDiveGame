@@ -121,7 +121,7 @@ namespace DeepDive.Composition
 
             activeVehicleProvider = () => economy.ActiveVehicleId;
             tripManager.Configure(() => economy.BoatRepair.Status, this, activeVehicleProvider, this,
-                P45WorldConditions.CanDepart);
+                P45WorldConditions.CanDepart, IsLiveHelmDriver);
             ActiveVehicle.Bind(activeVehicleProvider);
             tripManager.OnTripChanged += PublishStateAndPose;
             economy.OnFleetChanged += HandleFleetChanged;
@@ -234,6 +234,16 @@ namespace DeepDive.Composition
 
         public bool IsConnected(PlayerId player) =>
             networkManager != null && networkManager.IsServer && networkManager.ConnectedClients.ContainsKey(player.Value);
+
+        private bool IsLiveHelmDriver(PlayerId player)
+        {
+            if (!IsHost || !networkManager.ConnectedClients.TryGetValue(player.Value, out var client) ||
+                client.PlayerObject == null)
+                return false;
+            var diver = client.PlayerObject.GetComponent<NetworkPlayer>();
+            return diver != null && diver.IsSpawned && diver.Seated.Value &&
+                   !diver.Passive.Value && diver.Health.Value > 0f;
+        }
 
         public bool TryGetDefinition(string routeId, out DiveRouteDefinition definition) =>
             DiveRoutePath.TryGetDefinition(routeId, out definition);
