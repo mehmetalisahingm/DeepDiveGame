@@ -53,6 +53,54 @@ namespace DeepDive.P3.Tests
             BoatBoarding.TryBoard(player, BoatTripIds.BoatId, seatId, NextId());
 
         [Test]
+        public void HelmBelongsOnlyToConnectedForeLeftSeatNotTripOwner()
+        {
+            Assert.IsFalse(trip.TryGetHelmDriver(out _));
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat0).Accepted);
+            Assert.IsTrue(Board(bob, BoatTripIds.Seat1).Accepted);
+            Assert.IsTrue(Board(carol, BoatTripIds.Seat2).Accepted);
+            Assert.IsTrue(Board(dave, BoatTripIds.Seat3).Accepted);
+            Assert.AreEqual(alice, trip.State.Owner);
+            Assert.IsTrue(trip.TryGetHelmDriver(out var driver));
+            Assert.AreEqual(carol, driver);
+            Assert.IsTrue(trip.CanAcceptHelmInput(carol, 1f, -1f));
+            foreach (var passenger in new[] { alice, bob, dave })
+                Assert.IsFalse(trip.CanAcceptHelmInput(passenger, 1f, 0f));
+            roster.Disconnect(carol);
+            Assert.IsFalse(trip.CanAcceptHelmInput(carol, 1f, 0f));
+            trip.HandlePlayerDisconnected(carol);
+            Assert.IsFalse(trip.TryGetHelmDriver(out _));
+            Assert.IsFalse(trip.CanAcceptHelmInput(dave, 1f, 0f));
+        }
+
+        [Test]
+        public void HelmRejectsInvalidAxesAndUnrepairedBoat()
+        {
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            Assert.IsTrue(trip.CanAcceptHelmInput(alice, 0f, 0f));
+            foreach (var invalid in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity, 1.01f, -1.01f })
+            {
+                Assert.IsFalse(trip.CanAcceptHelmInput(alice, invalid, 0f));
+                Assert.IsFalse(trip.CanAcceptHelmInput(alice, 0f, invalid));
+            }
+            repairStatus = BoatRepairStatus.InProgress;
+            Assert.IsFalse(trip.CanAcceptHelmInput(alice, 1f, 0f));
+        }
+
+        [Test]
+        public void AnchoredBoatAndReleasedDriverRejectHelmInput()
+        {
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            Assert.IsTrue(trip.TryStartRoute(alice, BoatTripIds.NearRouteId, NextId()).Accepted);
+            Assert.IsTrue(BoatRouteProgress.ReportArrival(BoatTripIds.BoatId, BoatTripPhase.Anchored, NextId()).Accepted);
+            Assert.IsFalse(trip.CanAcceptHelmInput(alice, 1f, 0f));
+            Assert.IsTrue(BoatBoarding.TryDisembark(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryGetHelmDriver(out _));
+            trip.ResetToDocked();
+            Assert.IsFalse(trip.CanAcceptHelmInput(alice, 1f, 0f));
+        }
+
+        [Test]
         public void BoardingSetsSeatPartyAndFirstBoarderAsOwner()
         {
             var result = Board(alice, BoatTripIds.Seat0);
