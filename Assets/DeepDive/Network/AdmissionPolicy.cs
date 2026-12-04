@@ -209,13 +209,14 @@ namespace DeepDive.Network
         private readonly CampaignReconnectReservations reservations = new CampaignReconnectReservations();
         private readonly Dictionary<ulong, int> attempts = new Dictionary<ulong, int>();
         private readonly List<ulong> expired = new List<ulong>();
+        private readonly List<ulong> pendingDisconnects = new List<ulong>();
 
         public int Count => admission.Count;
         public int SlotOf(ulong id) => admission.SlotOf(id);
 
         public void Reset(string campaignId)
         {
-            attempts.Clear(); expired.Clear(); admission.Clear(); reservations.Reset(campaignId);
+            attempts.Clear(); expired.Clear(); pendingDisconnects.Clear(); admission.Clear(); reservations.Reset(campaignId);
         }
 
         public bool TryReserveFresh(ulong id, bool joinsAllowed, bool protocolMatches, double now,
@@ -223,8 +224,8 @@ namespace DeepDive.Network
         {
             slot = -1; reason = "InvalidState";
             if (!ValidTime(now)) return false;
-            Sweep(now);
-            if (attempts.ContainsKey(id)) return false;
+            CollectExpired(now);
+            if (attempts.ContainsKey(id) || pendingDisconnects.Contains(id)) return false;
             return admission.TryReserve(id, joinsAllowed, protocolMatches, out slot, out reason,
                 candidate => reservations.IsReserved(candidate, now));
         }
@@ -252,8 +253,8 @@ namespace DeepDive.Network
         {
             slot = -1; previous = 0;
             if (!ValidTime(now) || !protocolMatches || sceneLoading) return false;
-            Sweep(now);
-            if (admission.SlotOf(id) >= 0 ||
+            CollectExpired(now);
+            if (pendingDisconnects.Contains(id) || admission.SlotOf(id) >= 0 ||
                 !reservations.TryBegin(campaignId, authenticatedTicket, id, now, out var reserved, out var original))
                 return false;
             if (!admission.TryReserveExact(id, reserved))
@@ -293,14 +294,28 @@ namespace DeepDive.Network
         // their actual connections before publishing any player object.
         public IReadOnlyList<ulong> Sweep(double now)
         {
+            if (!ValidTime(now)) return new ulong[0];
+            CollectExpired(now);
+            var notices = pendingDisconnects.ToArray();
+            pendingDisconnects.Clear();
+            return notices;
+        }
+
+        // Admission methods also collect expirations, but only the explicit
+        // transport sweep consumes the disconnect notices. An expired ID must
+        // not be admitted again before its quarantine notice is drained.
+        private void CollectExpired(double now)
+        {
             expired.Clear();
-            if (!ValidTime(now)) return expired.ToArray();
             foreach (var pair in attempts)
                 if (!reservations.IsPending(pair.Value, pair.Key, now)) expired.Add(pair.Key);
-            foreach (var id in expired) Disconnect(id, now);
+            foreach (var id in expired)
+            {
+                Disconnect(id, now);
+                if (!pendingDisconnects.Contains(id)) pendingDisconnects.Add(id);
+            }
             for (var slot = 0; slot < AdmissionPolicy.MaxPlayers; slot++)
                 reservations.ReleaseExpired(slot, now);
-            return expired.ToArray();
         }
 
         private static bool ValidTime(double now) => now >= 0d && !double.IsInfinity(now);

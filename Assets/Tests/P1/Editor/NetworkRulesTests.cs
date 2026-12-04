@@ -163,6 +163,30 @@ namespace DeepDive.P1.Tests
             Assert.AreEqual(1, slot);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReconnectExpiryNoticeSurvivesAdmissionChecksUntilTransportSweep(bool retryFirst)
+        {
+            var gate = new CampaignReconnectAdmission();
+            gate.Reset("campaign");
+            for (ulong id = 0; id < 4; id++)
+                Assert.IsTrue(gate.TryReserveFresh(id, true, true, 0d, out _, out _));
+            Assert.IsTrue(gate.TryRegisterConnected(1, out var ticket));
+            gate.Disconnect(1, 10d);
+            Assert.IsTrue(gate.TryBegin("campaign", ticket, 9, true, false, 11d, out _, out _));
+
+            if (retryFirst)
+                Assert.IsTrue(gate.TryBegin("campaign", ticket, 10, true, false, 26d, out _, out _));
+            else
+                Assert.IsFalse(gate.TryReserveFresh(12, true, true, 26d, out _, out _));
+
+            Assert.AreEqual(-1, gate.SlotOf(9));
+            Assert.IsFalse(gate.TryBegin("campaign", ticket, 9, true, false, 26d, out _, out _));
+            Assert.IsEmpty(gate.Sweep(double.NaN));
+            CollectionAssert.AreEqual(new[] { 9UL }, gate.Sweep(26d));
+            Assert.IsEmpty(gate.Sweep(26d));
+        }
+
         [Test] public void InvalidInputCannotPoisonPositionOrConsumeSequence()
         {
             var buffer = new ServerInputBuffer();
