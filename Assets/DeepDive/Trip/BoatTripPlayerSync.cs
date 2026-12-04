@@ -21,9 +21,13 @@ namespace DeepDive.Trip
         public readonly NetworkVariable<bool> AmOwner = new NetworkVariable<bool>();
         public readonly NetworkVariable<int> SeatedCount = new NetworkVariable<int>();
         public readonly NetworkVariable<int> HelmRevision = new NetworkVariable<int>();
+        public readonly NetworkVariable<bool> ManualMode = new NetworkVariable<bool>();
+        public readonly NetworkVariable<bool> ManualAnchorDeployed = new NetworkVariable<bool>();
+        public readonly NetworkVariable<Vector3> ManualAnchorBottom = new NetworkVariable<Vector3>();
 
         public readonly NetworkVariable<Vector3> BoatWorldPosition = new NetworkVariable<Vector3>();
         public readonly NetworkVariable<float> BoatYaw = new NetworkVariable<float>();
+        public readonly NetworkVariable<Vector3> BoatPlanarVelocity = new NetworkVariable<Vector3>();
         public readonly NetworkVariable<bool> BoatVisible = new NetworkVariable<bool>();
 
         public readonly NetworkVariable<ulong> LastRequestId = new NetworkVariable<ulong>();
@@ -37,8 +41,11 @@ namespace DeepDive.Trip
         private BoatHullPresentation hullPresentation;
         private ulong localRequestId;
         private ulong localHelmSequence;
+        private double nextHelmSample;
         private GameObject boatVisual;
         private Material runtimeBoatMaterial;
+        private LineRenderer anchorRope;
+        private Material anchorRopeMaterial;
 
         public bool IsSeated => MySeatId.Value.Length > 0;
 
@@ -52,6 +59,9 @@ namespace DeepDive.Trip
         {
             if (boatVisual != null) Destroy(boatVisual);
             if (runtimeBoatMaterial != null) Destroy(runtimeBoatMaterial);
+            if (anchorRopeMaterial != null) Destroy(anchorRopeMaterial);
+            anchorRope = null;
+            anchorRopeMaterial = null;
             boatVisual = null;
             runtimeBoatMaterial = null;
             base.OnNetworkDespawn();
@@ -66,8 +76,63 @@ namespace DeepDive.Trip
 
             if (Input.GetKeyDown(KeyCode.B)) RequestBoardNearestLocal();
             if (Input.GetKeyDown(KeyCode.G)) RequestDisembarkLocal();
+            if (ManualMode.Value)
+            {
+                UpdateManualControls();
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.O)) RequestStartRouteLocal(BoatTripIds.NearRouteId);
             if (Input.GetKeyDown(KeyCode.R)) RequestReturnLocal();
+        }
+
+        public void PublishManualMode(bool enabled)
+        {
+            if (IsServer) ManualMode.Value = enabled;
+        }
+
+        public void PublishManualAnchor(bool deployed, Vector3 bottom)
+        {
+            if (!IsServer) return;
+            ManualAnchorBottom.Value = deployed ? bottom : Vector3.zero;
+            ManualAnchorDeployed.Value = deployed;
+        }
+
+        private void UpdateManualControls()
+        {
+            var phase = (BoatTripPhase)Phase.Value;
+            if (Application.isFocused && IsSeated && Input.GetKeyDown(KeyCode.U))
+                RequestHelmSeatServerRpc(HelmRevision.Value, ++localRequestId);
+            if (MySeatId.Value.ToString() != BoatTripManager.HelmSeatId) return;
+            if (Application.isFocused)
+            {
+                if (Input.GetKeyDown(KeyCode.O) && phase == BoatTripPhase.Docked)
+                    RequestManualPhaseLocal(BoatTripPhase.Outbound);
+                if (Input.GetKeyDown(KeyCode.K) && (phase == BoatTripPhase.Outbound || phase == BoatTripPhase.Inbound))
+                    RequestManualPhaseLocal(BoatTripPhase.Anchored);
+                if (Input.GetKeyDown(KeyCode.R) && (phase == BoatTripPhase.Outbound || phase == BoatTripPhase.Anchored))
+                    RequestManualPhaseLocal(BoatTripPhase.Inbound);
+                if (Input.GetKeyDown(KeyCode.L) && phase == BoatTripPhase.Inbound)
+                    RequestManualPhaseLocal(BoatTripPhase.Docked);
+            }
+            if (phase != BoatTripPhase.Outbound && phase != BoatTripPhase.Inbound) return;
+            var now = Time.unscaledTimeAsDouble;
+            if (now < nextHelmSample) return;
+            nextHelmSample = now + .05d;
+            // Loss of focus / released look capture sends neutral. Loss of network
+            // packets instead lets the server's input lease expire.
+            var active = Application.isFocused && Cursor.lockState == CursorLockMode.Locked;
+            var throttle = active ? (Input.GetKey(KeyCode.W) ? 1f : 0f) - (Input.GetKey(KeyCode.S) ? 1f : 0f) : 0f;
+            var steering = active ? (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f) : 0f;
+            SubmitHelmInputLocal(throttle, steering);
+        }
+
+        [ServerRpc(RequireOwnership = true)]
+        private void RequestHelmSeatServerRpc(int revision, ulong requestId, ServerRpcParams rpc = default)
+        {
+            if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId || requestId == 0) return;
+            var manager = FindFirstObjectByType<BoatTripManager>();
+            if (manager == null || revision != manager.State.Revision) return;
+            PublishResult(manager.TryClaimManualHelm(new PlayerId(OwnerClientId), requestId));
         }
 
         public void PublishTripState(BoatTripState state, PlayerId self)
@@ -101,6 +166,11 @@ namespace DeepDive.Trip
             BoatYaw.Value = rotation.eulerAngles.y;
             BoatVisible.Value = visible;
             HullKind.Value = (byte)hull;
+        }
+
+        public void PublishBoatVelocity(Vector3 velocity)
+        {
+            if (IsServer) BoatPlanarVelocity.Value = velocity;
         }
 
         public void PublishWeather(bool windy)
@@ -270,6 +340,36 @@ namespace DeepDive.Trip
             boatVisual.transform.SetPositionAndRotation(
                 BoatWorldPosition.Value,
                 Quaternion.Euler(0f, BoatYaw.Value, 0f));
+            UpdateAnchorRope();
+        }
+
+        private void UpdateAnchorRope()
+        {
+            var deployed = ManualMode.Value && ManualAnchorDeployed.Value &&
+                (BoatTripPhase)Phase.Value == BoatTripPhase.Anchored;
+            if (!deployed)
+            {
+                if (anchorRope != null) anchorRope.enabled = false;
+                return;
+            }
+
+            if (!BoatHullSeatRules.TryGetDimensions((BoatHullKind)HullKind.Value, out var dimensions)) return;
+            if (anchorRope == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+                if (shader == null) return;
+                var rope = new GameObject("ManualAnchorRope");
+                rope.transform.SetParent(boatVisual.transform, false);
+                anchorRope = rope.AddComponent<LineRenderer>();
+                anchorRopeMaterial = new Material(shader) { name = "ManualAnchorRopeMaterial", color = new Color(.58f, .43f, .25f) };
+                anchorRope.sharedMaterial = anchorRopeMaterial;
+                anchorRope.useWorldSpace = true;
+                anchorRope.positionCount = 2;
+                anchorRope.startWidth = anchorRope.endWidth = .035f;
+            }
+            anchorRope.enabled = true;
+            anchorRope.SetPosition(0, boatVisual.transform.TransformPoint(new Vector3(0f, .3f, dimensions.Length * .4f)));
+            anchorRope.SetPosition(1, ManualAnchorBottom.Value);
         }
 
         // #327: a HUD with no controls that IMGUI called for layout, repaint and every input event, formatting its lines
@@ -298,7 +398,12 @@ namespace DeepDive.Trip
                 }
                 GUI.Box(new Rect(20, 334, 300, 24), seatLine);
             }
-            GUI.Box(new Rect(20, 362, 300, 24), "B: bin | G: in | O: rotaya cik | R: donus");
+            if (ManualMode.Value)
+            {
+                GUI.Box(new Rect(20, 362, 440, 24), "B: bin | G: in | U: dumen koltugu | O: kalkis");
+                GUI.Box(new Rect(20, 446, 440, 24), "W/S: gaz/geri | A/D: dumen | K: capa | R: don | L: yanas");
+            }
+            else GUI.Box(new Rect(20, 362, 300, 24), "B: bin | G: in | O: rotaya cik | R: donus");
             if (LastRequestId.Value > 0 && !LastAccepted.Value)
             {
                 if (refusedLine == null || refusedShown != LastReasonCode.Value)

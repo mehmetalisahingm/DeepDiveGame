@@ -107,6 +107,15 @@ namespace DeepDive.Tests.P3A
         }
 
         [Test]
+        public void ManualBerthRequiresNearPositionAndCorrectHeading()
+        {
+            var berth = new Vector3(9f, 8f, -.4f);
+            Assert.IsTrue(NetworkBoatController.IsWithinManualBerth(berth + Vector3.right * .1f, 359f, berth, 0f));
+            Assert.IsFalse(NetworkBoatController.IsWithinManualBerth(berth + Vector3.right, 0f, berth, 0f));
+            Assert.IsFalse(NetworkBoatController.IsWithinManualBerth(berth, 180f, berth, 0f));
+        }
+
+        [Test]
         public void NearRouteLengthAndNominalDurationProduceExpectedSpeed()
         {
             var points = new List<Vector3>

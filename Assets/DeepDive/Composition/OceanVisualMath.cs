@@ -1,4 +1,6 @@
 using UnityEngine;
+using DeepDive.Core.Contracts;
+using DeepDive.Network;
 
 namespace DeepDive.Composition
 {
@@ -13,6 +15,19 @@ namespace DeepDive.Composition
                 .045f*Mathf.Sin(Vector2.Dot(point,new Vector2(-.25f,.73f))-time*1.7f)+
                 .02f*Mathf.Sin(Vector2.Dot(point,new Vector2(1.4f,.7f))-time*2.15f));
         }
+        // X: half beam, Y: half length, Z: speed-driven foam strength.
+        // There is no wake on an invisible, stationary or invalidly sampled vessel.
+        public static bool TryBoatWake(BoatHullKind hull, BoatTripPhase phase, Vector3 hostVelocity, out Vector3 profile)
+        {
+            profile = Vector3.zero;
+            if (phase != BoatTripPhase.Outbound && phase != BoatTripPhase.Inbound ||
+                !BoatHullSeatRules.TryGetDimensions(hull, out var size)) return false;
+            var speed = new Vector2(hostVelocity.x, hostVelocity.z).magnitude;
+            if (!(speed > .05f) || float.IsInfinity(speed)) return false;
+            profile = new Vector3(size.Width * .5f, size.Length * .5f, Mathf.Clamp01(speed / 3.5f));
+            return true;
+        }
+
         public static Mesh BuildSurface(int cells=192,float extent=1400)
         {
             cells=Mathf.Clamp(cells,16,240);

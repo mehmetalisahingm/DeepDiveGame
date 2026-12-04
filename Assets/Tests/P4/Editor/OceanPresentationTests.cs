@@ -1,5 +1,6 @@
 using System.Linq;
 using DeepDive.Composition;
+using DeepDive.Core.Contracts;
 using DeepDive.Network;
 using NUnit.Framework;
 using UnityEditor;
@@ -10,6 +11,26 @@ namespace DeepDive.P4.Tests
 {
     public sealed class OceanPresentationTests
     {
+        [Test]
+        public void BoatWakeUsesHullSizeAndActualHostVelocity()
+        {
+            Assert.IsTrue(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Outbound, Vector3.forward, out var small));
+            Assert.IsTrue(OceanVisualMath.TryBoatWake(BoatHullKind.ResearchVessel, BoatTripPhase.Inbound, -Vector3.forward * 4f, out var large));
+            Assert.Greater(large.x, small.x);
+            Assert.Greater(large.y, small.y);
+            Assert.Greater(large.z, small.z);
+            Assert.LessOrEqual(large.z, 1f);
+        }
+
+        [Test]
+        public void BoatWakeStopsAtRestAnchorDockAndInvalidVelocity()
+        {
+            Assert.IsFalse(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Outbound, Vector3.zero, out _));
+            Assert.IsFalse(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Docked, Vector3.forward, out _));
+            Assert.IsFalse(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Anchored, Vector3.forward, out _));
+            Assert.IsFalse(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Inbound, new Vector3(float.NaN, 0f, 0f), out _));
+        }
+
         [Test]
         public void WavesStayFiniteAndBoundedAcrossCoastAndOpenWater()
         {

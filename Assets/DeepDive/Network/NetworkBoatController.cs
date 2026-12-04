@@ -198,6 +198,7 @@ namespace DeepDive.Network
         public BoatHullKind HullKind => hullKind;
         public BoatTripState AppliedState => state;
         public float CurrentLegSpeed => manualHelmReader != null ? Mathf.Abs(manualSpeed) : legSpeed;
+        public Vector3 ActualPlanarVelocity { get; private set; }
         public bool IsHostAuthority => networkManager != null && networkManager.IsServer;
 
         // Opt-in only after a real world validator and the manual trip lifecycle
@@ -214,6 +215,29 @@ namespace DeepDive.Network
             routeActive = arrivalPending = false;
             path.Clear();
             return true;
+        }
+
+        public bool TryGetDockPose(out Vector3 position, out float yaw)
+        {
+            position = default;
+            yaw = 0f;
+            if (!IsHostAuthority || routeSource == null) return false;
+            var points = new List<Vector3>();
+            if (!routeSource.TryGetRoute(dockRouteId, points, out _, out _) || points.Count < 2) return false;
+            ApplyDockOffset(points);
+            var forward = Vector3.ProjectOnPlane(points[1] - points[0], Vector3.up);
+            if (forward.sqrMagnitude <= .0001f) return false;
+            position = points[0];
+            yaw = Quaternion.LookRotation(forward.normalized, Vector3.up).eulerAngles.y;
+            return true;
+        }
+
+        public bool IsStoppedForManualAction => manualHelmReader != null && Mathf.Abs(manualSpeed) <= .05f;
+
+        public static bool IsWithinManualBerth(Vector3 position, float yaw, Vector3 berth, float berthYaw)
+        {
+            return Vector3.Distance(position, berth) <= .25f &&
+                   Mathf.Abs(Mathf.DeltaAngle(yaw, berthYaw)) <= 10f;
         }
 
         public void Initialize(NetworkManager manager, IBoatRoutePathSource source)
@@ -239,6 +263,7 @@ namespace DeepDive.Network
 
             ReleaseAllPlayers();
             manualSpeed = 0f;
+            ActualPlanarVelocity = Vector3.zero;
             routeActive = false;
             arrivalPending = false;
             path.Clear();
@@ -256,6 +281,7 @@ namespace DeepDive.Network
             ReleaseAllPlayers();
             BoatApprovedPositions.Unbind(this);
             manualSpeed = 0f;
+            ActualPlanarVelocity = Vector3.zero;
             manualHelmReader = null;
             manualWaterCheck = null;
             routeActive = false;
@@ -279,7 +305,11 @@ namespace DeepDive.Network
             if (next.Revision == appliedRevision) return;
 
             var previousPhase = state.Phase;
-            if (previousPhase != next.Phase) manualSpeed = 0f;
+            if (previousPhase != next.Phase)
+            {
+                manualSpeed = 0f;
+                ActualPlanarVelocity = Vector3.zero;
+            }
             state = next;
             appliedRevision = next.Revision;
             SyncSeatBindings(next);
@@ -330,11 +360,13 @@ namespace DeepDive.Network
         private void FixedUpdate()
         {
             if (!IsHostAuthority) return;
+            var before = transform.position;
 
             if (manualHelmReader != null)
             {
                 if (IsMovingPhase(state.Phase)) AdvanceManualHelm(Time.fixedDeltaTime);
                 else manualSpeed = 0f;
+                SampleActualVelocity(before, Time.fixedDeltaTime);
                 KeepSeatedPlayersAttached();
                 return; // Never fall back to the automatic mover in manual mode.
             }
@@ -345,7 +377,15 @@ namespace DeepDive.Network
             if (routeActive) AdvanceRoute(Time.fixedDeltaTime);
             else if (arrivalPending && Time.unscaledTime >= nextArrivalRetry) ReportArrival();
 
+            SampleActualVelocity(before, Time.fixedDeltaTime);
             KeepSeatedPlayersAttached();
+        }
+
+        private void SampleActualVelocity(Vector3 before, float dt)
+        {
+            ActualPlanarVelocity = IsMovingPhase(state.Phase) && dt > 0f
+                ? Vector3.ProjectOnPlane(transform.position - before, Vector3.up) / dt
+                : Vector3.zero;
         }
 
         private void LateUpdate()

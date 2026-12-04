@@ -81,10 +81,26 @@ float OceanWake(float2 p)
         float2 velocity=_OceanVelocities[i].xy;float speed=length(velocity);
         float2 direction=velocity/max(speed,.01);
         float along=dot(delta,-direction),across=abs(delta.x*direction.y-delta.y*direction.x);
-        float lengthFade=1-smoothstep(1,lerp(3,12,_OceanVelocities[i].z),along);
-        float v=exp(-abs(across-along*.22)*3/max(radius,.2))*smoothstep(.2,1,along)*lengthFade;
-        float ring=exp(-abs(length(delta)-radius)*5)*.2;
-        foam+=max(v,ring)*_OceanActors[i].w;
+        if(_OceanVelocities[i].z>.5)
+        {
+            // Host movement direction reverses naturally when the driver backs up.
+            // Start the wake at the trailing end of the actual hull rather than its centre.
+            float halfLength=max(.1,_OceanVelocities[i].w);
+            float trail=along-halfLength;
+            float fade=1-smoothstep(1,max(2,halfLength+speed*1.6),trail);
+            float spread=radius*.65+max(0,trail)*.22;
+            float v=exp(-abs(across-spread)*3/max(radius,.2))*smoothstep(0,.55,trail)*fade;
+            float bow=exp(-abs(along+halfLength)*3)*exp(-across*across/max(.1,radius*radius))*.45;
+            float sides=exp(-abs(across-radius)*4)* (1-smoothstep(halfLength*.5,halfLength,abs(along)))*.24;
+            foam+=max(v,max(bow,sides))*_OceanActors[i].w;
+        }
+        else
+        {
+            float lengthFade=1-smoothstep(1,3,along);
+            float v=exp(-abs(across-along*.22)*3/max(radius,.2))*smoothstep(.2,1,along)*lengthFade;
+            float ring=exp(-abs(length(delta)-radius)*5)*.2;
+            foam+=max(v,ring)*_OceanActors[i].w;
+        }
     }
     return saturate(foam);
 }
