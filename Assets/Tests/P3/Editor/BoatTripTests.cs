@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DeepDive.Core.Contracts;
 using DeepDive.Trip;
+using DeepDive.Network;
 using NUnit.Framework;
 using UnityEngine;
 
