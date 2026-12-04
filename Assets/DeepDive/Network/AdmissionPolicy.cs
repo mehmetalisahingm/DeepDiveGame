@@ -271,7 +271,10 @@ namespace DeepDive.Network
             Func<ulong, ulong, bool> migrate, out string rotatedTicket)
         {
             rotatedTicket = null;
-            if (!sceneSynchronized || !ValidTime(now) || migrate == null ||
+            if (!ValidTime(now)) return false;
+            // A late completion must not consume an expired quarantine silently.
+            CollectExpired(now);
+            if (!sceneSynchronized || migrate == null ||
                 !attempts.TryGetValue(id, out var slot) || admission.SlotOf(id) != slot) return false;
             var committed = false;
             try
@@ -286,11 +289,12 @@ namespace DeepDive.Network
                 {
                     reservations.Cancel(slot, id);
                     admission.Release(id);
+                    QueueDisconnect(id);
                 }
             }
         }
 
-        // Return expired quarantine IDs so a transport adapter can disconnect
+        // Return expired or rejected quarantine IDs so a transport adapter can disconnect
         // their actual connections before publishing any player object.
         public IReadOnlyList<ulong> Sweep(double now)
         {
@@ -312,10 +316,15 @@ namespace DeepDive.Network
             foreach (var id in expired)
             {
                 Disconnect(id, now);
-                if (!pendingDisconnects.Contains(id)) pendingDisconnects.Add(id);
+                QueueDisconnect(id);
             }
             for (var slot = 0; slot < AdmissionPolicy.MaxPlayers; slot++)
                 reservations.ReleaseExpired(slot, now);
+        }
+
+        private void QueueDisconnect(ulong id)
+        {
+            if (!pendingDisconnects.Contains(id)) pendingDisconnects.Add(id);
         }
 
         private static bool ValidTime(double now) => now >= 0d && !double.IsInfinity(now);
