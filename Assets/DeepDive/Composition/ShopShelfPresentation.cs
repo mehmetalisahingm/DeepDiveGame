@@ -89,6 +89,7 @@ namespace DeepDive.Composition
         }
         public static string Label(string id)
         {
+            if (id == HeadCameraEquipment.Id) return "KAFA KAMERASI";
             var index = System.Array.IndexOf(ShopShelfAnchor.ItemIds, id);
             return index >= 0 ? Labels[index] : "";
         }
@@ -112,6 +113,7 @@ namespace DeepDive.Composition
             if (authoredStore != null)
                 foreach (var productId in ShopShelfAnchor.ItemIds)
                     if (authoredStore.IsCatalogOnlyItem(productId)) catalogOnlyCount++;
+            if (authoredStore != null && authoredStore.IsCatalogOnlyItem(HeadCameraEquipment.Id)) catalogOnlyCount++;
             var catalogRows = (catalogOnlyCount + 1) / 2;
             GUI.Box(new Rect(x, 30, width, catalogOnlyCount > 0 ? 205 + catalogRows * 52 : 188),
                 "EKIPMAN KASASI");
@@ -139,7 +141,7 @@ namespace DeepDive.Composition
                 GUI.Label(new Rect(x + 14, 185, width - 28, 25), "RAFTA OLMAYAN URUNLER - KASADAN AL");
                 var index = 0;
                 var buttonWidth = (width - 38f) / 2f;
-                foreach (var productId in ShopShelfAnchor.ItemIds)
+                foreach (var productId in CatalogOnlyCandidates())
                 {
                     if (!authoredStore.IsCatalogOnlyItem(productId)) continue;
                     var column = index % 2;
@@ -158,6 +160,11 @@ namespace DeepDive.Composition
             }
             GUI.enabled = enabled;
             return true;
+        }
+        private static System.Collections.Generic.IEnumerable<string> CatalogOnlyCandidates()
+        {
+            foreach (var id in ShopShelfAnchor.ItemIds) yield return id;
+            yield return HeadCameraEquipment.Id;
         }
         private void OnGUI()
         {

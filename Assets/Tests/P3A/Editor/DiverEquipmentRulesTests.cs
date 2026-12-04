@@ -10,6 +10,19 @@ namespace DeepDive.P3A.Tests
         private static readonly PlayerId Bob = new PlayerId(2);
 
         [Test]
+        public void HeadCameraIsSeparateOwnedSlotAndCannotBorrowAnotherPlayersLoadout()
+        {
+            var loadout = new LoadoutState(Alice, new[] { HeadCameraEquipment.Id }, 1);
+            var definitions = new[] { new EquipmentDefinition(HeadCameraEquipment.Id, HeadCameraEquipment.Slot, 1, HeadCameraEquipment.Price) };
+            var owned = DiverEquipmentRules.ResolveCapabilities(Alice, loadout, definitions);
+            Assert.IsTrue(owned.HasHeadCamera);
+            Assert.IsFalse(owned.HasCamera);
+            Assert.IsFalse(DiverEquipmentRules.ResolveCapabilities(Bob, loadout, definitions).HasHeadCamera);
+            Assert.IsFalse(DiverEquipmentRules.ResolveCapabilities(Alice,
+                new LoadoutState(Alice, new string[0], 2), definitions).HasHeadCamera);
+        }
+
+        [Test]
         public void EmptyLoadoutKeepsBaseOxygen()
         {
             var loadout = new LoadoutState(Alice, new string[0], 1);

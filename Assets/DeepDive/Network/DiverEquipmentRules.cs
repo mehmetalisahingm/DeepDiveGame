@@ -44,7 +44,8 @@ namespace DeepDive.Network
                 cameraTier,
                 StrongestOwnedLevel(loadout, equippedDefinitions, FinsSlot),
                 StrongestOwnedLevel(loadout, equippedDefinitions, BagSlot),
-                StrongestOwnedLevel(loadout, equippedDefinitions, HarpoonSlot));
+                StrongestOwnedLevel(loadout, equippedDefinitions, HarpoonSlot),
+                OwnsEquipmentSlot(expectedPlayer, loadout, equippedDefinitions, HeadCameraEquipment.Slot));
         }
 
         public static bool OwnsEquipmentSlot(PlayerId expectedPlayer, LoadoutState loadout,
