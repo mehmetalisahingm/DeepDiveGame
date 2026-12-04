@@ -12,6 +12,17 @@ namespace DeepDive.P4.Tests
     public sealed class OceanPresentationTests
     {
         [Test]
+        public void UnderwaterPassExcludesMirroredCamerasButKeepsWaterlineAndCapture()
+        {
+            Assert.IsFalse(OceanUnderwaterFeature.ShouldRender(CameraType.Reflection, 6f, 8f));
+            Assert.IsFalse(OceanUnderwaterFeature.ShouldRender(CameraType.Game, 9f, 8f));
+            Assert.IsTrue(OceanUnderwaterFeature.ShouldRender(CameraType.Game, 8.3f, 8f));
+            Assert.IsTrue(OceanUnderwaterFeature.ShouldRender(CameraType.Game, 5f, 8f));
+            Assert.IsTrue(OceanUnderwaterFeature.ShouldRender(CameraType.SceneView, 5f, 8f));
+            Assert.IsFalse(OceanUnderwaterFeature.ShouldRender(CameraType.Game, float.NaN, 8f));
+        }
+
+        [Test]
         public void WaterContactIsBoundedAndDoesNotTreatSeatingOrTeleportAsSplash()
         {
             Assert.IsTrue(OceanVisualMath.TryWaterContact(LocomotionMode.Land, LocomotionMode.Surface, .4f, 1f, out var entering));
