@@ -101,6 +101,69 @@ namespace DeepDive.P3.Tests
         }
 
         [Test]
+        public void HelmInputExpiresWithoutRefreshingAndRejectsReplayedSequence()
+        {
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            Assert.IsTrue(Board(bob, BoatTripIds.Seat3).Accepted);
+            var revision = trip.State.Revision;
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, revision, 2, .75f, -.25f, 10d));
+            Assert.IsFalse(trip.TrySubmitHelmInput(bob, revision, 3, 1f, 1f, 10.1d));
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, revision, 1, 1f, 1f, 10.1d));
+            Assert.IsTrue(trip.TryReadHelmInput(10.2d, out var throttle, out var steering));
+            Assert.AreEqual(.75f, throttle);
+            Assert.AreEqual(-.25f, steering);
+            Assert.IsFalse(trip.TryReadHelmInput(10.5d, out throttle, out steering));
+            Assert.AreEqual(0f, throttle);
+            Assert.AreEqual(0f, steering);
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, revision, 2, 1f, 0f, 10.6d));
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, revision, 3, 0f, 0f, 10.6d));
+            Assert.IsTrue(trip.TryReadHelmInput(10.7d, out throttle, out steering));
+            Assert.AreEqual(0f, throttle);
+        }
+
+        [Test]
+        public void HelmInputCannotCrossASeatAssignmentOrPhaseRevision()
+        {
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            var oldRevision = trip.State.Revision;
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, oldRevision, 1, 1f, 0f, 20d));
+            Assert.IsTrue(BoatBoarding.TryDisembark(alice, NextId()).Accepted);
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            Assert.IsFalse(trip.TryReadHelmInput(20.1d, out _, out _));
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, oldRevision, 2, 1f, 0f, 20.1d));
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, trip.State.Revision, 3, 1f, 0f, 20.2d));
+            Assert.IsTrue(trip.TryStartRoute(alice, BoatTripIds.NearRouteId, NextId()).Accepted);
+            Assert.IsFalse(trip.TryReadHelmInput(20.3d, out _, out _));
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, trip.State.Revision, 4, 1f, 0f, 20.4d));
+            Assert.IsTrue(BoatRouteProgress.ReportArrival(BoatTripIds.BoatId, BoatTripPhase.Anchored, NextId()).Accepted);
+            Assert.IsFalse(trip.TryReadHelmInput(20.5d, out _, out _));
+        }
+
+        [Test]
+        public void HelmInputStopsOnPassiveDriverOrLostConnectionAndRejectsInvalidHostClock()
+        {
+            var live = true;
+            trip.Configure(() => repairStatus, roster, helmDriverActive: _ => live);
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            var revision = trip.State.Revision;
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, revision, 1, 1f, 0f, double.NaN));
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, revision, 1, 1f, 0f, double.PositiveInfinity));
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, revision, 0, 1f, 0f, 30d));
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, revision, 1, 1f, 0f, 30d));
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, revision, 2, 1f, 0f, 29d));
+            live = false;
+            Assert.IsFalse(trip.TryReadHelmInput(30.1d, out var throttle, out var steering));
+            Assert.AreEqual(0f, throttle);
+            Assert.AreEqual(0f, steering);
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, revision, 2, 1f, 0f, 30.1d));
+            live = true;
+            Assert.IsFalse(trip.TryReadHelmInput(30.2d, out _, out _));
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, revision, 2, 1f, 0f, 30.2d));
+            roster.Disconnect(alice);
+            Assert.IsFalse(trip.TryReadHelmInput(30.3d, out _, out _));
+        }
+
+        [Test]
         public void BoardingSetsSeatPartyAndFirstBoarderAsOwner()
         {
             var result = Board(alice, BoatTripIds.Seat0);
