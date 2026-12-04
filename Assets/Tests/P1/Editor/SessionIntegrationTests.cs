@@ -28,6 +28,47 @@ namespace DeepDive.P1.Tests
         }
         [TearDown] public void TearDown() => Object.DestroyImmediate(root);
 
+        [Test] public void ProductCampaignRequiresFourRealReadyPlayersOnlyForInitialStart()
+        {
+            session.Initialize("product", "DiveTestArea", SessionManager.CampaignPartySize);
+            for (ulong id = 0; id < 3; id++)
+            {
+                session.Join(new PlayerId(id));
+                session.SetReady(new PlayerId(id), true);
+            }
+            Assert.AreEqual(SessionActionResult.CrewIncomplete, session.BeginPrep());
+            Assert.IsFalse(session.CampaignStarted);
+            Assert.AreEqual(0, session.State.Revision);
+            session.Join(new PlayerId(3));
+            Assert.AreEqual(SessionActionResult.PlayerInactive, session.BeginPrep());
+            session.SetReady(new PlayerId(3), true);
+            bridge.Accept = false;
+            Assert.AreEqual(SessionActionResult.SceneLoadFailed, session.BeginPrep());
+            Assert.IsFalse(session.CampaignStarted);
+            bridge.Accept = true;
+            Assert.AreEqual(SessionActionResult.Ok, session.BeginPrep());
+            Assert.IsTrue(session.CampaignStarted);
+            Assert.AreEqual(SessionActionResult.WrongPhase, session.BeginPrep());
+            session.BeginDive("dive"); session.BeginReturn(); session.CompleteReturn();
+            session.Leave(new PlayerId(3));
+            for (ulong id = 0; id < 3; id++) session.SetReady(new PlayerId(id), true);
+            Assert.AreEqual(SessionActionResult.Ok, session.BeginPrep());
+        }
+
+        [Test] public void ProductLobbyPolicyAndRemoteRosterUseSameRequirement()
+        {
+            Assert.AreEqual(4, SessionNetworkAdapter.ResolveInitialPartySize(new string[0], false));
+            Assert.AreEqual(1, SessionNetworkAdapter.ResolveInitialPartySize(new string[0], true));
+            Assert.AreEqual(1, SessionNetworkAdapter.ResolveInitialPartySize(new[] { "-p411-dev-lobby" }, false));
+            Assert.AreEqual(1, SessionNetworkAdapter.ResolveInitialPartySize(new[] { "-p46-day-role", "host", "-p1-report", "report.json" }, false));
+            Assert.AreEqual(4, SessionNetworkAdapter.ResolveInitialPartySize(new[] { "-p46-day-role", "host" }, false));
+            bridge.IsAuthority = false;
+            session.ApplyRemoteSnapshot(SessionState.CreateLobby("product", "DiveTestArea"),
+                new Dictionary<PlayerId, bool> { [new PlayerId(0)] = true }, 4, false);
+            Assert.IsFalse(session.AllReady);
+            Assert.AreEqual(4, session.RequiredPlayers);
+        }
+
         [Test] public void CommandDecodesAfterTransportHeaderAndRejectsTruncatedPayload()
         {
             using var writer = new FastBufferWriter(64, Allocator.Temp);

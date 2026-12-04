@@ -18,14 +18,29 @@ namespace DeepDive.Session
         public event Action<SessionState> OnSessionStateChanged;
         public event Action<IReadOnlyDictionary<PlayerId, bool>> OnRosterChanged;
 
+        public const int CampaignPartySize = 4;
         private SessionState _state;
+        public int InitialRequiredPlayers { get; private set; } = 1;
+        public bool CampaignStarted { get; private set; }
+        public int RequiredPlayers => CampaignStarted ? 1 : InitialRequiredPlayers;
+        public bool AllReady
+        {
+            get
+            {
+                if (_ready.Count < RequiredPlayers) return false;
+                foreach (var ready in _ready.Values) if (!ready) return false;
+                return true;
+            }
+        }
         private readonly Dictionary<PlayerId, bool> _ready = new Dictionary<PlayerId, bool>();
 
         public SessionState State => _state;
         public IReadOnlyDictionary<PlayerId, bool> Roster => _ready;
 
-        public void Initialize(string sessionId, string regionId)
+        public void Initialize(string sessionId, string regionId, int initialRequiredPlayers = 1)
         {
+            InitialRequiredPlayers = Mathf.Clamp(initialRequiredPlayers, 1, CampaignPartySize);
+            CampaignStarted = false;
             _state = SessionState.CreateLobby(sessionId, regionId);
             _ready.Clear();
             RaiseStateChanged();
@@ -39,7 +54,7 @@ namespace DeepDive.Session
                 return SessionActionResult.AlreadyProcessed;
 
             if (_state.Phase != SessionPhase.Lobby) return SessionActionResult.WrongPhase;
-            if (_ready.Count >= 4) return SessionActionResult.RoomFull;
+            if (_ready.Count >= CampaignPartySize) return SessionActionResult.RoomFull;
 
             _ready[player] = false;
             RaiseRosterChanged();
@@ -69,22 +84,26 @@ namespace DeepDive.Session
             return SessionActionResult.Ok;
         }
 
-        // Lobby -> Prep. Requires at least one joined player and every joined player ready.
+        // First product campaign start requires a complete crew. Later daily
+        // lobby transitions do not re-create the campaign or strand remaining crew.
         public SessionActionResult BeginPrep()
         {
+            if (Bridge != null && !Bridge.IsAuthority) return SessionActionResult.NotHost;
             if (_state.Phase != SessionPhase.Lobby)
                 return SessionActionResult.WrongPhase;
-            if (_ready.Count == 0)
-                return SessionActionResult.PlayerInactive;
-            foreach (var ready in _ready.Values)
-            {
-                if (!ready)
-                    return SessionActionResult.PlayerInactive;
-            }
+            if (_ready.Count < RequiredPlayers)
+                return RequiredPlayers > 1 ? SessionActionResult.CrewIncomplete : SessionActionResult.PlayerInactive;
+            if (!AllReady) return SessionActionResult.PlayerInactive;
 
             var next = _state;
             next.Phase = SessionPhase.Prep;
-            return Advance(next);
+            var result = Advance(next);
+            if (result == SessionActionResult.Ok)
+            {
+                CampaignStarted = true;
+                RaiseRosterChanged();
+            }
+            return result;
         }
 
         // Prep -> Dive.
@@ -139,10 +158,14 @@ namespace DeepDive.Session
             OnSessionStateChanged?.Invoke(_state);
         }
 
-        public void ApplyRemoteSnapshot(SessionState state, IReadOnlyDictionary<PlayerId, bool> roster)
+        public void ApplyRemoteSnapshot(SessionState state, IReadOnlyDictionary<PlayerId, bool> roster,
+            int initialRequiredPlayers = 1, bool campaignStarted = false)
         {
             if (Bridge != null && Bridge.IsAuthority) return;
-            if (state.Revision < _state.Revision || roster.Count > 4) return;
+            if (state.Revision < _state.Revision || roster.Count > CampaignPartySize ||
+                initialRequiredPlayers < 1 || initialRequiredPlayers > CampaignPartySize) return;
+            InitialRequiredPlayers = initialRequiredPlayers;
+            CampaignStarted = campaignStarted;
             _ready.Clear();
             foreach (var pair in roster) _ready.Add(pair.Key, pair.Value);
             ApplyRemoteState(state);
