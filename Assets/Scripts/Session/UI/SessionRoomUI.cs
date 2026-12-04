@@ -114,8 +114,7 @@ namespace DeepDive.Session.UI
             var connected = connection != null && connection.Status == ConnectionStatus.Connected && !connection.IsSceneLoading;
             var host = connected && connection.IsHost;
             var lobby = state.Phase == SessionPhase.Lobby;
-            var allReady = _session.Roster.Count > 0;
-            foreach (var ready in _session.Roster.Values) allReady &= ready;
+            var allReady = _session.AllReady;
             SetInteractable(_readyButton, connected && lobby);
             SetInteractable(_beginPrepButton, host && lobby && allReady);
             SetInteractable(_beginDiveButton, host && state.Phase == SessionPhase.Prep);
@@ -133,7 +132,10 @@ namespace DeepDive.Session.UI
             if (_rosterLabel == null)
                 return;
 
-            var sb = new StringBuilder("Oyuncular:\n");
+            var sb = new StringBuilder($"Oyuncular: {roster.Count}/{SessionManager.CampaignPartySize}\n");
+            if (!_session.CampaignStarted && _session.InitialRequiredPlayers == SessionManager.CampaignPartySize)
+                sb.AppendLine(roster.Count < SessionManager.CampaignPartySize
+                    ? "Tam ekip bekleniyor." : "Tum oyuncular hazir olmali.");
             foreach (var entry in roster)
                 sb.AppendLine($"  {entry.Key} - {(entry.Value ? "Hazir" : "Hazir degil")}");
             _rosterLabel.text = sb.ToString();
@@ -189,7 +191,7 @@ namespace DeepDive.Session.UI
             _phaseLabel = AddLabel(panel.transform, "PhaseLabel", "Asama: -");
             _address = AddInput(panel.transform, "HostAddress", "127.0.0.1");
             _port = AddInput(panel.transform, "Port", "7777");
-            _hostButton = AddButton(panel.transform, "HostButton", "Oda olustur / Solo", () => Connect(true));
+            _hostButton = AddButton(panel.transform, "HostButton", "Oda olustur", () => Connect(true));
             _joinButton = AddButton(panel.transform, "JoinButton", "IP ile katil", () => Connect(false));
             _leaveButton = AddButton(panel.transform, "LeaveButton", "Odadan ayril", () => Controls?.LeaveRoom());
             _rosterLabel = AddLabel(panel.transform, "RosterLabel", "Oyuncular:");

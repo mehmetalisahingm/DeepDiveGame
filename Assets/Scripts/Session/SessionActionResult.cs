@@ -9,6 +9,7 @@ namespace DeepDive.Session
         AlreadyProcessed,
         NotHost,
         SceneLoadFailed,
-        RoomFull
+        RoomFull,
+        CrewIncomplete
     }
 }
