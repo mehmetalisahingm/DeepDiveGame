@@ -94,17 +94,24 @@ namespace DeepDive.Composition
             var count = Physics.RaycastNonAlloc(surfacePoint + Vector3.up * .2f, Vector3.down,
                 seabedHits, DiveDepthBands.DeepMaxDepth + .2f, ~0, QueryTriggerInteraction.Ignore);
             if (count >= seabedHits.Length) return false;
+            // RaycastNonAlloc is unordered. Select the nearest physical obstruction
+            // BEFORE deciding whether it is a valid anchor target. Otherwise a rope
+            // could pass through a diver, moving cargo or another network object.
             var nearest = float.PositiveInfinity;
+            RaycastHit first = default;
             for (var i = 0; i < count; i++)
             {
                 var hit = seabedHits[i];
-                if (hit.collider == null || hit.rigidbody != null ||
-                    hit.collider.GetComponentInParent<NetworkObject>() != null) continue;
-                if (hit.distance >= nearest) continue;
+                if (hit.collider == null || hit.distance >= nearest) continue;
                 nearest = hit.distance;
-                bottom = hit.point;
+                first = hit;
             }
-            return nearest < float.PositiveInfinity && surfacePoint.y - bottom.y >= .7f;
+            if (first.collider == null || first.rigidbody != null ||
+                first.collider.GetComponentInParent<NetworkObject>() != null ||
+                surfacePoint.y - first.point.y < .7f ||
+                first.normal.y < .5f) return false;
+            bottom = first.point;
+            return true;
         }
 
         public static bool TryResolveAnchorRoute(BoatHullKind hull, float depth, out string route)

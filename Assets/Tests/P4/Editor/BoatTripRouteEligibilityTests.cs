@@ -1,4 +1,5 @@
 using DeepDive.Core.Contracts;
+using DeepDive.Composition;
 using DeepDive.Trip;
 using NUnit.Framework;
 using UnityEngine;
@@ -78,6 +79,56 @@ namespace DeepDive.P4.Tests
             {
                 Assert.AreEqual("RequirementMissing", result.ReasonCode);
                 Assert.AreEqual(BoatTripPhase.Docked, trip.State.Phase);
+            }
+        }
+
+        [Test]
+        public void ManualAnchorRejectsMovingObstructionInsteadOfSelectingBottomBehindIt()
+        {
+            var surface = new Vector3(9123f, 20f, 9123f);
+            var seabed = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var obstruction = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                seabed.transform.position = surface - Vector3.up * 5f;
+                obstruction.transform.position = surface - Vector3.up * 2f;
+                var body = obstruction.AddComponent<Rigidbody>();
+                body.isKinematic = true;
+                Physics.SyncTransforms();
+
+                var clearance = new BoatNavigationClearance();
+                Assert.IsFalse(clearance.TryFindAnchorBottom(surface, out var blocked));
+                Assert.AreEqual(Vector3.zero, blocked);
+
+                obstruction.SetActive(false);
+                Physics.SyncTransforms();
+                Assert.IsTrue(clearance.TryFindAnchorBottom(surface, out var bottom));
+                Assert.That(bottom.y, Is.EqualTo(surface.y - 4.5f).Within(.01f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(obstruction);
+                Object.DestroyImmediate(seabed);
+                Physics.SyncTransforms();
+            }
+        }
+
+        [Test]
+        public void ManualAnchorRejectsInsufficientDepthWithoutReturningAnAnchorPoint()
+        {
+            var surface = new Vector3(9123f, 20f, 9123f);
+            var seabed = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                seabed.transform.position = surface - Vector3.up;
+                Physics.SyncTransforms();
+                Assert.IsFalse(new BoatNavigationClearance().TryFindAnchorBottom(surface, out var bottom));
+                Assert.AreEqual(Vector3.zero, bottom);
+            }
+            finally
+            {
+                Object.DestroyImmediate(seabed);
+                Physics.SyncTransforms();
             }
         }
 
