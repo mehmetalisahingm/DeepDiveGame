@@ -1,4 +1,6 @@
 using DeepDive.Composition;
+using DeepDive.Network;
+using DeepDive.World;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -6,6 +8,77 @@ namespace DeepDive.Tests.P3A
 {
     public sealed class PlayerWaterLocomotionBindingTests
     {
+        [TestCase(BoatHullKind.Rowboat)]
+        [TestCase(BoatHullKind.Motorboat)]
+        [TestCase(BoatHullKind.ResearchVessel)]
+        public void BoatClearanceFitsEachHullInOpenWaterButNotAtRegionEdge(BoatHullKind hull)
+        {
+            var water = new[] { new WaterBody(-20f, 20f, -20f, 20f, 8f) };
+            var region = new DiveRegionBounds(-10f, 10f, -10f, 10f);
+            Assert.IsTrue(BoatNavigationClearance.FitsWater(water, region, hull, new Vector3(0f, 8f, 0f), 37f));
+            Assert.IsFalse(BoatNavigationClearance.FitsWater(water, region, hull, new Vector3(9.9f, 8f, 0f), 0f));
+        }
+
+        [Test]
+        public void BoatClearanceAccountsForYawAndFullHullNotOnlyCentre()
+        {
+            var water = new[] { new WaterBody(-2f, 2f, -8f, 8f, 8f) };
+            var region = new DiveRegionBounds(-10f, 10f, -10f, 10f);
+            var centre = new Vector3(0f, 8f, 0f);
+            Assert.IsTrue(BoatNavigationClearance.FitsWater(water, region, BoatHullKind.Rowboat, centre, 0f));
+            Assert.IsFalse(BoatNavigationClearance.FitsWater(water, region, BoatHullKind.Rowboat, centre, 90f));
+            Assert.IsFalse(BoatNavigationClearance.FitsWater(water, region, BoatHullKind.ResearchVessel, centre, 0f));
+        }
+
+        [Test]
+        public void BoatClearanceRejectsWrongHeightMissingWaterAndInvalidNumbers()
+        {
+            var water = new[] { new WaterBody(-10f, 10f, -10f, 10f, 8f) };
+            var region = new DiveRegionBounds(-10f, 10f, -10f, 10f);
+            var hull = BoatHullKind.Rowboat;
+            Assert.IsFalse(BoatNavigationClearance.FitsWater(water, region, hull, new Vector3(0f, 9f, 0f), 0f));
+            Assert.IsFalse(BoatNavigationClearance.FitsWater(null, region, hull, new Vector3(0f, 8f, 0f), 0f));
+            Assert.IsFalse(BoatNavigationClearance.FitsWater(water, region, hull, new Vector3(0f, 8f, 0f), float.NaN));
+            Assert.IsFalse(BoatNavigationClearance.FitsWater(water, default, hull, new Vector3(0f, 8f, 0f), 0f));
+        }
+
+        [Test]
+        public void BoatClearanceRejectsGapBetweenWaterBodies()
+        {
+            var water = new[] {
+                new WaterBody(-10f, -.1f, -10f, 10f, 8f),
+                new WaterBody(.1f, 10f, -10f, 10f, 8f)
+            };
+            Assert.IsFalse(BoatNavigationClearance.FitsWater(water, new DiveRegionBounds(-10f, 10f, -10f, 10f),
+                BoatHullKind.Rowboat, new Vector3(0f, 8f, 0f), 0f));
+        }
+
+        [Test]
+        public void BoatClearanceBlocksSolidPierButIgnoresTriggerWater()
+        {
+            var centre = new Vector3(1000f, 1000f, 1000f);
+            var water = new[] { new WaterBody(980f, 1020f, 980f, 1020f, centre.y) };
+            var region = new DiveRegionBounds(980f, 1020f, 980f, 1020f);
+            var clearance = new BoatNavigationClearance();
+            var obstacle = new GameObject("BoatClearanceTestPier");
+            try
+            {
+                obstacle.transform.position = centre + Vector3.right;
+                var collider = obstacle.AddComponent<BoxCollider>();
+                collider.size = Vector3.one;
+                Physics.SyncTransforms();
+                Assert.IsFalse(clearance.CanOccupy(water, region, BoatHullKind.Rowboat, centre, 0f));
+                collider.isTrigger = true;
+                Physics.SyncTransforms();
+                Assert.IsTrue(clearance.CanOccupy(water, region, BoatHullKind.Rowboat, centre, 0f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(obstacle);
+                Physics.SyncTransforms();
+            }
+        }
+
         [Test]
         public void BuildProbe_ConvertsCharacterControllerToWorldCapsule()
         {
