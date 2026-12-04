@@ -1133,7 +1133,26 @@ namespace DeepDive.P1.Lab
         private IEnumerable<Vector3> RepairApproach(BoatRepairNetworkBinding site, int part)
         {
             var stand = site.StandPosition(part);
-            if (site.OnCradle) return site.RouteAround(local.transform.position, P(stand.x, stand.z));
+            if (site.OnCradle)
+            {
+                stand = P(stand.x, stand.z);
+                var start = local.transform.position;
+                // The race winner carries the hull board from the west beach. Join the dry
+                // south lane before turning toward the stand to stay clear of the water ledge.
+                if (RepairInterruptions && repairPhase == 2 && part == 0 &&
+                    WorldAnchors.TryGetPose(RepairAnchorIds.Cradle, out var cradle) &&
+                    BoatHullSeatRules.TryGetDimensions(BoatHullKind.Rowboat, out var hull))
+                {
+                    var pad = BoatRepairNetworkBinding.RoutePad;
+                    var southZ = cradle.position.z - hull.Width * .5f - pad;
+                    var westX = cradle.position.x - hull.Length * .5f - pad;
+                    var entry = P(start.x, southZ);
+                    var corner = P(westX, southZ);
+                    Debug.Log($"P207_REPAIR_CARRY_DRY_ROUTE from={start} entry={entry} corner={corner} stand={stand}");
+                    return new[] { entry, corner }.Concat(site.RouteAround(corner, stand));
+                }
+                return site.RouteAround(start, stand);
+            }
             return new[] { P(9f+(part-1)*.65f,-12.5f), P(9f+(part-1)*.65f,-9f), P(stand.x, stand.z) };
         }
         // Next dry waypoint round the cradle hull while the broken boat lies there; otherwise the target itself.
