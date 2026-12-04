@@ -159,7 +159,11 @@ namespace DeepDive.Composition
             {
                 switch (Session.State.Phase)
                 {
-                    case SessionPhase.Lobby: result = Session.BeginPrep(); break;
+                    case SessionPhase.Lobby:
+                        result = NeedsInitialProductCrew && Session.AllReady &&
+                            !network.CanStartProductCampaign(Session.Roster.Keys)
+                            ? SessionActionResult.PlayerConnecting : Session.BeginPrep();
+                        break;
                     case SessionPhase.Prep: result = Session.BeginDive(Guid.NewGuid().ToString("N")); break;
                     case SessionPhase.Dive: result = Session.BeginReturn(); break;
                     default: result = Session.CompleteReturn(); break;
@@ -168,7 +172,9 @@ namespace DeepDive.Composition
             else result = SessionActionResult.NotHost;
             LastAction = result == SessionActionResult.CrewIncomplete
                 ? $"Kampanya icin {Session.Roster.Count}/{SessionManager.CampaignPartySize} oyuncu. Tum ekip gerekli."
-                : result.ToString();
+                : result == SessionActionResult.PlayerConnecting
+                    ? "Oyuncularin baglanti ve sahne esitlemesi bekleniyor."
+                    : result.ToString();
             dirty = true;
             Debug.Log($"P1_SESSION_ACTION sender={sender} kind={kind} result={result} phase={Session.State.Phase}");
             Changed?.Invoke();
@@ -190,9 +196,18 @@ namespace DeepDive.Composition
             return new Pose(anchor.transform.position, anchor.transform.rotation);
         }
 
+        private bool NeedsInitialProductCrew =>
+            Session != null && !Session.CampaignStarted &&
+            Session.InitialRequiredPlayers == SessionManager.CampaignPartySize;
+
         public bool RequestSceneLoad(SessionState next)
         {
             if (!IsAuthority || network.IsSceneLoading) return false;
+            // Guard the bridge too, so direct host-side phase requests cannot
+            // bypass the command handler's live/synchronized crew check.
+            if (next.Phase == SessionPhase.Prep && Session.State.Phase == SessionPhase.Lobby &&
+                NeedsInitialProductCrew && !network.CanStartProductCampaign(Session.Roster.Keys))
+                return false;
             var scene = SceneForPhase(next.Phase);
             if (SceneManager.GetActiveScene().name == scene)
                 return network.SetJoinAllowed(next.Phase == SessionPhase.Lobby);

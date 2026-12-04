@@ -17,6 +17,18 @@ namespace DeepDive.P1.Tests
             Assert.AreEqual("CATCH SECURED",ActionFeedbackRules.Resolve(PlayerActionKind.Pickup,PlayerActionResult.Accepted).Message);
             Assert.AreEqual("NO REPAIR TARGET",ActionFeedbackRules.Resolve(PlayerActionKind.Repair,PlayerActionResult.InvalidTarget).Message);
         }
+        [Test] public void CampaignStartRequiresFourDistinctLiveSynchronizedPlayersIncludingHost()
+        {
+            var all = new[] { new PlayerId(0), new PlayerId(1), new PlayerId(2), new PlayerId(3) };
+            Assert.IsTrue(CampaignStartNetworkRules.CanStart(all, 4, false, _ => true));
+            Assert.IsFalse(CampaignStartNetworkRules.CanStart(all, 4, true, _ => true));
+            Assert.IsFalse(CampaignStartNetworkRules.CanStart(all, 4, false, id => id.Value != 2));
+            Assert.IsFalse(CampaignStartNetworkRules.CanStart(new[] { all[0], all[1], all[2] }, 4, false, _ => true));
+            Assert.IsFalse(CampaignStartNetworkRules.CanStart(new[] { all[0], all[1], all[2], all[2] }, 4, false, _ => true));
+            Assert.IsFalse(CampaignStartNetworkRules.CanStart(new[] { all[1], all[2], all[3], new PlayerId(4) }, 4, false, _ => true));
+            Assert.IsFalse(CampaignStartNetworkRules.CanStart(all, 1, false, _ => true));
+        }
+
         [Test] public void FourConcurrentReservationsRejectFifthAndReuseFreedSlot()
         {
             var policy = new AdmissionPolicy();
