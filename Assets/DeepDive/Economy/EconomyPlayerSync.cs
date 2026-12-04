@@ -346,19 +346,41 @@ namespace DeepDive.Economy
             _ => string.IsNullOrWhiteSpace(reason) ? "ISLEM REDDEDILDI" : reason
         };
 
+        // #327: the always-on HUD lines and the day box have no controls, but IMGUI called this for layout, repaint and every
+        // input event and the lines were formatted on each (2.1 KB of garbage a frame in the world profile, the largest
+        // single view). They are now drawn on repaint only and formatted only when a value they show changes. The shop and
+        // harbour vendor panels have buttons, so they keep every event. Same boxes, same text.
+        private string balanceLine, pendingLine, repairLine, storeLine, dayLine;
+        private int balanceShown = int.MinValue, repairShown = int.MinValue, storeShown = int.MinValue;
+        private (int Catches, int Recordings) pendingShown = (int.MinValue, 0);
+        private (int Day, int Minute, byte Phase, int Sleeping, int Active) dayShown = (int.MinValue, 0, 0, 0, 0);
+
         private void OnGUI()
         {
             if (!IsSpawned || !IsOwner) return;
-            GUI.Box(new Rect(20, 166, 230, 24), $"PARA: {SharedBalance.Value}");
-            GUI.Box(new Rect(20, 194, 230, 24),
-                $"BEKLEYEN: {PendingCatches.Value} AV / {PendingRecordings.Value} KAYIT");
-            GUI.Box(new Rect(20, 222, 230, 24), $"SANDAL ONARIM: {BoatPartsDone.Value}/{BoatRepairParts.All.Count}");
-            GUI.Box(new Rect(20, 250, 230, 24), "F: NPC ILE ETKILESIM");
-            GUI.Box(new Rect(20, 138, 230, 24), $"DEPO: {StoredCatches.Value} AV");
-            DrawDay();
+            if (Event.current.type == EventType.Repaint)
+            {
+                if (balanceLine == null || balanceShown != SharedBalance.Value)
+                { balanceShown = SharedBalance.Value; balanceLine = $"PARA: {SharedBalance.Value}"; }
+                if (pendingLine == null || pendingShown != (PendingCatches.Value, PendingRecordings.Value))
+                {
+                    pendingShown = (PendingCatches.Value, PendingRecordings.Value);
+                    pendingLine = $"BEKLEYEN: {PendingCatches.Value} AV / {PendingRecordings.Value} KAYIT";
+                }
+                if (repairLine == null || repairShown != BoatPartsDone.Value)
+                { repairShown = BoatPartsDone.Value; repairLine = $"SANDAL ONARIM: {BoatPartsDone.Value}/{BoatRepairParts.All.Count}"; }
+                if (storeLine == null || storeShown != StoredCatches.Value)
+                { storeShown = StoredCatches.Value; storeLine = $"DEPO: {StoredCatches.Value} AV"; }
+                GUI.Box(new Rect(20, 166, 230, 24), balanceLine);
+                GUI.Box(new Rect(20, 194, 230, 24), pendingLine);
+                GUI.Box(new Rect(20, 222, 230, 24), repairLine);
+                GUI.Box(new Rect(20, 250, 230, 24), "F: NPC ILE ETKILESIM");
+                GUI.Box(new Rect(20, 138, 230, 24), storeLine);
+                DrawDay();
 
-            if (Time.unscaledTime < _statusUntil && !string.IsNullOrEmpty(_statusMessage))
-                GUI.Box(new Rect(20, 278, 260, 24), _statusMessage);
+                if (Time.unscaledTime < _statusUntil && !string.IsNullOrEmpty(_statusMessage))
+                    GUI.Box(new Rect(20, 278, 260, 24), _statusMessage);
+            }
 
             if (VendorOpen) { DrawVendor(); return; }
             if (!ShopOpen) return;
@@ -402,11 +424,16 @@ namespace DeepDive.Economy
         {
             var minute = DayClockMinute.Value;
             var phase = (DayPhase)DayPhaseValue.Value;
-            var label = phase == DayPhase.Running
-                ? $"GUN {DayNumber.Value}  {minute / 60 % 24:00}:{minute % 60:00}   UYKU {DaySleepingCount.Value}/{DayActiveCount.Value}"
-                : $"GUN {DayNumber.Value}  {DayPhaseLabel(phase)}";
+            var now = (DayNumber.Value, minute, DayPhaseValue.Value, DaySleepingCount.Value, DayActiveCount.Value);
+            if (dayLine == null || dayShown != now)
+            {
+                dayShown = now;
+                dayLine = phase == DayPhase.Running
+                    ? $"GUN {DayNumber.Value}  {minute / 60 % 24:00}:{minute % 60:00}   UYKU {DaySleepingCount.Value}/{DayActiveCount.Value}"
+                    : $"GUN {DayNumber.Value}  {DayPhaseLabel(phase)}";
+            }
             var wide = 320f;
-            GUI.Box(new Rect((Screen.width - wide) * 0.5f, 8, wide, 24), label);
+            GUI.Box(new Rect((Screen.width - wide) * 0.5f, 8, wide, 24), dayLine);
             if (minute >= DayIds.FirstWarningMinute && phase == DayPhase.Running)
                 GUI.Box(new Rect((Screen.width - wide) * 0.5f, 36, wide, 24),
                     minute >= DayIds.SecondWarningMinute ? "GECE YARISINA 1 SAAT: DON!" : "GECE YARISINA 2 SAAT KALDI");
