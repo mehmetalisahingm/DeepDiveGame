@@ -123,6 +123,7 @@ namespace DeepDive.Network
 
         public readonly NetworkVariable<bool> Swimming = new NetworkVariable<bool>();
         public readonly NetworkVariable<uint> FootstepPulse = new NetworkVariable<uint>();
+        public readonly NetworkVariable<byte> LandAirPresentation = new NetworkVariable<byte>();
         public readonly NetworkVariable<float> Oxygen = new NetworkVariable<float>();
         public readonly NetworkVariable<float> OxygenCapacity = new NetworkVariable<float>();
         public readonly NetworkVariable<float> Health = new NetworkVariable<float>();
@@ -268,6 +269,7 @@ namespace DeepDive.Network
             if (IsServer)
             {
                 actionGate.Reset();
+                LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
                 ClearShopSelectionServer();
                 Seated.Value = false;
                 RecordingPresentation.Value = false;
@@ -514,6 +516,7 @@ namespace DeepDive.Network
             if (IsSpawned && IsServer && session != null && session.IsSceneLoading)
             {
                 ClearShopSelectionServer();
+                LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
                 stepTravel = 0f;
                 jumpRequestedAt = -1d;
                 gravityVelocity = 0f;
@@ -579,6 +582,8 @@ namespace DeepDive.Network
                 Vector3.ProjectOnPlane(transform.position - beforeMove, Vector3.up).magnitude, now);
             if (locomotion == LocomotionMode.Land && (collision & CollisionFlags.Above) != 0 && gravityVelocity > 0f)
                 gravityVelocity = 0f;
+            LandAirPresentation.Value = (byte)PlayerPresentationRules.ResolveLandAirPhase(
+                CurrentLocomotion, controller.isGrounded && !jump, gravityVelocity);
         }
 
         private void UpdateFootstepServer(LocomotionMode mode, bool grounded, float travelled, double now)
@@ -830,6 +835,8 @@ namespace DeepDive.Network
             var locomotion = PlayerPresentationRules.ResolveLocomotion(environmentLocomotion, Seated.Value, Passive.Value);
             Locomotion.Value = (byte)locomotion;
             Swimming.Value = PlayerPresentationRules.IsSwimming(locomotion);
+            if (locomotion != LocomotionMode.Land)
+                LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
             var diveActive = session != null && session.DiveActive;
             HeldEquipment.Value = (byte)PlayerPresentationRules.ResolveHeldEquipment(
                 diveActive, Passive.Value, requestedEquipment, RecordingPresentation.Value, cameraOwned, RecordingHeadMounted.Value);
@@ -1118,6 +1125,7 @@ namespace DeepDive.Network
             if (!IsServer || vitals == null) return;
             vitals.Reset();
             actionGate.Reset();
+            LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
             jumpRequestedAt = -1d;
             gravityVelocity = 0f;
             Seated.Value = false;
@@ -1270,6 +1278,7 @@ namespace DeepDive.Network
         {
             if (!IsServer) return;
             input.ClearMotion();
+            LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
             stepTravel = 0f;
             jumpRequestedAt = -1d;
             gravityVelocity = 0;
