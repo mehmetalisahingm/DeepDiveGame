@@ -358,6 +358,7 @@ namespace DeepDive.Composition
                 sync.PublishTripState(state, new PlayerId(sync.OwnerClientId));
                 sync.PublishWeather(P45WorldConditions.TodaysWeather == P45WeatherKind.Windy);
                 sync.PublishBoatPose(position, rotation, visible, boatController.HullKind);
+                sync.PublishBoatVelocity(visible ? boatController.ActualPlanarVelocity : Vector3.zero);
             }
         }
 

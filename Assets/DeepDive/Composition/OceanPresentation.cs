@@ -37,8 +37,7 @@ namespace DeepDive.Composition
         private readonly Dictionary<Renderer,bool> originalSurfaces=new Dictionary<Renderer,bool>();
         private readonly Dictionary<ulong,Vector3> playerPrevious=new Dictionary<ulong,Vector3>();
         private readonly Vector4[] actors=new Vector4[8],velocities=new Vector4[8];
-        private Vector3 previousBoat;
-        private bool haveBoat;
+
         private float actorAt;
         private NetworkPlayer owner;
 
@@ -128,12 +127,14 @@ namespace DeepDive.Composition
                 velocities[count++]=new Vector4(velocity.x,velocity.z,0,0);
             }
             var trip=owner!=null?owner.GetComponent<BoatTripPlayerSync>():null;
-            if(trip!=null && trip.IsSpawned && Mathf.Abs(trip.BoatWorldPosition.Value.y-SurfaceY)<2 && count<8)
+            if(trip!=null && trip.IsSpawned && trip.BoatVisible.Value &&
+                Mathf.Abs(trip.BoatWorldPosition.Value.y-SurfaceY)<2 && count<8 &&
+                OceanVisualMath.TryBoatWake((BoatHullKind)trip.HullKind.Value,
+                    (BoatTripPhase)trip.Phase.Value, trip.BoatPlanarVelocity.Value, out var profile))
             {
-                var pos=trip.BoatWorldPosition.Value;var velocity=haveBoat?(pos-previousBoat)/dt:Vector3.zero;
-                previousBoat=pos;haveBoat=true;
-                actors[count]=new Vector4(pos.x,pos.z,1.4f,Mathf.Clamp01(velocity.magnitude*.2f)+.05f);
-                velocities[count++]=new Vector4(velocity.x,velocity.z,1,0);
+                var pos=trip.BoatWorldPosition.Value;var velocity=trip.BoatPlanarVelocity.Value;
+                actors[count]=new Vector4(pos.x,pos.z,profile.x,profile.z);
+                velocities[count++]=new Vector4(velocity.x,velocity.z,1,profile.y);
             }
             Shader.SetGlobalVectorArray("_OceanActors",actors);Shader.SetGlobalVectorArray("_OceanVelocities",velocities);
             Shader.SetGlobalInt("_OceanActorCount",count);

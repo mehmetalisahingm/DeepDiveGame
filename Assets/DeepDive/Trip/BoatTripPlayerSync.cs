@@ -27,6 +27,7 @@ namespace DeepDive.Trip
 
         public readonly NetworkVariable<Vector3> BoatWorldPosition = new NetworkVariable<Vector3>();
         public readonly NetworkVariable<float> BoatYaw = new NetworkVariable<float>();
+        public readonly NetworkVariable<Vector3> BoatPlanarVelocity = new NetworkVariable<Vector3>();
         public readonly NetworkVariable<bool> BoatVisible = new NetworkVariable<bool>();
 
         public readonly NetworkVariable<ulong> LastRequestId = new NetworkVariable<ulong>();
@@ -165,6 +166,11 @@ namespace DeepDive.Trip
             BoatYaw.Value = rotation.eulerAngles.y;
             BoatVisible.Value = visible;
             HullKind.Value = (byte)hull;
+        }
+
+        public void PublishBoatVelocity(Vector3 velocity)
+        {
+            if (IsServer) BoatPlanarVelocity.Value = velocity;
         }
 
         public void PublishWeather(bool windy)
