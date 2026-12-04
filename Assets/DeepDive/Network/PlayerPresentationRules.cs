@@ -60,16 +60,23 @@ namespace DeepDive.Network
             ResolveHeldEquipment(diveActive, passive, requested, recording, cameraOwned: true);
 
         public static HeldEquipmentMode ResolveHeldEquipment(bool diveActive, bool passive,
-            HeldEquipmentMode requested, bool recording, bool cameraOwned)
+            HeldEquipmentMode requested, bool recording, bool cameraOwned, bool headMountedRecording = false)
         {
             if (!diveActive || passive) return HeldEquipmentMode.None;
-            if (recording) return cameraOwned ? HeldEquipmentMode.Camera : HeldEquipmentMode.None;
+            if (recording && !headMountedRecording) return cameraOwned ? HeldEquipmentMode.Camera : HeldEquipmentMode.None;
             return requested switch
             {
                 HeldEquipmentMode.Camera => cameraOwned ? HeldEquipmentMode.Camera : HeldEquipmentMode.None,
                 HeldEquipmentMode.Harpoon => HeldEquipmentMode.Harpoon,
                 _ => HeldEquipmentMode.None
             };
+        }
+
+        public static bool CanStartRecording(bool headMounted, bool headOwned,
+            bool handOwned, HeldEquipmentMode held, bool diveActive, bool passive, bool handsBusy)
+        {
+            if (!diveActive || passive || handsBusy) return false;
+            return headMounted ? headOwned : handOwned && held == HeldEquipmentMode.Camera;
         }
 
         public static Vector3 FilterMoveInput(LocomotionMode locomotion, Vector3 input)

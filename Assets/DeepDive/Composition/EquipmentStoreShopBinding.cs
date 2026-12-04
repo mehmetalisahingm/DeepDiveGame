@@ -106,7 +106,7 @@ namespace DeepDive.Composition
         public bool IsCatalogOnlyItem(string itemId)
         {
             if (layout == null || layout.Displays == null || string.IsNullOrWhiteSpace(itemId) ||
-                Array.IndexOf(ShopShelfAnchor.ItemIds, itemId) < 0) return false;
+                (Array.IndexOf(ShopShelfAnchor.ItemIds, itemId) < 0 && itemId != HeadCameraEquipment.Id)) return false;
             foreach (var display in layout.Displays)
                 if (display.Anchor != null && display.Items > 0 &&
                     string.Equals(display.EquipmentId, itemId, StringComparison.Ordinal))
@@ -119,7 +119,7 @@ namespace DeepDive.Composition
         // selection; vessel purchases retain their vendor-specific authority.
         public static bool RequiresEquipmentBasket(string itemId)
             => !string.IsNullOrWhiteSpace(itemId) &&
-               Array.IndexOf(ShopShelfAnchor.ItemIds, itemId) >= 0;
+               (Array.IndexOf(ShopShelfAnchor.ItemIds, itemId) >= 0 || itemId == HeadCameraEquipment.Id);
 
         public static bool MatchesCheckoutSelection(bool authoredStore, string selectedId, string requestedId,
             bool catalogOnlyAtCashier = false)
