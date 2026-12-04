@@ -223,7 +223,10 @@ namespace DeepDive.Trip
         // freshness and navigable water are additional checks at the movement boundary.
         public bool CanAcceptHelmInput(PlayerId player, float throttle, float steering)
         {
+            // In manual mode only an active voyage may receive steering input.
+            // Preserve legacy route regression behavior while that path remains enabled.
             if (DayLock.IsLocked || _phase == BoatTripPhase.Anchored ||
+                (ManualTripsEnabled && _phase != BoatTripPhase.Outbound && _phase != BoatTripPhase.Inbound) ||
                 !TryGetHelmDriver(out var driver) || !driver.Equals(player))
                 return false;
             if (string.Equals(ActiveBoatId, VehicleIds.Rowboat, StringComparison.Ordinal) &&

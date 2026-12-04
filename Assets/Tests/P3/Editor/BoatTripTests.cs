@@ -196,6 +196,33 @@ namespace DeepDive.P3.Tests
         }
 
         [Test]
+        public void ManualHelmRejectsDockedAndAnchoredInputAndRequiresFreshVoyageRevision()
+        {
+            Assert.IsTrue(trip.EnableManualTrips(_ => true));
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            var dockedRevision = trip.State.Revision;
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, dockedRevision, 1, 1f, 0f, 10d));
+            Assert.IsFalse(trip.TryReadHelmInput(10d, out _, out _));
+
+            Assert.IsTrue(trip.TryManualDeparture(alice, NextId()).Accepted);
+            var outboundRevision = trip.State.Revision;
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, dockedRevision, 2, 1f, 0f, 10.1d));
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, outboundRevision, 2, 1f, 0f, 10.1d));
+            Assert.IsTrue(trip.TryReadHelmInput(10.2d, out _, out _));
+
+            Assert.IsTrue(trip.TryManualAnchor(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryReadHelmInput(10.3d, out _, out _));
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, trip.State.Revision, 3, 1f, 0f, 10.3d));
+            Assert.IsTrue(trip.TryManualReturn(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryReadHelmInput(10.4d, out _, out _));
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, trip.State.Revision, 4, 1f, 0f, 10.4d));
+
+            Assert.IsTrue(trip.TryManualDock(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryReadHelmInput(10.5d, out _, out _));
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, trip.State.Revision, 5, 1f, 0f, 10.5d));
+        }
+
+        [Test]
         public void ManualTripRequiresPhysicalClearanceAndOnlyTheHelmDriver()
         {
             var safe = false;
