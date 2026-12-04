@@ -127,9 +127,9 @@ Yeni meslek/XP/kalıcı sınıf sistemi, mevcut hafif rollerden ayrı ürün kar
 
 ## 7. P10 adayı — Ağır sistemler için prototip önce
 
-### 7.1 Serbest tekne sürüşü
+### 7.1 Gelişmiş deniz fiziği
 
-Mevcut sabit rota korunurken aday prototip: kıyıda küçük kontrollü alan, düşük hız, dört yolcu, gecikmeli ağ koşulu. Önce sürüş hissi ve network cost; sonra dünya boyutu ve içerik kararı.
+2 Aralık kararıyla serbest dümen ve çapa P4.11 kapsamına alındı (#360–#361). Bu gelecek adayında mevcut sürüşe eklenecek dalga/denge fiziği, kıyıda kontrollü dört kişilik prototiple ve gecikmeli ağ koşulunda ölçülür.
 
 Yeni gereksinimler: steer/input authority, çarpışma, dalga/denge, yolcu ilişkilendirme, docking, suya düşme ve reconnect/host ayrılması. Tekne batırma, yakıt tüketimi, çok aktif araç kendiliğinden eklenmez. Eski trip state ve save migration analiz edilir.
 

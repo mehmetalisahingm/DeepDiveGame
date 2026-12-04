@@ -2,6 +2,10 @@
 
 Her görevden önce docs/plan/STATUS.md, PHASES.md içindeki mevcut faz, ilgili CONTRACTS.md bölümü ve WORKFLOW.md okunur. Ev/gün/medya/harita/tekne/boss işinde WORLD_SYSTEMS.md'nin ilgili bölümü de okunur.
 
+## 2 Aralık 2026 kullanıcı kararı — elle sürüş, çapa ve dört kişilik kampanya
+
+P4.11'de ön sürücü koltuğundan serbest dümen, güvenli su noktasında çapa, tekneden dalış ve elle limana dönüş uygulanır (#360–#361). Satın alınabilir kafa kamerası avlanırken gerçek kayıt alır (#362). Ürün kampanyası dört kişilik co-op olarak başlar (#363). Eski sabit rota ve solo ürün planları tarihsel teslimlere aittir. Ayrı süreçli teknik regresyonlar ve #164 nihai ortak kabul sürer.
+
 ## 25 Ekim 2026 kullanıcı kararı — ara-kabulleri sona ertele
 
 P4.6/P4.7'nin eski kabul bekleyişleri ertelenerek idari kapatılır; tamam/PASS yazılmaz. Aşağıdaki önceki ara-kabul kapısı hükümleri P4.7–P4.11 üretimini artık bekletmez. Aktif öncelik P4.8 tamir/görsel kit ve taşınan P4.7 üretimidir; mevcut eylem/kasaba/deniz kapsamı küçük paketlerle ilerleyebilir. Gerçek varlık/kod bağımlılıkları, sahiplik ve yeni değişikliğin anlamlı teknik doğrulaması korunur. Eski ortak/ayrı PC/çok gün/nihai görsel testler son gelişmiş build'de P4.12/#164'e taşınır; #207 bilinen kusur açık kalır. P5/P6 nihai P4 kabulünü bekler. Ayrıntı: docs/plan/DEFERRED_ACCEPTANCE.md. Bu tarihli açık kullanıcı kararı, aşağıdaki eski P4 ara-kabul sırası metinlerinin önündedir.
@@ -26,7 +30,7 @@ P4.6/P4.7'nin eski kabul bekleyişleri ertelenerek idari kapatılır; tamam/PASS
 - Plan 3.0 (15 Eylül): P3 insan modeli/yürüme-yüzme/eller/ekipman, kıyı/üç NPC/çantayla satış, ilk sandal görevi ve canlı tekne haritasını teslim eder. Kamera ayrı satın alınır; kıyı avı kamera veya onarım istemez. Ayrıntı GAMEPLAY_LOOP.md ve ASSET_PLAN.md içindedir; temel sanatı P4'e erteleme.
 - P2/P3 testinden önce hareket, vuruş, nefes, UI ve sualtı ışık/sisini sağla. P3 sınırlı insan/ekipman animasyonu kapsam içidir; kapsamlı sinematik/karakter yaratma sistemi ekleme.
 - P4 sırası: P4.1 ev/gün/keşif; P4.2 gerçek klip/PC/oyun içi kanal; P4.3 ekipman/üç tekne; P4.4 tür/boss; P4.5 günlük çeşitlilik/ev-kasaba/roller; P4.6 tam kabul. P4 açılmadan veya önceki ara teslim kabul edilmeden sıradakini uygulama. İzlenebilir klip şartını puan/thumbnail ile tamamlanmış sayma.
-- Başlangıç sandalı üç erişilebilir parçayla onarılır; parçalar kıyıdan bulunabilir veya av geliriyle alınabilir. P4 motorlu ve araştırma teknesi satın alımını ekler; hepsi dört kişilik, denizde aynı anda bir aktif araçtır. Sabit rota korunur; serbest dümen/fizik ve ikinci ada kapsam dışıdır.
+- Başlangıç sandalı üç erişilebilir parçayla onarılır; parçalar kıyıdan bulunabilir veya av geliriyle alınabilir. P4 motorlu ve araştırma teknesi satın alımını ekler; hepsi dört kişilik, denizde aynı anda bir aktif araçtır. P4.11 serbest dümeni mevcut denizde teslim eder. Dalga fiziği ve ikinci ada kapsam dışıdır.
 - Güvenli dönüş otomatik ödeme değildir. P3 NPC teslimi, P4.2 alternatif PC kanal yayını vardır; aynı kayıt iki ticari yoldan ödenmez. Video oyun kamerası/ortam sesidir; gerçek sosyal medya yükleme veya mikrofon kaydı yoktur. D06 host kampanyası sınırı korunur.
 - Erken bitirirsen mevcut fazın testini/incelemesini veya kaydedilmiş destek görevini al.
 - Kullanıcının açık yeni talimatı planı değiştirebilir; ilgili belgeleri tutarlı güncelle. Sessiz kapsam büyütme yapma.

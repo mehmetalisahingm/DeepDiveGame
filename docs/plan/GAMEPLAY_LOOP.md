@@ -1,5 +1,7 @@
 # Oyun akışı ve görünür gelişim
 
+2 Aralık P4.11 döngüsü: Dört oyuncu aynı kampanyaya girer → sandalı onarır → öndeki oyuncu tekneyi elle sürer → seçilen güvenli yerde çapa atılır → ekip tekneden dalıp avlanır → aynı tekneye geri çıkar → çapayı kaldırıp limana elle döner → avı satıp ekipman geliştirir. Kazanılan parayla takılan kafa kamerası, aynı oyuncunun avlanırken gerçek klip almasını sağlar. Klip ev PC'sinden ortak kanala yayınlanır. Teslimler #360–#363 ve dört oyunculu #164 kabulüyle izlenir.
+
 25 Ekim 2026 sıra güncellemesi: kullanıcı eski P4 ara-kabullerini [son gelişmiş build/P4.12'ye erteledi](DEFERRED_ACCEPTANCE.md). P4.7–P4.11 mevcut üretimi gerçek kod/varlık girdileriyle ilerler; aşağıdaki önceki tarihli ayrı ara-kabul koşulları bu üretimi bekletmez. Ürün davranışı, fiziksel yol ve kayıt/ödeme sınırları korunur; yeni PASS/oyuncu kabulü üretilmez.
 
 Plan 3.0 — 15 Eylül 2026. İnsan karakter, fiziksel kıyı dünyası, ev/gün/PC, balıkçılık/kanal ve ileri keşif döngüsüdür. **Planlanan davranıştır; uygulanmış özellik listesi değildir.** Ana plan [PHASES](PHASES.md), güncel kanıt [STATUS](STATUS.md), bağlantılar [CONTRACTS](CONTRACTS.md); yeni sistem ayrıntıları [WORLD_SYSTEMS](WORLD_SYSTEMS.md) içindedir.
@@ -12,7 +14,7 @@ Plan 3.0 — 15 Eylül 2026. İnsan karakter, fiziksel kıyı dünyası, ev/gün
 
 19 Ekim [Q01–Q14 ayrıntısı](WORLD_QUALITY_DELIVERIES.md), bu döngünün gerçek mekân/mesafe, hareketli su, mercan habitatı, balık davranışı/değeri ve bulunabilir boss ürün karşılığını ayrı teslimlere bağlar. Ev şehrin içindedir; şehir merkezi ile sahil gerçek yaya yoluyla ayrılır. Ücretsiz kıyı avı korunurken derin türler yeni değer/risk kararı verir. Günlük tur süresi ve ilk kazanç gerçek yürüyüşle ölçülür; test fixture'ı veya teleport ile iyi tempo gösterilmez.
 
-İlk on dakika, ilerleyen günler, günlük seçimler, her eylemin yerel/uzak karşılığı ve ürün kabul ölçümleri [EXPERIENCE_DESIGN](EXPERIENCE_DESIGN.md) içinde ayrıntılıdır. Gelecek ada/serbest sürüş/kişiselleştirme seçenekleri [FUTURE_ROADMAP](FUTURE_ROADMAP.md) içinde adaydır; bu ilk sürümün zorunlu zincirine eklenmez.
+İlk on dakika, ilerleyen günler, günlük seçimler, her eylemin yerel/uzak karşılığı ve ürün kabul ölçümleri [EXPERIENCE_DESIGN](EXPERIENCE_DESIGN.md) içinde ayrıntılıdır. Serbest dümen P4.11'e alındı. Gelecek ada ve kişiselleştirme seçenekleri [FUTURE_ROADMAP](FUTURE_ROADMAP.md) içinde adaydır.
 
 | Oyuncunun göreceği değişiklik | İlk zorunlu teslim | Daha sonra |
 |---|---|---|

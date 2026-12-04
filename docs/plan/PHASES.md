@@ -1,5 +1,7 @@
 # Mehmet, Utku ve Mert — faz planı
 
+2 Aralık 2026 ürün kararı: P4.11 ön koltuktan elle dümen (#360), halatlı çapa ile seçilen noktada tekneden dalış ve elle limana dönüş (#361), avla eşzamanlı satın alınabilir kafa kamerası (#362) ve dört gerçek oyuncuyla kampanya başlangıcını (#363) kapsar. Önceki fazların sabit rota ve solo kontrolleri tarihsel kanıt/teknik regresyon olarak okunur. P4.12 ve sonraki ürün kabulü dört oyunculu ortak kampanyada yapılır.
+
 4 Kasım kullanıcı kararı: Ortak kanalın ana hedefi 10.000.000 abone; gerçek av/çekim, balık büyüklüğü ve kamera seviyesi oynanabilir döngüye bağlanır. [10M döngü hedefi](CHANNEL_GOAL_10M.md), #252–#255. Bu hedef kaydı tamamlanmış özellik veya tarih taahhüdü değildir.
 
 4 Kasım teslim büyüklüğü kararı: Oyuncuya sunulan her yeni üretim adımı tek başına fark edilir, ilgili görsel/oynanış/entegrasyon parçalarıyla bütünlüklü bir deneyim olmalıdır. Şehir ve deniz sonuçları #162/#163 altında gerçek build üzerinden birlikte gösterilir. Ekip sahipliği ve teknik ara PR’lar korunur; alt teslimler üst deneyimi otomatik kapatmaz.
@@ -53,7 +55,7 @@ Aşağıdaki kararlar güncel kapsamdır. [P0 toplantı gündemindeki](P0_MEETIN
 | D11 | P3 ücretsiz kıyı av seti ve dükkândan alınan temel kamera; mevcut tüp kataloğu. P4 kameraya iki, palet/çanta/zıpkına birer yükseltme | Ekipman tekil ve tahsislidir. Dört kişinin kamera kullanması için dört kamera gerekir; ilk kazanç için kamera şart değildir |
 | D12 | P3'te insan rig'i, yürüme/yüzme geçişleri, birinci şahıs elleri ve ağda görünen kuşanılmış ekipman | Kapsamlı karakter yaratma, yüz performansı veya sinematik animasyon sistemi yok; temel insan hareketi zorunlu |
 | D13 | İlk ana görev sandalı üç parçayla onarmaktır; oyuncu önce yakın suda avlanıp para kazanmayı da seçebilir | Parçalar kıyıdan bulunur veya balık gelirinden alınır; ücretsiz erişim yolu korunur. Solo/co-op mümkündür; genel crafting yok |
-| D14 | P3 tamir edilen sandal; P4.3 satın alınan motorlu tekne, ardından küçük araştırma teknesi | Üç ayrı gövde/model; hepsi dört kişilik. Ortak sahiplik, aynı anda denizde bir aktif araç; limanda değişim. Sabit rotalı seyahat korunur; serbest dümen/fizik simülasyonu yok |
+| D14 | P3 tamir edilen sandal; P4.3 satın alınan motorlu tekne ve küçük araştırma teknesi; P4.11 serbest dümen ve çapa | Üç dört kişilik gövde, ortak sahiplik, bir aktif araç, limanda değişim. Ön koltuktan elle seyir ve elle dönüş. |
 | D15 | P4'te derinlik ve kıyıdan uzaklık ayrı ilerler; kamera/tüp/palet/çanta ve sandal birbirini tamamlar | Daha büyük kamera derinlik izni değildir. Erişim, dönüş oksijeni, canlı/ışık ve taşıma kararıyla anlamlılaşır |
 | D16 | P3.3 harita ve canlı sandal/oyuncu/iskele ikonları; P4.1 ortak keşif örtüsü, işaret/ping, derinlik ve ansiklopedi temeli | Her balığın canlı konumu gösterilmez; keşfedilen habitat ve son gözlem bilgisi gösterilir |
 | D17 | P4.1 dört yataklı ortak ev, ortak saat, gün sonu ve ertesi sabah | Bağlı etkin oyuncuların hepsi evde uyursa erken kapanış; aksi hâlde 00:00 zorunlu kapanış. Kopan/pasif kişi uykuyu kilitlemez |
@@ -217,7 +219,7 @@ P4 oyun değerlendirmesi: balıkçılık ve kanal üretimi ayrı anlamlı kazan�
 
 Mert bütün model/animasyon/sesi tek başına sıfırdan üretmez. Ortak kaynak setini sağlar; Mehmet insan/ekipman/tekne/medyaya, Utku dünya/canlı/bossa, Mert ev/kasaba/UI'a bağlar. Destek/devir görevleri dosya bazında kaydolur.
 
-Kapalı kapsam: ikinci ada/harita, ikinci boss, sınırsız filo, aynı anda birden çok aktif tekne, serbest dümen/dalga simülasyonu, bina inşa sistemi, zorunlu sınıf ağacı, gerçek sosyal medya yükleme, sesli sohbet kaydı ve bulut kampanya. Ek fikir listesi zorunlu teslimlerin önüne alınmaz.
+Kapalı kapsam: ikinci ada/harita, ikinci boss, sınırsız filo, aynı anda birden çok aktif tekne, dalga fiziği simülasyonu, bina inşa sistemi, zorunlu sınıf ağacı, gerçek sosyal medya yükleme, sesli sohbet kaydı ve bulut kampanya. Ek fikir listesi zorunlu teslimlerin önüne alınmaz.
 
 ### P4.7–P4.12 — Oyuncu deneyimi ve sanat genişletmesi
 

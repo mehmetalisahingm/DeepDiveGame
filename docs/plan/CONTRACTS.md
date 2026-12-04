@@ -1,5 +1,13 @@
 # Ortak sistem sözleşmeleri
 
+## 2 Aralık 2026 — serbest tekne, çapa ve kafa kamerası ürün sınırları
+
+- #360/#361: Ön sürücü koltuğundaki bağlı oyuncunun kontrol girdisini host doğrular. Hareket, çapa ve dört koltuk aynı aktif tekneye bağlıdır. Tekne güvenli suda durunca seçilen konumda çapa açılır ve güverteden dalış/yeniden binme kullanılır. Su ekibi dışarıdayken seyir bekler. Çapa kaldırıldıktan sonra limana elle dönülür. Sürücü kopunca kontrol durur. Liman ve dalış işaretlerinin harita işlevi korunur.
+- #362: Kafa kamerası satın alınabilen ve tahsis edilen ayrı takılı ekipmandır. Eller zıpkın kullanmaya devam eder. Host gerçek klip başlangıcında ve devamında sahipliği, takılı cihazı ve mevcut süre/kotayı doğrular. Elde kamerada eski tutuş koşulu sürer. Gerçek klip, PC oynatma ve tek yayın hakkı kullanılır.
+- #363: Ürün kampanyasında başlangıç koşulu dört gerçek oyuncudur. Geçici kopma ve aynı kayıt sahibine dönüş ayrı akıştır. 1/2 süreçli geliştirme regresyonları devam eder. Eski kayıtlar ve #207/#164 kabul sınırları korunur.
+
+Aşağıdaki eski sabit rota ve solo ürün maddeleri önceki teslimin sözleşmesidir. Yeni ağ/seri kayıt ayrıntıları ilgili PR'ların sahibi ve tüketicileriyle doğrulanır.
+
 5 Kasım #257 ortak av çalışma sözleşmesi: Hostun doğruladığı başarılı av toplama sırasında, sahneden kaldırılacak aynı network nesnesine açık çekimler mevcut değerlendirme ve gerçek klip yolundan bitirilir; başka hedefin kaydı etkilenmez. Çekimin geçerli süre/kalite ve güvenli dönüş koşulları değişmez. İstemciye sunucu kaynaklı durdurma bildirimi eklenmesi nedeniyle protokol `DeepDive-P4-8`'dir; tüm oyuncular aynı build'i kullanmalıdır. Gerçek klip kareleri 640×360 JPEG, saniyede 5 kare ve mevcut kamera süre sınırlarıyla üretilir. Toplam depolama kotası ve av ağırlığının içerik ödülüne bağlanması ayrı işlerdir; bu değişiklik nihai görsel veya çok oyunculu kabul değildir.
 
 Klip karesi hostta alınırken yalnız kaydı yapan oyuncunun kendi render bileşenleri geçici gizlenir; çekimden sonra önceki durumları geri yüklenir. Diğer oyuncular, normal oyun kamerası, otorite ve çarpışma değişmez. Yakın ve okunur av kadrajı ayrıca doğrulanmalıdır.

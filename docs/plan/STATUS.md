@@ -1,5 +1,7 @@
 # Güncel durum ve görev takibi
 
+2 Aralık kullanıcı kararı: Dört kişilik ortak kampanya; öndeki koltuktan elle tekne sürüşü; seçilen güvenli noktada çapa, tekneden dalış, av ve elle limana dönüş; kazanılan parayla kafa kamerası alıp avlanırken kayıt. [Sürüş #360](https://github.com/mehmetalisahingm/DeepDiveGame/issues/360), [çapa/dalış #361](https://github.com/mehmetalisahingm/DeepDiveGame/issues/361), [kafa kamerası #362](https://github.com/mehmetalisahingm/DeepDiveGame/issues/362), [dört kişilik kampanya #363](https://github.com/mehmetalisahingm/DeepDiveGame/issues/363). Mevcut build sabit rotalı tekne ve el kamerası davranışını içerir. Yeni ürün davranışı bu dört teslimle izlenir.
+
 4 Kasım kullanıcı kararı: Ortak kanalın ana hedefi 10.000.000 abone; gerçek av/çekim, balık büyüklüğü ve kamera seviyesi oynanabilir döngüye bağlanır. [10M döngü hedefi](CHANNEL_GOAL_10M.md), #252–#255. Bu hedef kaydı tamamlanmış özellik veya tarih taahhüdü değildir.
 
 4 Kasım kullanıcı, [şehir–mağaza–deniz konseptinin](VISUAL_TARGET_20261104.md) genel görsel yönünü onayladı. Konsept yapay zekâ ile üretilmiştir; mevcut oyun veya kesin teslim tarihi değildir. Sahilin şehirden anlamlı uzak olması ve birinci kişi/oyun sözleşmeleri korunur.
