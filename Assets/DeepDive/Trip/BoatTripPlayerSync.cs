@@ -6,8 +6,44 @@ using UnityEngine;
 
 namespace DeepDive.Trip
 {
+    public static class BoatPassengerPresentationRules
+    {
+        // The effect consumes only the existing host motion mirror.
+        public static bool TryProfile(BoatHullKind hull, BoatTripPhase phase, bool visible,
+            Vector3 hostVelocity, out Vector3 profile)
+        {
+            profile = Vector3.zero;
+            if (!visible || (phase != BoatTripPhase.Outbound && phase != BoatTripPhase.Inbound)) return false;
+            var speed = new Vector2(hostVelocity.x, hostVelocity.z).magnitude;
+            if (!(speed > .05f) || float.IsInfinity(speed)) return false;
+            float maxSpeed, roll, pitch;
+            switch (hull)
+            {
+                case BoatHullKind.Rowboat: maxSpeed = 2.5f; roll = .9f; pitch = .55f; break;
+                case BoatHullKind.Motorboat: maxSpeed = 5f; roll = .65f; pitch = .4f; break;
+                case BoatHullKind.ResearchVessel: maxSpeed = 6f; roll = .32f; pitch = .22f; break;
+                default: return false;
+            }
+            var strength = Mathf.Clamp01(speed / maxSpeed);
+            profile = new Vector3(strength, roll * strength, pitch * strength);
+            return true;
+        }
+
+        public static Vector2 CameraOffset(Vector3 profile, float seconds, float yawRate, bool windy)
+        {
+            if (float.IsNaN(seconds) || float.IsInfinity(seconds) ||
+                float.IsNaN(yawRate) || float.IsInfinity(yawRate)) return Vector2.zero;
+            var weather = windy ? 1.2f : 1f;
+            var roll = Mathf.Sin(seconds * 2.1f) * profile.y * weather +
+                Mathf.Clamp(yawRate / 75f, -1f, 1f) * profile.y * .5f;
+            var pitch = Mathf.Sin(seconds * 2.7f + .7f) * profile.z * weather;
+            return new Vector2(Mathf.Clamp(pitch, -.8f, .8f), Mathf.Clamp(roll, -1.5f, 1.5f));
+        }
+    }
+
     // Per-player network mirror of the shared BoatTripState. Trip rules remain in BoatTripManager;
     // this class only carries owner input plus presentation data to guests.
+    [DefaultExecutionOrder(200)] // after NetworkPlayer writes the absolute local look rotation
     [RequireComponent(typeof(NetworkObject))]
     public sealed class BoatTripPlayerSync : NetworkBehaviour
     {
@@ -46,17 +82,35 @@ namespace DeepDive.Trip
         private Material runtimeBoatMaterial;
         private LineRenderer anchorRope;
         private Material anchorRopeMaterial;
+        private NetworkPlayer passengerPlayer;
+        private Camera passengerCamera;
+        private Quaternion cameraBase, cameraApplied;
+        private bool cameraOffsetApplied, yawSampled;
+        private float previousYaw;
+        private Vector2 cameraOffset;
+        private AudioSource travelAudio;
+        private readonly AudioClip[] travelClips = new AudioClip[3];
+        private BoatHullKind? soundHull;
 
         public bool IsSeated => MySeatId.Value.Length > 0;
 
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
-            if (IsOwner) EnsureBoatVisual();
+            if (IsOwner)
+            {
+                EnsureBoatVisual();
+                passengerPlayer = GetComponent<NetworkPlayer>();
+            }
         }
 
         public override void OnNetworkDespawn()
         {
+            ResetPassengerPresentation();
+            if (travelAudio != null) Destroy(travelAudio);
+            travelAudio = null; soundHull = null;
+            for (var i = 0; i < travelClips.Length; i++)
+            { if (travelClips[i] != null) Destroy(travelClips[i]); travelClips[i] = null; }
             if (boatVisual != null) Destroy(boatVisual);
             if (runtimeBoatMaterial != null) Destroy(runtimeBoatMaterial);
             if (anchorRopeMaterial != null) Destroy(anchorRopeMaterial);
@@ -83,6 +137,115 @@ namespace DeepDive.Trip
             }
             if (Input.GetKeyDown(KeyCode.O)) RequestStartRouteLocal(BoatTripIds.NearRouteId);
             if (Input.GetKeyDown(KeyCode.R)) RequestReturnLocal();
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsSpawned || !IsOwner ||
+                SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+            var hull = (BoatHullKind)HullKind.Value;
+            if (!BoatPassengerPresentationRules.TryProfile(hull, (BoatTripPhase)Phase.Value,
+                    BoatVisible.Value, BoatPlanarVelocity.Value, out var profile))
+            {
+                ResetPassengerPresentation();
+                return;
+            }
+            UpdateTravelAudio(hull, profile.x);
+            var dt = Mathf.Max(Time.unscaledDeltaTime, .001f);
+            var yaw = BoatYaw.Value;
+            var yawRate = yawSampled ? Mathf.Clamp(Mathf.DeltaAngle(previousYaw, yaw) / dt, -100f, 100f) : 0f;
+            yawSampled = true; previousYaw = yaw;
+            if (!IsSeated || passengerPlayer == null || !passengerPlayer.Seated.Value ||
+                passengerPlayer.Passive.Value || passengerPlayer.RecordingPresentation.Value)
+            {
+                RestorePassengerCamera(); cameraOffset = Vector2.zero;
+                return;
+            }
+            if (passengerCamera == null || !passengerCamera.isActiveAndEnabled)
+            {
+                RestorePassengerCamera();
+                passengerCamera = null;
+                foreach (var candidate in GetComponentsInChildren<Camera>(true))
+                    if (candidate.isActiveAndEnabled && candidate.GetComponent<AudioListener>() != null)
+                    { passengerCamera = candidate; break; }
+            }
+            if (passengerCamera == null) return;
+            // NetworkPlayer writes its absolute look each frame. Restore only our own
+            // previous write if no other component has supplied a newer orientation.
+            RestorePassengerCamera();
+            var target = BoatPassengerPresentationRules.CameraOffset(profile, Time.unscaledTime, yawRate, WindyDay.Value);
+            cameraOffset = Vector2.Lerp(cameraOffset, target, 1f - Mathf.Exp(-dt * 7f));
+            cameraBase = passengerCamera.transform.rotation;
+            cameraApplied = cameraBase * Quaternion.Euler(cameraOffset.x, 0f, cameraOffset.y);
+            passengerCamera.transform.rotation = cameraApplied;
+            cameraOffsetApplied = true;
+        }
+
+        private void RestorePassengerCamera()
+        {
+            if (cameraOffsetApplied && passengerCamera != null &&
+                Quaternion.Angle(passengerCamera.transform.rotation, cameraApplied) < .01f)
+                passengerCamera.transform.rotation = cameraBase;
+            cameraOffsetApplied = false;
+        }
+
+        private void ResetPassengerPresentation()
+        {
+            RestorePassengerCamera();
+            cameraOffset = Vector2.zero; yawSampled = false;
+            if (travelAudio != null && travelAudio.isPlaying) travelAudio.Stop();
+        }
+
+        private void OnDisable() => ResetPassengerPresentation();
+
+        private void UpdateTravelAudio(BoatHullKind hull, float strength)
+        {
+            if (boatVisual == null || !boatVisual.activeInHierarchy) return;
+            if (travelAudio == null)
+            {
+                // Exactly one positional loop for the visible shared boat per client.
+                travelAudio = boatVisual.AddComponent<AudioSource>();
+                travelAudio.playOnAwake = false; travelAudio.loop = true;
+                travelAudio.spatialBlend = 1f; travelAudio.rolloffMode = AudioRolloffMode.Linear;
+                travelAudio.minDistance = 3f; travelAudio.maxDistance = 22f;
+                travelAudio.dopplerLevel = 0f;
+            }
+            if (soundHull != hull || travelAudio.clip == null)
+            {
+                travelAudio.Stop();
+                var index = hull == BoatHullKind.Rowboat ? 0 : hull == BoatHullKind.Motorboat ? 1 : 2;
+                if (travelClips[index] == null) travelClips[index] = MakeTravelLoop(hull);
+                travelAudio.clip = travelClips[index];
+                soundHull = hull;
+            }
+            travelAudio.pitch = Mathf.Lerp(.85f, 1.15f, strength);
+            travelAudio.volume = Mathf.Lerp(.035f, .24f, strength) * (WindyDay.Value ? 1.1f : 1f);
+            if (!travelAudio.isPlaying) travelAudio.Play();
+        }
+
+        private static AudioClip MakeTravelLoop(BoatHullKind hull)
+        {
+            // Original placeholder; periodic components have seamless loop boundaries.
+            const int rate = 22050, seconds = 2;
+            var samples = new float[rate * seconds];
+            var frequency = hull == BoatHullKind.Rowboat ? 0f : hull == BoatHullKind.Motorboat ? 76f : 44f;
+            var random = new System.Random(352 + (int)hull);
+            var phases = new float[24];
+            for (var i = 0; i < phases.Length; i++) phases[i] = (float)random.NextDouble() * Mathf.PI * 2f;
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var t = i / (float)rate;
+                var wash = 0f;
+                for (var band = 0; band < phases.Length; band++)
+                    wash += Mathf.Sin(t * (37f + band * 13.5f) * Mathf.PI * 2f + phases[band]) / phases.Length;
+                var pulse = .7f + .3f * Mathf.Sin(t * Mathf.PI * 2f * 1.5f);
+                var engine = frequency > 0f ? Mathf.Sin(t * frequency * Mathf.PI * 2f) * .11f +
+                    Mathf.Sin(t * frequency * Mathf.PI * 4f) * .045f : 0f;
+                samples[i] = wash * pulse * .28f + engine;
+            }
+            var clip = AudioClip.Create("BoatTravel_" + hull, samples.Length, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
         }
 
         public void PublishManualMode(bool enabled)
