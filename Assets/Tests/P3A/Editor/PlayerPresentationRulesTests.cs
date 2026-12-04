@@ -7,6 +7,27 @@ namespace DeepDive.P3A.Tests
     public sealed class PlayerPresentationRulesTests
     {
         [Test]
+        public void JumpPresentationUsesOnlyGroundContactAndHostVerticalMotion()
+        {
+            Assert.AreEqual(LandAirPhase.Rising, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, false, 2f));
+            Assert.AreEqual(LandAirPhase.Falling, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, false, -2f));
+            Assert.AreEqual(LandAirPhase.Falling, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, false, 0f));
+            Assert.AreEqual(LandAirPhase.Grounded, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, true, -2f));
+            Assert.AreEqual(LandAirPhase.Grounded, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, false, float.NaN));
+            foreach(var mode in new[] { LocomotionMode.Surface, LocomotionMode.Underwater, LocomotionMode.Seated, LocomotionMode.Passive })
+                Assert.AreEqual(LandAirPhase.Grounded, PlayerPresentationRules.ResolveLandAirPhase(mode, false, 2f));
+        }
+
+        [Test]
+        public void OnlyHandHeldRecordingDrivesCameraGripAnimator()
+        {
+            Assert.IsTrue(PlayerPresentationRules.UsesHandRecordingPose(new PlayerPresentationState(LocomotionMode.Underwater,HeldEquipmentMode.Camera,true),false));
+            Assert.IsFalse(PlayerPresentationRules.UsesHandRecordingPose(new PlayerPresentationState(LocomotionMode.Underwater,HeldEquipmentMode.Harpoon,true),true));
+            Assert.IsFalse(PlayerPresentationRules.UsesHandRecordingPose(new PlayerPresentationState(LocomotionMode.Underwater,HeldEquipmentMode.Camera,true),true));
+            Assert.IsFalse(PlayerPresentationRules.UsesHandRecordingPose(new PlayerPresentationState(LocomotionMode.Underwater,HeldEquipmentMode.Camera,false),false));
+        }
+
+        [Test]
         public void HeadCameraRecordingKeepsHarpoonButHandRecordingStillForcesCamera()
         {
             Assert.AreEqual(HeldEquipmentMode.Harpoon, PlayerPresentationRules.ResolveHeldEquipment(

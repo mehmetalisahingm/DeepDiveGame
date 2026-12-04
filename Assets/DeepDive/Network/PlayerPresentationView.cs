@@ -104,7 +104,9 @@ namespace DeepDive.Network
             EnsureInitialized();
             equipmentTransition.Tick(state.HeldEquipment,cameraTier,Time.unscaledDeltaTime,
                 state.Recording || state.Locomotion==LocomotionMode.Passive || state.Locomotion==LocomotionMode.Seated);
-            var visualState=new PlayerPresentationState(state.Locomotion,equipmentTransition.Displayed,state.Recording);
+            var headMounted = networkPlayer != null && networkPlayer.RecordingHeadMounted.Value;
+            var handRecording = PlayerPresentationRules.UsesHandRecordingPose(state, headMounted);
+            var visualState=new PlayerPresentationState(state.Locomotion,equipmentTransition.Displayed,handRecording);
             cameraTier=equipmentTransition.Tier;
             var lowered=equipmentTransition.Lowering;
             foreach(var rest in ownerEquipmentRest)
@@ -141,9 +143,10 @@ namespace DeepDive.Network
                 !isOwner && showCamera, cameraTier);
 
             UpdateHeadCameraProp(isOwner, showEquipment);
-            ApplyAnimator(state, normalizedSpeed);
+            ApplyAnimator(new PlayerPresentationState(state.Locomotion, state.HeldEquipment, handRecording), normalizedSpeed);
+            var airPhase = networkPlayer != null ? (LandAirPhase)networkPlayer.LandAirPresentation.Value : LandAirPhase.Grounded;
             bodyPose?.Present(visualState, normalizedSpeed,lowered,networkPlayer!=null?networkPlayer.WaterViewLift:0,
-                networkPlayer!=null && networkPlayer.VisualBoatSeated);
+                networkPlayer!=null && networkPlayer.VisualBoatSeated, airPhase);
             armsPose?.Present(visualState, normalizedSpeed,lowered);
         }
 
