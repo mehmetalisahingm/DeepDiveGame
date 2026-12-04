@@ -37,6 +37,52 @@ namespace DeepDive.World.Tests
         private static IReadOnlyCollection<PlayerId> Surfaced(params PlayerId[] players) => players;
 
         [Test]
+        public void ReconnectMovesFinishedTakeAndPreservesSpecimenAndSinglePayment()
+        {
+            var ledger = new RecordingLedger();
+            ledger.Register(new RecordingTake(Dive, Alice, Bass, 4, 7f, .83f, "fish-a", 1234));
+            ledger.Register(Take(Bob, Bass, 2));
+            ledger.NoteCatch(new CaptureResult("catch-a", Dive, Bass, 1234, 17, specimenId: "fish-a"));
+            var replacement = new PlayerId(9);
+            Assert.IsFalse(ledger.TryRebindUnsettledTakes(Dive, Alice, replacement, () => false));
+            Assert.IsTrue(ledger.TryGetBest(Alice, Bass, out _));
+            Assert.IsTrue(ledger.TryRebindUnsettledTakes(Dive, Alice, replacement, () => true));
+            Assert.IsFalse(ledger.TryGetBest(Alice, Bass, out _));
+            Assert.IsTrue(ledger.TryGetBest(replacement, Bass, out var take));
+            Assert.AreEqual(4, take.Quality);
+            Assert.AreEqual(7f, take.ValidSeconds);
+            Assert.AreEqual(.83f, take.Score01);
+            Assert.AreEqual("fish-a", take.SpecimenId);
+            Assert.AreEqual(1234, take.WeightGrams);
+            Assert.AreEqual(2, ledger.Count);
+            var economy = new FakeEconomy();
+            var paid = ledger.Settle(economy, Dive, Surfaced(replacement, Bob), new[] { "catch-a" });
+            Assert.AreEqual(1, paid.Count);
+            Assert.AreEqual(replacement, paid[0].PlayerId);
+            Assert.AreEqual("catch-a", paid[0].Specimen.CaptureId);
+            Assert.AreEqual(0, ledger.Settle(economy, Dive, Surfaced(replacement)).Count);
+            Assert.AreEqual(1, economy.Calls);
+            Assert.IsFalse(ledger.TryRebindUnsettledTakes(Dive, replacement, Alice, () => true));
+        }
+
+        [Test]
+        public void ReconnectRejectsDestinationCollisionAndSettlementInProgress()
+        {
+            var ledger = new RecordingLedger();
+            ledger.Register(Take(Alice, Bass, 4));
+            ledger.Register(Take(Bob, Octopus, 2));
+            Assert.IsFalse(ledger.TryRebindUnsettledTakes(Dive, Alice, Bob, () => true));
+            Assert.IsFalse(ledger.TryRebindUnsettledTakes("stale", Alice, new PlayerId(9), () => true));
+            var economy = new FakeEconomy { Answer = PlayerActionResult.Rejected };
+            ledger.Settle(economy, Dive, Surfaced(Alice));
+            Assert.IsFalse(ledger.IsSettled);
+            Assert.IsFalse(ledger.TryRebindUnsettledTakes(Dive, Alice, new PlayerId(9), () => true));
+            economy.Answer = PlayerActionResult.Accepted;
+            var paid = ledger.Settle(economy, Dive, Surfaced(Alice));
+            Assert.AreEqual(economy.Claims[0].RecordingId, paid[0].RecordingId);
+        }
+
+        [Test]
         public void OnlyTheBestTakePerPlayerAndSubjectIsKept()
         {
             var ledger = new RecordingLedger();

@@ -67,6 +67,34 @@ namespace DeepDive.World
             return result;
         }
 
+        // Before settlement only. Preserve every observed field, specimen and
+        // catch proof; the host's authenticated reconnect coordinator must move
+        // the matching footage and world context before exposing the new owner.
+        public bool TryRebindUnsettledTakes(string diveId, PlayerId previous, PlayerId replacement,
+            Func<bool> rebindCompanionState)
+        {
+            if (IsSettled || pendingResults.Count != 0 || paidSubjects.Count != 0 ||
+                string.IsNullOrWhiteSpace(diveId) || previous.Equals(replacement) ||
+                rebindCompanionState == null) return false;
+            var moving = new List<RecordingTake>();
+            foreach (var entry in best.Values)
+            {
+                if (entry.PlayerId.Equals(replacement)) return false;
+                if (!entry.PlayerId.Equals(previous)) continue;
+                if (!string.Equals(entry.DiveId, diveId, StringComparison.Ordinal)) return false;
+                moving.Add(entry);
+            }
+            if (!rebindCompanionState()) return false;
+            foreach (var take in moving)
+            {
+                best.Remove((previous.Value, take.SubjectId));
+                best.Add((replacement.Value, take.SubjectId), new RecordingTake(take.DiveId,
+                    replacement, take.SubjectId, take.Quality, take.ValidSeconds, take.Score01,
+                    take.SpecimenId, take.WeightGrams));
+            }
+            return true;
+        }
+
         public bool TryGetBest(PlayerId player, string subjectId, out RecordingTake take) =>
             best.TryGetValue((player.Value, subjectId ?? ""), out take);
 

@@ -60,6 +60,9 @@ namespace DeepDive.Composition
         private RecordingCameraHud cameraHud;
 
         public bool IsRecordingLocal => localRecording;
+        // Read-only host migration preflight. A live take must close before any
+        // completed recording ownership can be rebound to another connection.
+        public bool HasActiveRecording(PlayerId player) => activeTargetByPlayer.ContainsKey(player.Value);
         public string CurrentStatus => Time.unscaledTime < localStatusUntil ? localStatus : string.Empty;
         public float RecordingElapsedSeconds => localRecording
             ? (float)System.Math.Max(0, Time.unscaledTimeAsDouble - recordingStartedAt) : 0f;
