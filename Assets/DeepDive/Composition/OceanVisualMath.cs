@@ -28,6 +28,28 @@ namespace DeepDive.Composition
             return true;
         }
 
+        // Hysteresis is presentation only. Initial observation and teleport
+        // never emit a transition, and cooldown prevents repeated boundary chatter.
+        public static bool TryWaterContact(LocomotionMode previous, LocomotionMode next,
+            float displacement, float elapsed, out bool entering)
+        {
+            entering = PlayerPresentationRules.IsSwimming(next);
+            var wasWet = PlayerPresentationRules.IsSwimming(previous);
+            if (previous != LocomotionMode.Land && !wasWet ||
+                next != LocomotionMode.Land && !entering) return false;
+            return wasWet != entering && displacement >= 0f && displacement <= 2f && elapsed >= .65f;
+        }
+
+        public static float UnderwaterAudioMix(float eyeY, float waterY, bool insideFootprint)
+        {
+            if (!insideFootprint || float.IsNaN(eyeY) || float.IsInfinity(eyeY) ||
+                float.IsNaN(waterY) || float.IsInfinity(waterY)) return 0f;
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.08f, .35f, waterY - eyeY));
+        }
+
+        public static int ContactParticleCount(float wind) =>
+            8 + Mathf.RoundToInt(8f * Mathf.Clamp01(wind));
+
         public static Mesh BuildSurface(int cells=192,float extent=1400)
         {
             cells=Mathf.Clamp(cells,16,240);
