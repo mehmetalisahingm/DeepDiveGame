@@ -23,6 +23,14 @@ namespace DeepDive.Core.Contracts
         };
     }
 
+    public static class HeadCameraEquipment
+    {
+        public const string Id = "camera-head-mounted";
+        public const string Slot = "head-camera";
+        public const int Price = 600;
+        public const CameraTier RecordingTier = CameraTier.Basic;
+    }
+
     // Player-facing capability snapshot derived from the authoritative LoadoutState + catalog.
     // It contains no prices or world validation rules: Mert owns catalog/ownership, Utku owns
     // capture/world validation, and Mehmet consumes this result in player/network presentation.
@@ -32,13 +40,15 @@ namespace DeepDive.Core.Contracts
         public readonly int FinsLevel;
         public readonly int BagLevel;
         public readonly int HarpoonLevel;
+        public readonly bool HasHeadCamera;
 
-        public PlayerEquipmentCapabilities(CameraTier cameraTier, int finsLevel, int bagLevel, int harpoonLevel)
+        public PlayerEquipmentCapabilities(CameraTier cameraTier, int finsLevel, int bagLevel, int harpoonLevel, bool hasHeadCamera = false)
         {
             CameraTier = cameraTier;
             FinsLevel = NonNegative(finsLevel);
             BagLevel = NonNegative(bagLevel);
             HarpoonLevel = NonNegative(harpoonLevel);
+            HasHeadCamera = hasHeadCamera;
         }
 
         public bool HasCamera => CameraTier != CameraTier.None;

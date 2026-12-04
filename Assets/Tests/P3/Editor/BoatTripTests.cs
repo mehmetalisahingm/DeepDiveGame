@@ -164,6 +164,92 @@ namespace DeepDive.P3.Tests
         }
 
         [Test]
+        public void ManualTripRequiresPhysicalClearanceAndOnlyTheHelmDriver()
+        {
+            var safe = false;
+            Assert.IsFalse(trip.EnableManualTrips(null));
+            Assert.IsTrue(trip.EnableManualTrips(_ => safe));
+            Assert.IsFalse(trip.EnableManualTrips(_ => true));
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat0).Accepted);
+            Assert.IsTrue(Board(bob, BoatTripIds.Seat2).Accepted);
+            Assert.IsFalse(trip.TryManualDeparture(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryManualDeparture(bob, NextId()).Accepted);
+            Assert.AreEqual(BoatTripPhase.Docked, trip.State.Phase);
+            safe = true;
+            repairStatus = BoatRepairStatus.InProgress;
+            Assert.IsFalse(trip.TryManualDeparture(bob, NextId()).Accepted);
+            repairStatus = BoatRepairStatus.Repaired;
+            var request = NextId();
+            var started = trip.TryManualDeparture(bob, request);
+            Assert.IsTrue(started.Accepted);
+            Assert.AreEqual(started.Revision, trip.TryManualDeparture(bob, request).Revision);
+            Assert.AreEqual(BoatTripPhase.Outbound, trip.State.Phase);
+            Assert.IsEmpty(trip.State.RouteId);
+            Assert.IsNotEmpty(trip.State.TripId);
+        }
+
+        [Test]
+        public void ManualAnchorAndReturnRequireSafePoseAndAllDiversAboard()
+        {
+            var safe = true;
+            Assert.IsTrue(trip.EnableManualTrips(_ => safe));
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            Assert.IsTrue(Board(bob, BoatTripIds.Seat1).Accepted);
+            Assert.IsTrue(trip.TryManualDeparture(alice, NextId()).Accepted);
+            safe = false;
+            Assert.IsFalse(trip.TryManualAnchor(alice, NextId()).Accepted);
+            Assert.AreEqual(BoatTripPhase.Outbound, trip.State.Phase);
+            safe = true;
+            Assert.IsTrue(trip.TryManualAnchor(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.CanAcceptHelmInput(alice, 1f, 0f));
+            Assert.IsTrue(BoatBoarding.TryDisembark(bob, NextId()).Accepted);
+            Assert.AreEqual("DiversOutside", trip.TryManualReturn(alice, NextId()).ReasonCode);
+            Assert.IsTrue(Board(bob, BoatTripIds.Seat1).Accepted);
+            Assert.IsTrue(trip.TryManualReturn(alice, NextId()).Accepted);
+            Assert.AreEqual(BoatTripPhase.Inbound, trip.State.Phase);
+            safe = false;
+            Assert.IsFalse(trip.TryManualDock(alice, NextId()).Accepted);
+            safe = true;
+            Assert.IsTrue(trip.TryManualDock(alice, NextId()).Accepted);
+            Assert.AreEqual(BoatTripPhase.Docked, trip.State.Phase);
+            Assert.IsEmpty(trip.State.TripId);
+        }
+
+        [Test]
+        public void ManualTripCannotBeAdvancedByLegacyRouteOrAutoRecall()
+        {
+            Assert.IsFalse(trip.TryManualDeparture(alice, NextId()).Accepted);
+            Assert.IsTrue(trip.EnableManualTrips(_ => true));
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            Assert.IsFalse(trip.TryStartRoute(alice, BoatTripIds.NearRouteId, NextId()).Accepted);
+            Assert.IsTrue(trip.TryManualDeparture(alice, NextId()).Accepted);
+            Assert.IsFalse(BoatRouteProgress.ReportArrival(BoatTripIds.BoatId, BoatTripPhase.Anchored, NextId()).Accepted);
+            Assert.IsTrue(trip.TryManualAnchor(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryRequestReturn(alice, NextId()).Accepted);
+            roster.Disconnect(alice);
+            trip.HandlePlayerDisconnected(alice);
+            Assert.IsFalse(trip.TryAutoRecallIfEmpty());
+            Assert.AreEqual(BoatTripPhase.Anchored, trip.State.Phase);
+            Assert.IsFalse(trip.TryManualReturn(alice, NextId()).Accepted);
+            trip.ResetToDocked();
+            Assert.IsTrue(trip.ManualTripsEnabled);
+            Assert.AreEqual(BoatTripPhase.Docked, trip.State.Phase);
+        }
+
+        [Test]
+        public void ManualTripAllowsDirectReturnWithoutAnchoringAndReanchoringInbound()
+        {
+            Assert.IsTrue(trip.EnableManualTrips(_ => true));
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            Assert.IsTrue(trip.TryManualDeparture(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryManualDock(alice, NextId()).Accepted);
+            Assert.IsTrue(trip.TryManualReturn(alice, NextId()).Accepted);
+            Assert.IsTrue(trip.TryManualAnchor(alice, NextId()).Accepted);
+            Assert.IsTrue(trip.TryManualReturn(alice, NextId()).Accepted);
+            Assert.IsTrue(trip.TryManualDock(alice, NextId()).Accepted);
+        }
+
+        [Test]
         public void BoardingSetsSeatPartyAndFirstBoarderAsOwner()
         {
             var result = Board(alice, BoatTripIds.Seat0);

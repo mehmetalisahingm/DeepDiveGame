@@ -25,6 +25,10 @@ namespace DeepDive.Trip
         private const byte OpStartRoute = 3;
         private const byte OpRequestReturn = 4;
         private const byte OpArrival = 5;
+        private const byte OpManualDeparture = 6;
+        private const byte OpManualAnchor = 7;
+        private const byte OpManualReturn = 8;
+        private const byte OpManualDock = 9;
 
         public event Action OnTripChanged;
 
@@ -48,6 +52,8 @@ namespace DeepDive.Trip
         private ISessionRoster _roster;
         private Func<string, bool> _outboundWeatherAllowed;
         private Func<PlayerId, bool> _helmDriverActive;
+        private Func<BoatTripPhase, bool> _manualTransitionClearance;
+        public bool ManualTripsEnabled => _manualTransitionClearance != null;
 
         // Kept as a thin interface rather than a direct EconomyManager/NetworkSession reference so
         // this class - and its tests - never need either component to exist.
@@ -98,6 +104,7 @@ namespace DeepDive.Trip
             VehicleSwitchGate.Unbind(SwitchBlockedReason);
             _outboundWeatherAllowed = null;
             _helmDriverActive = null;
+            _manualTransitionClearance = null;
             ClearHelmInputHistory();
         }
 
@@ -289,10 +296,95 @@ namespace DeepDive.Trip
             _helmSequence = 0;
         }
 
+        // Opt-in only when the single physical mover can confirm safe departure,
+        // stopped anchoring and real berth arrival. Never trust a client pose.
+        public bool EnableManualTrips(Func<BoatTripPhase, bool> transitionClearance)
+        {
+            if (transitionClearance == null || ManualTripsEnabled ||
+                _phase != BoatTripPhase.Docked || _seats.Count != 0)
+                return false;
+            _manualTransitionClearance = transitionClearance;
+            ClearHelmInputHistory();
+            return true;
+        }
+
+        public TransactionResult TryManualDeparture(PlayerId player, ulong requestId) =>
+            TryManualTransition(player, requestId, OpManualDeparture, BoatTripPhase.Outbound);
+
+        public TransactionResult TryManualAnchor(PlayerId player, ulong requestId) =>
+            TryManualTransition(player, requestId, OpManualAnchor, BoatTripPhase.Anchored);
+
+        public TransactionResult TryManualReturn(PlayerId player, ulong requestId) =>
+            TryManualTransition(player, requestId, OpManualReturn, BoatTripPhase.Inbound);
+
+        public TransactionResult TryManualDock(PlayerId player, ulong requestId) =>
+            TryManualTransition(player, requestId, OpManualDock, BoatTripPhase.Docked);
+
+        private TransactionResult TryManualTransition(PlayerId player, ulong requestId, byte operation,
+            BoatTripPhase target)
+        {
+            if (!ManualTripsEnabled || requestId == 0)
+                return TransactionResult.Reject(requestId, "InvalidState", _revision);
+            var key = (player, requestId, operation);
+            if (_processed.TryGetValue(key, out var replayed)) return replayed;
+            if (DayLock.IsLocked) return TransactionResult.Reject(requestId, "DayClosing", _revision);
+
+            var allowed = target == BoatTripPhase.Outbound ? _phase == BoatTripPhase.Docked :
+                target == BoatTripPhase.Anchored ? _phase == BoatTripPhase.Outbound || _phase == BoatTripPhase.Inbound :
+                target == BoatTripPhase.Inbound ? _phase == BoatTripPhase.Anchored || _phase == BoatTripPhase.Outbound :
+                _phase == BoatTripPhase.Inbound;
+            TransactionResult result;
+            if (!allowed)
+                result = TransactionResult.Reject(requestId, "WrongPhase", _revision);
+            else if (!TryGetHelmDriver(out var driver) || !driver.Equals(player))
+                result = TransactionResult.Reject(requestId, "InvalidState", _revision);
+            else if (target == BoatTripPhase.Outbound &&
+                (string.Equals(ActiveBoatId, VehicleIds.Rowboat, StringComparison.Ordinal) &&
+                    (_repairStatus == null || _repairStatus() != BoatRepairStatus.Repaired)))
+                result = TransactionResult.Reject(requestId, "BoatNotRepaired", _revision);
+            else if (target == BoatTripPhase.Outbound && _outboundWeatherAllowed != null &&
+                !_outboundWeatherAllowed(BoatTripIds.NearRouteId))
+                result = TransactionResult.Reject(requestId, "WeatherRestricted", _revision);
+            else if (target == BoatTripPhase.Inbound && !AllPartyAboard())
+                result = TransactionResult.Reject(requestId, "DiversOutside", _revision);
+            else if (!_manualTransitionClearance(target))
+                result = TransactionResult.Reject(requestId, "UnsafeBoatPose", _revision);
+            else
+            {
+                if (target == BoatTripPhase.Outbound)
+                {
+                    _tripSequence++;
+                    _tripId = $"{ActiveBoatId}-trip-{_tripSequence}";
+                    // A manual voyage has no selected fixed waypoint route.
+                    _routeId = "";
+                }
+                if (target == BoatTripPhase.Docked)
+                {
+                    _tripId = "";
+                    _routeId = "";
+                }
+                _phase = target;
+                _revision++;
+                _helmInputAvailable = false;
+                result = TransactionResult.Ok(requestId, _revision);
+            }
+            _processed[key] = result;
+            if (result.Accepted) OnTripChanged?.Invoke();
+            return result;
+        }
+
+        private bool AllPartyAboard()
+        {
+            foreach (var member in _party)
+                if (!IsSeated(member)) return false;
+            return true;
+        }
+
         // ---- Route: only the trip owner starts or calls for return -------------------------
 
         public TransactionResult TryStartRoute(PlayerId player, string routeId, ulong requestId)
         {
+            if (ManualTripsEnabled) return TransactionResult.Reject(requestId, "ManualHelmOnly", _revision);
             var key = (player, requestId, OpStartRoute);
             if (_processed.TryGetValue(key, out var replayed)) return replayed;
             // A departure is new travel: refused while the day is closing (P4.1), not cached.
@@ -353,6 +445,7 @@ namespace DeepDive.Trip
 
         public TransactionResult TryRequestReturn(PlayerId player, ulong requestId)
         {
+            if (ManualTripsEnabled) return TransactionResult.Reject(requestId, "ManualHelmOnly", _revision);
             var key = (player, requestId, OpRequestReturn);
             if (_processed.TryGetValue(key, out var replayed)) return replayed;
 
@@ -379,6 +472,7 @@ namespace DeepDive.Trip
         // whether it is valid for the phase the trip is actually in.
         private TransactionResult ReportArrival(string boatId, BoatTripPhase reachedPhase, ulong requestId)
         {
+            if (ManualTripsEnabled) return TransactionResult.Reject(requestId, "ManualHelmOnly", _revision);
             // Movement authority reports, not a player action - keyed on the boat, not a PlayerId, so
             // a default PlayerId(0) here never collides with a real player's own idempotency keys
             // because the op byte is unique to this method.
@@ -429,6 +523,7 @@ namespace DeepDive.Trip
         // it is a no-op except in that exact situation.
         public bool TryAutoRecallIfEmpty()
         {
+            if (ManualTripsEnabled) return false;
             if (_phase != BoatTripPhase.Anchored) return false;
             if (_party.Count > 0) return false;
             _phase = BoatTripPhase.Inbound;

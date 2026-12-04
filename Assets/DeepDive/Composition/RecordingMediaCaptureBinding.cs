@@ -190,7 +190,7 @@ namespace DeepDive.Composition
                     {
                         Player = new PlayerId(owner), DiveId = adapter.Session.State.DiveId,
                         StartedAt = now, NextFrameAt = now,
-                        MaxSeconds = CameraRecordingLimits.MaxSeconds(player.CurrentCameraTier)
+                        MaxSeconds = CameraRecordingLimits.MaxSeconds(player.CurrentRecordingTier)
                     };
                     active[owner] = capture;
                 }
