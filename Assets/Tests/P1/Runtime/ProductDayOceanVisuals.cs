@@ -17,6 +17,19 @@ namespace DeepDive.P1.Lab
         // at its hull from the wade side, the dock side and from seaward.
         private bool WreckFrames=>Arg("-p303-wreck-frames")=="1";
         private static readonly Vector3 WreckHull=new Vector3(1.5f,1f,3f);
+        // #356 explicit development frames: the survey swims down the deep wreck trail and, for each of its six debris
+        // pieces, stops at a normal swimming distance (about 4.5 m back, 2 m up) and close (about 1.8 m), looks at the
+        // piece and saves the frame; then it swims back up clear of the slope. Same owner input and host movement.
+        private bool TrailFrames=>Arg("-p356-trail-frames")=="1";
+        private static int TrailStops=>BossTrailVisuals.PieceIds.Length*2;
+        private static Vector3 TrailStop(int piece,bool close)
+        {
+            var at=BossTrailVisuals.PositionOf(piece);
+            var back=close?1.8f:4.5f;var up=close?1.2f:2f;
+            var x=at.x;var z=at.z-back;
+            var y=Mathf.Max(at.y+up,DeepDive.World.SeabedProfile.FloorHeight(x,z)+1.2f);
+            return new Vector3(x,y,z);
+        }
         private int oceanWaypoint,oceanFrame;
         private float oceanHold,nextOceanFrame,oceanFirstTime,oceanFirstHeight;
         private bool oceanShoreDone,oceanShoreCaptured,oceanSurveyDone,oceanCapturing;
@@ -51,7 +64,16 @@ namespace DeepDive.P1.Lab
             if(oceanRoute==null)
             {
                 var x=-11+report.slot*1.3f;
-                if(WreckFrames)
+                if(TrailFrames)
+                {
+                    WreckNightFixture(true);
+                    var stops=new System.Collections.Generic.List<Vector3>{P(9,-12.5f),P(-6.5f,-11.2f),new Vector3(-6.5f+report.slot,6.3f,-5)};
+                    for(var i=0;i<BossTrailVisuals.PieceIds.Length;i++){stops.Add(TrailStop(i,false));stops.Add(TrailStop(i,true));}
+                    stops.Add(new Vector3(-3,-14,45));stops.Add(new Vector3(-3,-4,30));stops.Add(new Vector3(-3,2,9));
+                    stops.Add(new Vector3(-6.5f+report.slot,6.3f,-5));
+                    oceanRoute=stops.ToArray();
+                }
+                else if(WreckFrames)
                 {
                     WreckNightFixture(true);
                     var wx=report.slot*0.8f;
@@ -77,6 +99,26 @@ namespace DeepDive.P1.Lab
                 MoveToward(oceanWaypoint<2?CoastTarget(Around(target)):target);oceanHold=0;return false;
             }
             if(oceanWaypoint<2){oceanWaypoint++;return false;}
+            if(TrailFrames)
+            {
+                var k=oceanWaypoint-3;
+                if(k>=0&&k<TrailStops)
+                {
+                    var piece=k/2;
+                    Aim(BossTrailVisuals.PositionOf(piece)+Vector3.up*.4f);
+                    if(oceanHold==0)oceanHold=Time.realtimeSinceStartup+2;
+                    if(Time.realtimeSinceStartup<oceanHold)return false;
+                    report.oceanBands++;
+                    CaptureView(".trail-"+piece+(k%2==0?"-normal":"-close")+(WreckNight?"-night":"-day")+".png");
+                    report.trailFrames.Add($"piece {piece} {(k%2==0?"normal":"close")} from={local.transform.position} oxygen={local.Oxygen.Value:0}");
+                }
+                oceanWaypoint++;oceanHold=0;
+                if(oceanWaypoint<oceanRoute.Length)return false;
+                oceanCapturing=false;oceanSurveyDone=true;route=null;substep=1;
+                WreckNightFixture(false);
+                if(!Host){localDone=true;return false;}
+                return true;
+            }
             if(WreckFrames && oceanWaypoint>=2 && oceanWaypoint<=5)Aim(WreckHull);
             else if(ReefGateFrames && oceanWaypoint>=2 && oceanWaypoint<=5)Aim(ReefGateMouth);
             else Aim(local.RecordingEyePosition+new Vector3(1,oceanWaypoint==2||oceanWaypoint==8?0:-2,12));

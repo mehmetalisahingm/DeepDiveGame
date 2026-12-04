@@ -112,7 +112,42 @@ namespace DeepDive.World
             new Solid(Boulder, 1f, 12.5f, -3f, new Vector3(1.8f, 0.6f, 1.3f))
         };
 
-        public static float FloorHeight(float x, float z)
+        // #356: the deep slope still turned through about 30 degrees in one step where it leaves the reef shelf
+        // (DeepSlopeTopZ) and where it meets the arena floor (DeepSlopeFootZ): two hard creases across the bed in the
+        // close frames. A short round-off (DeepCreaseRound either side) takes each corner over a parabola tangent to
+        // the flat and to the slope, blended back into the slope; the shelf, the arena floor and the slope itself keep
+        // their heights and steepness (P219's 50 degree limit and 45 degree swim-up line).
+        // The foot rounds tighter so the deep band's anchor (z 56) stays on the -26 m basin floor.
+        public const float DeepSlopeTopZ = 36f, DeepSlopeFootZ = 56.5f, DeepCreaseRound = 2.5f, DeepFootRound = 1.5f;
+
+        private static float BaseProfile(float z)
+        {
+            var raw = EasedProfile(z);
+            var r = DeepCreaseRound;
+            if (z > DeepSlopeTopZ - r && z < DeepSlopeTopZ + r)
+                return RoundCorner(z, DeepSlopeTopZ, r, EasedProfile(DeepSlopeTopZ - r), Slope(DeepSlopeTopZ + 0.01f), raw, true);
+            var f = DeepFootRound;
+            if (z > DeepSlopeFootZ - f && z < DeepSlopeFootZ + f)
+                return RoundCorner(z, DeepSlopeFootZ, f, EasedProfile(DeepSlopeFootZ + f), Slope(DeepSlopeFootZ - 0.01f), raw, false);
+            return raw;
+        }
+
+        private static float Slope(float z) => (EasedProfile(z + 0.005f) - EasedProfile(z - 0.005f)) / 0.01f;
+
+        // A corner between a flat at height `flat` and a slope `slope`: the parabola tangent to both, faded into the
+        // raw profile on the sloping side so the far end meets it exactly. `slopeAfter`: the slope lies beyond the corner.
+        private static float RoundCorner(float z, float corner, float r, float flat, float slope, float raw, bool slopeAfter)
+        {
+            var u = slopeAfter ? z - (corner - r) : (corner + r) - z;
+            var parabola = flat + (slopeAfter ? slope : -slope) * u * u / (4f * r);
+            var onSlopeSide = slopeAfter ? z > corner : z < corner;
+            if (!onSlopeSide) return parabola;
+            var fade = Mathf.Abs(z - corner) / r;
+            fade = fade * fade * (3f - 2f * fade);
+            return Mathf.Lerp(parabola, raw, fade);
+        }
+
+        private static float EasedProfile(float z)
         {
             var y = Profile[Profile.Length - 1].y;
             for (var i = 0; i + 1 < Profile.Length; i++)
@@ -124,6 +159,12 @@ namespace DeepDive.World
                 y = Mathf.Lerp(Profile[i].y, Profile[i + 1].y, t);
                 break;
             }
+            return y;
+        }
+
+        public static float FloorHeight(float x, float z)
+        {
+            var y = BaseProfile(z);
 
             // The berth keeps its depth: east of the ramp the apron stops lower.
             y = Mathf.Min(y, Mathf.Lerp(ToeTopY, BerthApronY, Mathf.InverseLerp(3f, 7f, x)));
