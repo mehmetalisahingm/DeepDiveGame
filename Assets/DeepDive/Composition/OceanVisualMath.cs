@@ -47,6 +47,23 @@ namespace DeepDive.Composition
             return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.08f, .35f, waterY - eyeY));
         }
 
+        // Blend across a narrow band rather than switching all scene fog when
+        // the camera crosses an 8cm threshold. No locomotion or depth authority.
+        public static float AtmosphereWaterBlend(float eyeY, float waterY)
+        {
+            if (float.IsNaN(eyeY) || float.IsInfinity(eyeY) ||
+                float.IsNaN(waterY) || float.IsInfinity(waterY)) return 0f;
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .35f, waterY - eyeY));
+        }
+
+        // Restrained depth attenuation: leave the existing optical shader to
+        // handle extinction and caustics, and retain a readable ambient floor.
+        public static float AtmosphereAmbientScale(float depth)
+        {
+            if (float.IsNaN(depth) || float.IsInfinity(depth)) return 1f;
+            return Mathf.Lerp(1f, .65f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 24f, depth)));
+        }
+
         public static int ContactParticleCount(float wind) =>
             8 + Mathf.RoundToInt(8f * Mathf.Clamp01(wind));
 

@@ -37,6 +37,34 @@ namespace DeepDive.P4.Tests
         }
 
         [Test]
+        public void AtmosphereBlendChangesContinuouslyAcrossWaterline()
+        {
+            Assert.AreEqual(0f, OceanVisualMath.AtmosphereWaterBlend(8.1f, 8f));
+            Assert.AreEqual(0f, OceanVisualMath.AtmosphereWaterBlend(8f, 8f));
+            Assert.AreEqual(1f, OceanVisualMath.AtmosphereWaterBlend(7.5f, 8f));
+            Assert.AreEqual(0f, OceanVisualMath.AtmosphereWaterBlend(float.NaN, 8f));
+            var prior = 0f;
+            for (var i = 0; i <= 50; i++)
+            {
+                var value = OceanVisualMath.AtmosphereWaterBlend(8f - i * .01f, 8f);
+                Assert.That(value, Is.GreaterThanOrEqualTo(prior));
+                Assert.That(value - prior, Is.LessThan(.05f));
+                prior = value;
+            }
+        }
+
+        [Test]
+        public void AtmosphereDepthAttenuationKeepsShallowsReadableAndDeepAmbientBounded()
+        {
+            Assert.AreEqual(1f, OceanVisualMath.AtmosphereAmbientScale(-2f));
+            Assert.AreEqual(1f, OceanVisualMath.AtmosphereAmbientScale(0f));
+            Assert.That(OceanVisualMath.AtmosphereAmbientScale(6f), Is.GreaterThan(.9f));
+            Assert.That(OceanVisualMath.AtmosphereAmbientScale(12f), Is.InRange(.8f, .85f));
+            Assert.That(OceanVisualMath.AtmosphereAmbientScale(80f), Is.EqualTo(.65f).Within(.0001f));
+            Assert.AreEqual(1f, OceanVisualMath.AtmosphereAmbientScale(float.PositiveInfinity));
+        }
+
+        [Test]
         public void BoatWakeUsesHullSizeAndActualHostVelocity()
         {
             Assert.IsTrue(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Outbound, Vector3.forward, out var small));

@@ -15,6 +15,7 @@ namespace DeepDive.Composition
         private bool originalFog;
         private Color originalFogColor, originalAmbient;
         private float originalDensity;
+        private FogMode originalFogMode;
         private AmbientMode originalMode;
         private Material originalSky;
         private Color originalSunColor;
@@ -32,6 +33,7 @@ namespace DeepDive.Composition
         private void OnEnable()
         {
             originalFog = RenderSettings.fog; originalFogColor = RenderSettings.fogColor; originalDensity = RenderSettings.fogDensity;
+            originalFogMode = RenderSettings.fogMode;
             originalAmbient = RenderSettings.ambientLight; originalMode = RenderSettings.ambientMode;
             originalAmbientSky=RenderSettings.ambientSkyColor;originalAmbientEquator=RenderSettings.ambientEquatorColor;originalAmbientGround=RenderSettings.ambientGroundColor;
             originalSky = RenderSettings.skybox; sun = RenderSettings.sun;
@@ -61,15 +63,19 @@ namespace DeepDive.Composition
                 P45WorldRules.Weather(daySource.DayNumber.Value, daySource.DayWeatherSeed.Value) == P45WeatherKind.Windy;
             if(ocean!=null && ocean.IsReady)
             {
-                var opticalDepth=Mathf.Max(0,surfaceY-camera.transform.position.y);
-                var below=opticalDepth>.08f;
+                // Continuous camera-local transition; the per-pixel optical pass
+                // still owns wave-boundary refraction and distance absorption.
+                var opticalDepth = Mathf.Max(0f, ocean.SurfaceY - camera.transform.position.y);
+                var wet = OceanVisualMath.AtmosphereWaterBlend(camera.transform.position.y, ocean.SurfaceY);
+                var ambientDepth = OceanVisualMath.AtmosphereAmbientScale(opticalDepth);
                 RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;
-                RenderSettings.fogDensity=below ? .006f : (windy ? .004f : .0025f);
-                RenderSettings.fogColor=ScaleRgb(below?new Color(.025f,.17f,.21f):new Color(.64f,.77f,.83f),daylight.FogColorMultiplier);
+                RenderSettings.fogDensity=Mathf.Lerp(windy ? .004f : .0025f, .006f, wet);
+                RenderSettings.fogColor=ScaleRgb(Color.Lerp(new Color(.64f,.77f,.83f),new Color(.025f,.17f,.21f),wet),daylight.FogColorMultiplier);
                 RenderSettings.ambientMode=AmbientMode.Trilight;
-                RenderSettings.ambientSkyColor=ScaleRgb(new Color(.48f,.66f,.82f),daylight.AmbientMultiplier);
-                RenderSettings.ambientEquatorColor=ScaleRgb(new Color(.30f,.42f,.46f),daylight.AmbientMultiplier);
-                RenderSettings.ambientGroundColor=ScaleRgb(new Color(.14f,.18f,.16f),daylight.AmbientMultiplier);
+                var ambient = daylight.AmbientMultiplier * ambientDepth;
+                RenderSettings.ambientSkyColor=ScaleRgb(new Color(.48f,.66f,.82f),ambient);
+                RenderSettings.ambientEquatorColor=ScaleRgb(new Color(.30f,.42f,.46f),ambient);
+                RenderSettings.ambientGroundColor=ScaleRgb(new Color(.14f,.18f,.16f),ambient);
                 camera.clearFlags=CameraClearFlags.Skybox;
                 if(sun!=null)
                 {
@@ -139,6 +145,7 @@ namespace DeepDive.Composition
         {
             RenderPipelineManager.beginCameraRendering -= BeginCamera;
             RenderSettings.fog = originalFog; RenderSettings.fogColor = originalFogColor; RenderSettings.fogDensity = originalDensity;
+            RenderSettings.fogMode = originalFogMode;
             RenderSettings.ambientMode = originalMode; RenderSettings.ambientLight = originalAmbient; RenderSettings.skybox = originalSky;
             RenderSettings.ambientSkyColor=originalAmbientSky;RenderSettings.ambientEquatorColor=originalAmbientEquator;RenderSettings.ambientGroundColor=originalAmbientGround;
             if (sun != null) { sun.color = originalSunColor; sun.intensity = originalSunIntensity; sun.transform.rotation = originalSunRotation; }
