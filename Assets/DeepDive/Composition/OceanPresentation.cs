@@ -209,13 +209,13 @@ namespace DeepDive.Composition
             go.transform.SetParent(transform, false);
             var particles = go.AddComponent<ParticleSystem>();
             var main = particles.main;
-            main.playOnAwake = false; main.loop = false; main.startLifetime = lifetime;
+            main.playOnAwake = false; main.loop = true; main.startLifetime = lifetime;
             main.startSpeed = 0f; main.startSize = size; main.maxParticles = capacity;
             main.gravityModifier = gravity; main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = particles.emission; emission.enabled = false;
             var renderer = particles.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = particleMaterial; renderer.shadowCastingMode = ShadowCastingMode.Off;
-            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            particles.Play(); // emission disabled; only explicit bounded bursts are produced
             return particles;
         }
 
