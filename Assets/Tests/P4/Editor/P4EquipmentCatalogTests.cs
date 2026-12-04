@@ -26,6 +26,26 @@ namespace DeepDive.P4.Tests
         }
 
         [Test]
+        public void HeadCameraHasSeparateCatalogSlotAndSurvivesCampaignRestore()
+        {
+            Assert.IsTrue(economy.TryGetEquipmentDefinition(HeadCameraEquipment.Id, out var definition));
+            Assert.AreEqual(HeadCameraEquipment.Slot, definition.Slot);
+            Assert.AreEqual(HeadCameraEquipment.Price, definition.Price);
+            Assert.IsTrue(economy.TryRestore(new EconomySaveData
+            {
+                SchemaVersion = EconomySaveData.CurrentSchemaVersion,
+                SharedBalance = 0,
+                Revision = 1,
+                Loadouts = new List<EconomyLoadoutSave>
+                {
+                    new EconomyLoadoutSave { PlayerId = 0, EquipmentIds = new List<string> { HeadCameraEquipment.Id } }
+                }
+            }));
+            CollectionAssert.Contains(economy.LoadoutFor(new PlayerId(0)), HeadCameraEquipment.Id);
+            CollectionAssert.DoesNotContain(economy.LoadoutFor(new PlayerId(0)), EconomyManager.CameraBasicId);
+        }
+
+        [Test]
         public void UpperCameras_AreStableTierTwoAndThreeCatalogEntries()
         {
             Assert.That(economy.TryGetEquipmentDefinition(P4EquipmentCatalog.CameraAdvancedId, out var advanced), Is.True);

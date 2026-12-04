@@ -7,6 +7,20 @@ namespace DeepDive.P3A.Tests
     public sealed class PlayerPresentationRulesTests
     {
         [Test]
+        public void HeadCameraRecordingKeepsHarpoonButHandRecordingStillForcesCamera()
+        {
+            Assert.AreEqual(HeldEquipmentMode.Harpoon, PlayerPresentationRules.ResolveHeldEquipment(
+                true, false, HeldEquipmentMode.Harpoon, true, false, true));
+            Assert.AreEqual(HeldEquipmentMode.Camera, PlayerPresentationRules.ResolveHeldEquipment(
+                true, false, HeldEquipmentMode.Harpoon, true, true, false));
+            Assert.IsTrue(PlayerPresentationRules.CanStartRecording(true, true, false, HeldEquipmentMode.Harpoon, true, false, false));
+            Assert.IsFalse(PlayerPresentationRules.CanStartRecording(true, false, true, HeldEquipmentMode.Harpoon, true, false, false));
+            Assert.IsFalse(PlayerPresentationRules.CanStartRecording(false, true, true, HeldEquipmentMode.Harpoon, true, false, false));
+            Assert.IsFalse(PlayerPresentationRules.CanStartRecording(true, true, false, HeldEquipmentMode.Harpoon, true, true, false));
+            Assert.IsFalse(PlayerPresentationRules.CanStartRecording(true, true, false, HeldEquipmentMode.Harpoon, true, false, true));
+        }
+
+        [Test]
         public void PassiveOverridesSeatedAndEnvironment()
         {
             Assert.That(PlayerPresentationRules.ResolveLocomotion(EnvironmentLocomotion.Underwater, true, true),

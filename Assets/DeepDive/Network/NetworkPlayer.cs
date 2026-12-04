@@ -52,6 +52,8 @@ namespace DeepDive.Network
         public readonly NetworkVariable<byte> Locomotion = new NetworkVariable<byte>();
         public readonly NetworkVariable<byte> HeldEquipment = new NetworkVariable<byte>();
         public readonly NetworkVariable<bool> RecordingPresentation = new NetworkVariable<bool>();
+        public readonly NetworkVariable<bool> HeadCameraOwned = new NetworkVariable<bool>();
+        public readonly NetworkVariable<bool> RecordingHeadMounted = new NetworkVariable<bool>();
         public readonly NetworkVariable<byte> EquippedCameraTier = new NetworkVariable<byte>();
         public readonly NetworkVariable<byte> EquippedFinsLevel = new NetworkVariable<byte>();
         public readonly NetworkVariable<byte> EquippedBagLevel = new NetworkVariable<byte>();
@@ -90,11 +92,12 @@ namespace DeepDive.Network
         public LocomotionMode CurrentLocomotion => (LocomotionMode)Locomotion.Value;
         public HeldEquipmentMode CurrentHeldEquipment => (HeldEquipmentMode)HeldEquipment.Value;
         public CameraTier CurrentCameraTier => (CameraTier)EquippedCameraTier.Value;
+        public CameraTier CurrentRecordingTier => RecordingHeadMounted.Value ? HeadCameraEquipment.RecordingTier : CurrentCameraTier;
         public CrewRole CurrentCrewRole => CrewRoleEffectRules.IsValid((CrewRole)AssignedCrewRole.Value)
             ? (CrewRole)AssignedCrewRole.Value : CrewRole.None;
         public CrewWarningKind CurrentWarning => (CrewWarningKind)CurrentCrewWarning.Value;
         public PlayerEquipmentCapabilities EquipmentCapabilities => new PlayerEquipmentCapabilities(
-            CurrentCameraTier, EquippedFinsLevel.Value, EquippedBagLevel.Value, EquippedHarpoonLevel.Value);
+            CurrentCameraTier, EquippedFinsLevel.Value, EquippedBagLevel.Value, EquippedHarpoonLevel.Value, HeadCameraOwned.Value);
         public PlayerPresentationState PresentationState =>
             new PlayerPresentationState(CurrentLocomotion, RepairHandsBusy
                 ? (RepairPlaced.Value ? HeldEquipmentMode.RepairHammer : HeldEquipmentMode.RepairPart)
@@ -180,6 +183,8 @@ namespace DeepDive.Network
                 Seated.Value = false;
                 RecordingPresentation.Value = false;
                 EquippedCameraTier.Value = (byte)CameraTier.None;
+                HeadCameraOwned.Value = false;
+                RecordingHeadMounted.Value = false;
                 EquippedFinsLevel.Value = 0;
                 EquippedBagLevel.Value = 0;
                 EquippedHarpoonLevel.Value = 0;
@@ -416,7 +421,7 @@ namespace DeepDive.Network
             Locomotion.Value = (byte)locomotion;
             Swimming.Value = PlayerPresentationRules.IsSwimming(locomotion);
             HeldEquipment.Value = (byte)PlayerPresentationRules.ResolveHeldEquipment(
-                session.DiveActive, Passive.Value, requestedEquipment, RecordingPresentation.Value, cameraOwned);
+                session.DiveActive, Passive.Value, requestedEquipment, RecordingPresentation.Value, cameraOwned, RecordingHeadMounted.Value);
 
             var oxygenSeconds = Time.fixedDeltaTime *
                 CrewRoleEffectRules.ResolveOxygenDrainMultiplier(CurrentCrewRole);
@@ -537,20 +542,22 @@ namespace DeepDive.Network
             PublishPresentationServer();
         }
 
-        public void SetRecordingPresentationServer(bool active)
+        public void SetRecordingPresentationServer(bool active, bool headMounted = false)
         {
             if (!IsServer) return;
-            if (active && !cameraOwned)
+            if (active && (headMounted ? !HeadCameraOwned.Value : !cameraOwned))
             {
+                RecordingHeadMounted.Value = false;
                 RecordingPresentation.Value = false;
-                if (requestedEquipment == HeldEquipmentMode.Camera)
+                if (requestedEquipment == HeldEquipmentMode.Camera && !cameraOwned)
                     requestedEquipment = HeldEquipmentMode.Harpoon;
                 PublishPresentationServer();
                 return;
             }
 
+            RecordingHeadMounted.Value = active && headMounted;
             RecordingPresentation.Value = active;
-            if (active) requestedEquipment = HeldEquipmentMode.Camera;
+            if (active && !headMounted) requestedEquipment = HeldEquipmentMode.Camera;
             PublishPresentationServer();
         }
 
@@ -573,7 +580,7 @@ namespace DeepDive.Network
             Swimming.Value = PlayerPresentationRules.IsSwimming(locomotion);
             var diveActive = session != null && session.DiveActive;
             HeldEquipment.Value = (byte)PlayerPresentationRules.ResolveHeldEquipment(
-                diveActive, Passive.Value, requestedEquipment, RecordingPresentation.Value, cameraOwned);
+                diveActive, Passive.Value, requestedEquipment, RecordingPresentation.Value, cameraOwned, RecordingHeadMounted.Value);
         }
 
         private void UpdatePresentationView()
@@ -817,7 +824,8 @@ namespace DeepDive.Network
             var nextFinsLevel = LevelByte(capabilities.FinsLevel);
             var nextBagLevel = LevelByte(capabilities.BagLevel);
             var nextHarpoonLevel = LevelByte(capabilities.HarpoonLevel);
-            var capabilitiesChanged = EquippedCameraTier.Value != nextCameraTier ||
+            var capabilitiesChanged = HeadCameraOwned.Value != capabilities.HasHeadCamera ||
+                                      EquippedCameraTier.Value != nextCameraTier ||
                                       EquippedFinsLevel.Value != nextFinsLevel ||
                                       EquippedBagLevel.Value != nextBagLevel ||
                                       EquippedHarpoonLevel.Value != nextHarpoonLevel;
@@ -827,13 +835,16 @@ namespace DeepDive.Network
             EquippedBagLevel.Value = nextBagLevel;
             EquippedHarpoonLevel.Value = nextHarpoonLevel;
             cameraOwned = capabilities.HasCamera;
+            HeadCameraOwned.Value = capabilities.HasHeadCamera;
 
-            if (!cameraOwned)
+            if ((!RecordingHeadMounted.Value && !cameraOwned) ||
+                (RecordingHeadMounted.Value && !HeadCameraOwned.Value))
             {
                 RecordingPresentation.Value = false;
-                if (requestedEquipment == HeldEquipmentMode.Camera)
-                    requestedEquipment = HeldEquipmentMode.Harpoon;
+                RecordingHeadMounted.Value = false;
             }
+            if (!cameraOwned && requestedEquipment == HeldEquipmentMode.Camera)
+                requestedEquipment = HeldEquipmentMode.Harpoon;
 
             var oxygenChanged = vitals.SetMaxOxygen(resolvedOxygen, refill: true);
             PublishVitals();
@@ -857,6 +868,7 @@ namespace DeepDive.Network
             actionGate.Reset();
             Seated.Value = false;
             RecordingPresentation.Value = false;
+            RecordingHeadMounted.Value = false;
             requestedEquipment = HeldEquipmentMode.Harpoon;
             PublishVitals();
             PublishPresentationServer();

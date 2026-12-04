@@ -31,6 +31,8 @@ namespace DeepDive.Network
         private Renderer fallbackBody;
         private GameObject runtimeRig;
         private GameObject runtimeFirstPersonArms;
+        private GameObject headCameraProp;
+        private Renderer headCameraRecIndicator;
         private bool initialized;
         private int drivenAnimatorState;
         private CoastalDiverPose bodyPose, armsPose;
@@ -138,10 +140,51 @@ namespace DeepDive.Network
             SetCameraTier(thirdPersonCamera, thirdPersonCameraAdvanced, thirdPersonCameraProfessional,
                 !isOwner && showCamera, cameraTier);
 
+            UpdateHeadCameraProp(isOwner, showEquipment);
             ApplyAnimator(state, normalizedSpeed);
             bodyPose?.Present(visualState, normalizedSpeed,lowered,networkPlayer!=null?networkPlayer.WaterViewLift:0,
                 networkPlayer!=null && networkPlayer.VisualBoatSeated);
             armsPose?.Present(visualState, normalizedSpeed,lowered);
+        }
+
+        private void UpdateHeadCameraProp(bool isOwner, bool showEquipment)
+        {
+            var visible = !isOwner && showEquipment && networkPlayer != null &&
+                networkPlayer.HeadCameraOwned.Value;
+            if (visible && headCameraProp == null)
+            {
+                var head = animator != null && animator.isHuman
+                    ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
+                if (head == null && runtimeRig != null)
+                    head = FindDescendant(runtimeRig.transform, "Head");
+                // If a rig has no head attachment, don't invent a floating camera.
+                if (head == null) return;
+                headCameraProp = new GameObject("HeadCameraAttachment");
+                headCameraProp.transform.SetParent(head, false);
+                headCameraProp.transform.localPosition = new Vector3(0f, .13f, .13f);
+                HeadCameraPart("Body", Vector3.zero, new Vector3(.10f, .065f, .055f), PrimitiveType.Cube, out _);
+                HeadCameraPart("Lens", new Vector3(0f, 0f, .039f),
+                    new Vector3(.034f, .034f, .022f), PrimitiveType.Sphere, out _);
+                HeadCameraPart("REC", new Vector3(.038f, .025f, .031f),
+                    Vector3.one * .012f, PrimitiveType.Sphere, out headCameraRecIndicator);
+            }
+            SetActive(headCameraProp, visible);
+            if (headCameraRecIndicator != null)
+                headCameraRecIndicator.enabled = visible && networkPlayer.RecordingHeadMounted.Value &&
+                    networkPlayer.RecordingPresentation.Value;
+        }
+
+        private void HeadCameraPart(string partName, Vector3 position, Vector3 scale,
+            PrimitiveType type, out Renderer partRenderer)
+        {
+            var part = GameObject.CreatePrimitive(type);
+            part.name = partName;
+            part.transform.SetParent(headCameraProp.transform, false);
+            part.transform.localPosition = position;
+            part.transform.localScale = scale;
+            var collider = part.GetComponent<Collider>();
+            if (collider != null) collider.enabled = false;
+            partRenderer = part.GetComponent<Renderer>();
         }
 
         private void EnsureInitialized()
