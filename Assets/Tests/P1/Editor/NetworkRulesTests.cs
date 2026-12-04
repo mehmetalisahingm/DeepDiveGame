@@ -102,6 +102,55 @@ namespace DeepDive.P1.Tests
             Assert.IsTrue(reservations.TryBegin("second", newTicket, 1, 4, out _, out _));
         }
 
+        [Test] public void ReconnectAdmissionProtectsReservedSlotAndCommitsMigrationOnce()
+        {
+            var gate = new CampaignReconnectAdmission();
+            gate.Reset("campaign");
+            for (ulong id = 0; id < 4; id++)
+                Assert.IsTrue(gate.TryReserveFresh(id, true, true, 0d, out _, out _));
+            Assert.IsTrue(gate.TryRegisterConnected(2, out var ticket));
+            gate.Disconnect(2, 10d);
+            Assert.IsFalse(gate.TryReserveFresh(9, true, true, 11d, out _, out var reason));
+            Assert.AreEqual("RoomFull", reason);
+            Assert.IsFalse(gate.TryBegin("campaign", ticket, 9, false, false, 11d, out _, out _));
+            Assert.IsFalse(gate.TryBegin("campaign", ticket, 9, true, true, 11d, out _, out _));
+            Assert.IsTrue(gate.TryBegin("campaign", ticket, 9, true, false, 11d, out var slot, out var previous));
+            Assert.AreEqual(2, slot);
+            Assert.AreEqual(2UL, previous);
+            var calls = 0;
+            Assert.IsFalse(gate.TryComplete(9, false, 12d, (old, next) => { calls++; return true; }, out _));
+            Assert.AreEqual(0, calls);
+            Assert.IsFalse(gate.TryComplete(9, true, 12d, (old, next) => { calls++; return false; }, out _));
+            Assert.AreEqual(-1, gate.SlotOf(9));
+            Assert.IsTrue(gate.TryBegin("campaign", ticket, 10, true, false, 13d, out slot, out _));
+            Assert.IsTrue(gate.TryComplete(10, true, 14d, (old, next) =>
+            { calls++; Assert.AreEqual(2UL, old); Assert.AreEqual(10UL, next); return true; }, out var rotated));
+            Assert.AreEqual(2, calls);
+            Assert.AreEqual(2, gate.SlotOf(10));
+            Assert.AreEqual(4, gate.Count);
+            Assert.AreNotEqual(ticket, rotated);
+            Assert.IsFalse(gate.TryComplete(10, true, 14d, (old, next) => { calls++; return true; }, out _));
+            Assert.AreEqual(2, calls);
+        }
+
+        [Test] public void ReconnectAdmissionExpiresQuarantineWithoutOpeningReservedSlotEarly()
+        {
+            var gate = new CampaignReconnectAdmission();
+            gate.Reset("campaign");
+            for (ulong id = 0; id < 4; id++)
+                Assert.IsTrue(gate.TryReserveFresh(id, true, true, 0d, out _, out _));
+            Assert.IsTrue(gate.TryRegisterConnected(1, out var ticket));
+            gate.Disconnect(1, 10d);
+            Assert.IsTrue(gate.TryBegin("campaign", ticket, 9, true, false, 11d, out _, out _));
+            CollectionAssert.AreEqual(new[] { 9UL }, gate.Sweep(26d));
+            Assert.AreEqual(-1, gate.SlotOf(9));
+            Assert.IsFalse(gate.TryReserveFresh(12, true, true, 27d, out _, out _));
+            Assert.IsTrue(gate.TryBegin("campaign", ticket, 10, true, false, 28d, out _, out _));
+            gate.Disconnect(10, 29d);
+            Assert.IsTrue(gate.TryReserveFresh(12, true, true, 130d, out var slot, out _));
+            Assert.AreEqual(1, slot);
+        }
+
         [Test] public void InvalidInputCannotPoisonPositionOrConsumeSequence()
         {
             var buffer = new ServerInputBuffer();
