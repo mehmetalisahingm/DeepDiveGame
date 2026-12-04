@@ -115,7 +115,8 @@ namespace DeepDive.Composition
 
             LastPhase = (BoatTripPhase)localSync.Phase.Value;
             var icons = new List<MapIcon>(BoatMapPresenter.BuildIcons(
-                LastPhase, ActiveVehicle.BoatId, dock, hasAnchor ? anchor : ((float, float)?)null,
+                LastPhase, ActiveVehicle.BoatId, dock,
+                localSync.ManualMode.Value ? live : (hasAnchor ? anchor : ((float, float)?)null),
                 live, party, localSync.IsSeated));
 
             var pings = P4MapPositionFeed.SnapshotTeamPings();

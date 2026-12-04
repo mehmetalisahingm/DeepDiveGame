@@ -250,6 +250,27 @@ namespace DeepDive.P3.Tests
         }
 
         [Test]
+        public void ManualHelmSeatCanBeClaimedAtRestAfterDriverDisconnect()
+        {
+            var stopped = true;
+            Assert.IsTrue(trip.EnableManualTrips(_ => stopped));
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat0).Accepted);
+            Assert.IsTrue(trip.TryClaimManualHelm(alice, NextId()).Accepted);
+            Assert.IsTrue(Board(bob, BoatTripIds.Seat3).Accepted);
+            Assert.IsFalse(trip.TryClaimManualHelm(bob, NextId()).Accepted);
+            Assert.IsTrue(trip.TryManualDeparture(alice, NextId()).Accepted);
+            roster.Disconnect(alice);
+            trip.HandlePlayerDisconnected(alice);
+            stopped = false;
+            Assert.IsFalse(trip.TryClaimManualHelm(bob, NextId()).Accepted);
+            stopped = true;
+            Assert.IsTrue(trip.TryClaimManualHelm(bob, NextId()).Accepted);
+            Assert.IsTrue(trip.TryGetHelmDriver(out var driver));
+            Assert.AreEqual(bob, driver);
+            Assert.AreEqual(1, trip.State.Seats.Count);
+        }
+
+        [Test]
         public void BoardingSetsSeatPartyAndFirstBoarderAsOwner()
         {
             var result = Board(alice, BoatTripIds.Seat0);

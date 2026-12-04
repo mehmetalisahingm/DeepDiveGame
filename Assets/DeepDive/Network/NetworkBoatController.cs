@@ -47,6 +47,67 @@ namespace DeepDive.Network
         }
     }
 
+    // Manual helm pose integration is shared by the host mover and EditMode tests.
+    // The world callback must validate the whole oriented hull, not only its centre.
+    public static class BoatManualMotion
+    {
+        public static bool TryGetProfile(BoatHullKind kind, out float forwardSpeed,
+            out float reverseSpeed, out float acceleration, out float turnRate)
+        {
+            switch (kind)
+            {
+                case BoatHullKind.Rowboat: forwardSpeed = 2.5f; reverseSpeed = 1.25f; acceleration = 1.8f; turnRate = 75f; return true;
+                case BoatHullKind.Motorboat: forwardSpeed = 5f; reverseSpeed = 2f; acceleration = 2.5f; turnRate = 60f; return true;
+                case BoatHullKind.ResearchVessel: forwardSpeed = 6f; reverseSpeed = 2f; acceleration = 1.5f; turnRate = 40f; return true;
+                default: forwardSpeed = reverseSpeed = acceleration = turnRate = 0f; return false;
+            }
+        }
+
+        // If the input lease is invalid or the water check fails, fail closed: keep
+        // the last approved pose and clear velocity immediately. Neutral throttle
+        // with a valid input lease instead brakes smoothly.
+        public static bool TryStep(BoatHullKind hull, Vector3 position, float yaw, float speed,
+            bool inputValid, float throttle, float steering, float deltaTime,
+            Func<BoatHullKind, Vector3, float, bool> canOccupy,
+            out Vector3 nextPosition, out float nextYaw, out float nextSpeed)
+        {
+            nextPosition = position;
+            nextYaw = yaw;
+            nextSpeed = 0f;
+            if (!inputValid || canOccupy == null ||
+                !TryGetProfile(hull, out var forward, out var reverse, out var acceleration, out var turnRate) ||
+                !Finite(position.x) || !Finite(position.y) || !Finite(position.z) ||
+                !Finite(yaw) || !Finite(speed) || !Finite(deltaTime) || deltaTime <= 0f || deltaTime > .1f ||
+                !(throttle >= -1f && throttle <= 1f && steering >= -1f && steering <= 1f))
+                return false;
+
+            var target = throttle >= 0f ? throttle * forward : throttle * reverse;
+            var velocity = Mathf.MoveTowards(Mathf.Clamp(speed, -reverse, forward), target, acceleration * deltaTime);
+            var yawDelta = steering * turnRate * deltaTime *
+                Mathf.Clamp01(Mathf.Abs(velocity) / .5f) * Mathf.Sign(velocity);
+            // Check intermediate poses as well as the destination. A narrow blocked
+            // interval must not be skipped just because the end point is in water.
+            var travel = velocity * deltaTime;
+            var samples = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(travel) / .05f, Mathf.Abs(yawDelta) / 1f)));
+            var previous = position;
+            for (var i = 1; i <= samples; i++)
+            {
+                var angle = yaw + yawDelta * (i - .5f) / samples;
+                var candidate = previous + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * (travel / samples);
+                if (!canOccupy(hull, candidate, Mathf.Repeat(yaw + yawDelta * i / samples, 360f)))
+                    return false;
+                previous = candidate;
+            }
+
+            nextPosition = previous;
+            nextYaw = Mathf.Repeat(yaw + yawDelta, 360f);
+            nextSpeed = velocity;
+            return true;
+        }
+
+        private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
     public static class BoatSeatLayoutRules
     {
         public static readonly IReadOnlyList<string> SeatIds = new[]
@@ -127,12 +188,56 @@ namespace DeepDive.Network
         private string activeBoatId = BoatTripIds.BoatId;
         private string dockRouteId = BoatTripIds.NearRouteId;
         private BoatHullKind hullKind = BoatHullKind.Rowboat;
+        private float manualSpeed;
+        private ManualHelmReader manualHelmReader;
+        private Func<BoatHullKind, Vector3, float, bool> manualWaterCheck;
+
+        public delegate bool ManualHelmReader(double hostNow, out float throttle, out float steering);
 
         public string BoatId => activeBoatId;
         public BoatHullKind HullKind => hullKind;
         public BoatTripState AppliedState => state;
-        public float CurrentLegSpeed => legSpeed;
+        public float CurrentLegSpeed => manualHelmReader != null ? Mathf.Abs(manualSpeed) : legSpeed;
         public bool IsHostAuthority => networkManager != null && networkManager.IsServer;
+
+        // Opt-in only after a real world validator and the manual trip lifecycle
+        // are supplied by Composition. Existing route tests retain their mover.
+        public bool ConfigureManualHelm(ManualHelmReader reader,
+            Func<BoatHullKind, Vector3, float, bool> waterCheck)
+        {
+            if (!IsHostAuthority || state.Phase != BoatTripPhase.Docked ||
+                boundSeats.Count != 0 || reader == null || waterCheck == null)
+                return false;
+            manualHelmReader = reader;
+            manualWaterCheck = waterCheck;
+            manualSpeed = 0f;
+            routeActive = arrivalPending = false;
+            path.Clear();
+            return true;
+        }
+
+        public bool TryGetDockPose(out Vector3 position, out float yaw)
+        {
+            position = default;
+            yaw = 0f;
+            if (!IsHostAuthority || routeSource == null) return false;
+            var points = new List<Vector3>();
+            if (!routeSource.TryGetRoute(dockRouteId, points, out _, out _) || points.Count < 2) return false;
+            ApplyDockOffset(points);
+            var forward = Vector3.ProjectOnPlane(points[1] - points[0], Vector3.up);
+            if (forward.sqrMagnitude <= .0001f) return false;
+            position = points[0];
+            yaw = Quaternion.LookRotation(forward.normalized, Vector3.up).eulerAngles.y;
+            return true;
+        }
+
+        public bool IsStoppedForManualAction => manualHelmReader != null && Mathf.Abs(manualSpeed) <= .05f;
+
+        public static bool IsWithinManualBerth(Vector3 position, float yaw, Vector3 berth, float berthYaw)
+        {
+            return Vector3.Distance(position, berth) <= .25f &&
+                   Mathf.Abs(Mathf.DeltaAngle(yaw, berthYaw)) <= 10f;
+        }
 
         public void Initialize(NetworkManager manager, IBoatRoutePathSource source)
         {
@@ -156,6 +261,7 @@ namespace DeepDive.Network
             if (!changed) return true;
 
             ReleaseAllPlayers();
+            manualSpeed = 0f;
             routeActive = false;
             arrivalPending = false;
             path.Clear();
@@ -172,6 +278,9 @@ namespace DeepDive.Network
         {
             ReleaseAllPlayers();
             BoatApprovedPositions.Unbind(this);
+            manualSpeed = 0f;
+            manualHelmReader = null;
+            manualWaterCheck = null;
             routeActive = false;
             arrivalPending = false;
             path.Clear();
@@ -193,6 +302,7 @@ namespace DeepDive.Network
             if (next.Revision == appliedRevision) return;
 
             var previousPhase = state.Phase;
+            if (previousPhase != next.Phase) manualSpeed = 0f;
             state = next;
             appliedRevision = next.Revision;
             SyncSeatBindings(next);
@@ -244,6 +354,14 @@ namespace DeepDive.Network
         {
             if (!IsHostAuthority) return;
 
+            if (manualHelmReader != null)
+            {
+                if (IsMovingPhase(state.Phase)) AdvanceManualHelm(Time.fixedDeltaTime);
+                else manualSpeed = 0f;
+                KeepSeatedPlayersAttached();
+                return; // Never fall back to the automatic mover in manual mode.
+            }
+
             if (IsMovingPhase(state.Phase) && !routeActive && !arrivalPending)
                 BeginRouteIfReady(false);
 
@@ -258,8 +376,19 @@ namespace DeepDive.Network
             if (IsHostAuthority) KeepSeatedPlayersAttached();
         }
 
+        private void AdvanceManualHelm(float deltaTime)
+        {
+            var inputValid = manualHelmReader(Time.unscaledTimeAsDouble, out var throttle, out var steering);
+            if (BoatManualMotion.TryStep(hullKind, transform.position, transform.eulerAngles.y, manualSpeed,
+                inputValid, throttle, steering, deltaTime, manualWaterCheck,
+                out var position, out var yaw, out var velocity))
+                transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            manualSpeed = velocity;
+        }
+
         private void BeginRouteIfReady(bool force)
         {
+            if (manualHelmReader != null) return;
             if (!IsHostAuthority || !IsMovingPhase(state.Phase) || routeSource == null || string.IsNullOrEmpty(state.RouteId)) return;
             if (!force && (routeActive || arrivalPending)) return;
 

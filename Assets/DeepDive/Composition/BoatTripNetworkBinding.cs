@@ -11,6 +11,82 @@ using UnityEngine.SceneManagement;
 
 namespace DeepDive.Composition
 {
+    // P4.11/#360. World-side clearance for the existing host boat mover.
+    // WaterField and DiveRegionField remain the authorities for authored extents.
+    // The oriented footprint is conservative; it must fit one continuous WaterBody.
+    // The current scene has a single sea body; do not bridge unverified gaps between bodies.
+    public sealed class BoatNavigationClearance
+    {
+        public const float SideMargin = .1f;
+        public const float SurfaceTolerance = .15f;
+        public const float Draft = .35f;
+        public const float AboveSurface = .45f;
+        private readonly Collider[] overlaps = new Collider[64];
+
+        public static bool FitsWater(IReadOnlyList<WaterBody> bodies, DiveRegionBounds region,
+            BoatHullKind hull, Vector3 position, float yaw)
+        {
+            if (bodies == null || !region.IsValid ||
+                !BoatHullSeatRules.TryGetDimensions(hull, out var dimensions) ||
+                !Finite(position.x) || !Finite(position.y) || !Finite(position.z) || !Finite(yaw))
+                return false;
+
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            var halfWidth = dimensions.Width * .5f + SideMargin;
+            var halfLength = dimensions.Length * .5f + SideMargin;
+            var right = rotation * Vector3.right * halfWidth;
+            var forward = rotation * Vector3.forward * halfLength;
+            // Exact XZ extrema of the rotated rectangle (not a centre-only test).
+            var xExtent = Mathf.Abs(right.x) + Mathf.Abs(forward.x);
+            var zExtent = Mathf.Abs(right.z) + Mathf.Abs(forward.z);
+            var minX = position.x - xExtent;
+            var maxX = position.x + xExtent;
+            var minZ = position.z - zExtent;
+            var maxZ = position.z + zExtent;
+
+            if (!region.Contains(minX, minZ) || !region.Contains(maxX, maxZ)) return false;
+            for (var i = 0; i < bodies.Count; i++)
+            {
+                var body = bodies[i];
+                if (Finite(body.SurfaceY) && Mathf.Abs(body.SurfaceY - position.y) <= SurfaceTolerance &&
+                    minX >= body.MinX && maxX <= body.MaxX &&
+                    minZ >= body.MinZ && maxZ <= body.MaxZ)
+                    return true;
+            }
+            return false;
+        }
+
+        public bool CanOccupy(IReadOnlyList<WaterBody> bodies, DiveRegionBounds region,
+            BoatHullKind hull, Vector3 position, float yaw)
+        {
+            if (!FitsWater(bodies, region, hull, position, yaw) ||
+                !BoatHullSeatRules.TryGetDimensions(hull, out var dimensions)) return false;
+
+            // Provisional physical clearance envelope: revisit draft/height against
+            // each authored hull before enabling the product helm. Solid shoreline,
+            // dock, shallow bottom and obstacles block; trigger water does not.
+            var halfExtents = new Vector3(dimensions.Width * .5f + SideMargin,
+                (Draft + AboveSurface) * .5f, dimensions.Length * .5f + SideMargin);
+            var centre = position + Vector3.up * ((AboveSurface - Draft) * .5f);
+            var count = Physics.OverlapBoxNonAlloc(centre, halfExtents, overlaps,
+                Quaternion.Euler(0f, yaw, 0f), ~0, QueryTriggerInteraction.Ignore);
+            if (count >= overlaps.Length) return false; // saturated query cannot prove clearance
+            for (var i = 0; i < count; i++)
+            {
+                var hit = overlaps[i];
+                if (hit == null) continue;
+                // Attached passengers of the single active boat must not block its
+                // own movement. Unseated divers and other solid objects still block.
+                var passenger = hit.GetComponentInParent<NetworkPlayer>();
+                if (passenger != null && passenger.IsSpawned && passenger.Seated.Value) continue;
+                return false;
+            }
+            return true;
+        }
+
+        private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
     // P3.3 runtime composition root. It owns no trip, repair, route or movement rules; it only
     // connects Mert's BoatTripManager, Utku's authored DiveRoutePath and Mehmet's host mover.
     [DisallowMultipleComponent]
@@ -27,6 +103,10 @@ namespace DeepDive.Composition
         private NetworkBoatController boatController;
         private bool bound;
         private double nextMirror;
+        private WaterField manualWater;
+        private DiveRegionField manualRegion;
+        private readonly BoatNavigationClearance navigation = new BoatNavigationClearance();
+        private bool manualMode;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
@@ -110,6 +190,8 @@ namespace DeepDive.Composition
         private void RefreshWorldRoute()
         {
             if (!IsHost || boatController == null) return;
+            manualWater = null;
+            manualRegion = null;
             boatController.SetRoutePathSource(this);
             ApplyActiveVehiclePhysicalProfile();
             PublishStateAndPose();
@@ -130,6 +212,15 @@ namespace DeepDive.Composition
             boatController.SetRoutePathSource(this);
             bound = true;
             ApplyActiveVehiclePhysicalProfile();
+            // Candidate is explicitly enabled only on a Development host. Existing
+            // production fixed-route controls and automated historic routes are unchanged.
+            if (Debug.isDebugBuild && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),
+                "-p411-manual-helm") >= 0)
+            {
+                manualMode = boatController.ConfigureManualHelm(tripManager.TryReadHelmInput, CanOccupyManualHull)
+                    && tripManager.EnableManualTrips(ManualTransitionClearance);
+                if (!manualMode) Debug.LogError("P411_MANUAL_HELM_INIT_FAILED");
+            }
             PublishStateAndPose();
         }
 
@@ -152,6 +243,9 @@ namespace DeepDive.Composition
             }
 
             bound = false;
+            manualMode = false;
+            manualWater = null;
+            manualRegion = null;
             if (boatController != null)
             {
                 boatController.Shutdown();
@@ -219,6 +313,7 @@ namespace DeepDive.Composition
             {
                 var sync = syncs[i];
                 if (!sync.IsSpawned || !sync.IsServer) continue;
+                sync.PublishManualMode(manualMode);
                 sync.PublishTripState(state, new PlayerId(sync.OwnerClientId));
                 sync.PublishWeather(P45WorldConditions.TodaysWeather == P45WeatherKind.Windy);
                 sync.PublishBoatPose(position, rotation, visible, boatController.HullKind);
@@ -234,6 +329,31 @@ namespace DeepDive.Composition
 
         public bool IsConnected(PlayerId player) =>
             networkManager != null && networkManager.IsServer && networkManager.ConnectedClients.ContainsKey(player.Value);
+
+        private bool CanOccupyManualHull(BoatHullKind hull, Vector3 position, float yaw)
+        {
+            if (!IsHost || !bound) return false;
+            if (manualWater == null) manualWater = FindFirstObjectByType<WaterField>();
+            if (manualRegion == null && !DiveRegionField.TryFind(out manualRegion)) return false;
+            return manualWater != null && navigation.CanOccupy(manualWater.Bodies, manualRegion.Bounds,
+                hull, position, yaw);
+        }
+
+        private bool ManualTransitionClearance(BoatTripPhase target)
+        {
+            if (!manualMode || boatController == null || !boatController.IsStoppedForManualAction)
+                return false;
+            var position = boatController.transform.position;
+            var yaw = boatController.transform.eulerAngles.y;
+            if (!CanOccupyManualHull(boatController.HullKind, position, yaw)) return false;
+            if (target != BoatTripPhase.Docked && target != BoatTripPhase.Anchored) return true;
+            if (!boatController.TryGetDockPose(out var berth, out var berthYaw)) return false;
+            if (target == BoatTripPhase.Docked)
+                return NetworkBoatController.IsWithinManualBerth(position, yaw, berth, berthYaw) &&
+                    CanOccupyManualHull(boatController.HullKind, berth, berthYaw);
+            // Keep the anchoring action away from the boarding berth.
+            return Vector3.Distance(position, berth) >= 3f;
+        }
 
         private bool IsLiveHelmDriver(PlayerId player)
         {
