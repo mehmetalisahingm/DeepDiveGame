@@ -96,6 +96,38 @@ namespace DeepDive.P4.Tests
         }
 
         [Test]
+        public void FishInteriorIsStagedAndKeepsOnlyTheRealCounterAsServiceTarget()
+        {
+            Assert.IsTrue(TownStorefront.FishInteriorRequested(new[] { "-p411-fish-shop" }, true));
+            Assert.IsFalse(TownStorefront.FishInteriorRequested(new[] { "-p411-fish-shop" }, false));
+            Assert.IsFalse(TownStorefront.FishInteriorRequested(new string[0], true));
+            var anchor = MakeAnchor(TownServiceCatalog.FishBuyerId, ServicePointType.FishBuyer);
+            anchor.transform.position = new Vector3(-3.3f,8.4f,-29f);
+            try
+            {
+                var front = TownStorefront.Build(anchor);
+                var shell = front.BuildFishInterior();
+                Assert.IsNotNull(shell);
+                Assert.AreSame(shell, front.BuildFishInterior());
+                Assert.AreSame(anchor, front.Root.Find("Counter").GetComponent<Collider>().GetComponentInParent<ServicePointAnchor>());
+                Assert.AreEqual(TownStorefront.CustomerSpot, front.CustomerPoint.localPosition.z, .001f);
+                Assert.AreEqual(TownServiceCatalog.FishBuyerId, anchor.Definition.ServiceId);
+                foreach (var collider in shell.GetComponentsInChildren<Collider>())
+                    Assert.IsNull(collider.GetComponentInParent<ServicePointAnchor>(), collider.name);
+                Assert.IsNotNull(shell.Find("ColdDisplayBase").GetComponent<Collider>());
+                Assert.IsNull(shell.Find("DisplayFish0").GetComponent<Collider>());
+                Assert.IsFalse(front.Root.Find("Roof").gameObject.activeSelf);
+                Physics.SyncTransforms();
+                var left = shell.Find("FrontWest").GetComponent<Collider>().bounds;
+                var right = shell.Find("FrontEast").GetComponent<Collider>().bounds;
+                Assert.GreaterOrEqual(right.min.x-left.max.x, 2.29f);
+                Assert.LessOrEqual(shell.Find("EastWall").GetComponent<Collider>().bounds.max.x, -.64f);
+                Assert.GreaterOrEqual(shell.Find("WestWall").GetComponent<Collider>().bounds.min.x, -4.46f);
+            }
+            finally { Object.DestroyImmediate(anchor.gameObject); }
+        }
+
+        [Test]
         public void ANonServiceAnchorGetsNoStorefront()
         {
             var anchor = MakeAnchor("x", ServicePointType.None);
