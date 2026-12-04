@@ -53,6 +53,59 @@ namespace DeepDive.P3.Tests
         }
 
         [Test]
+        public void ReconnectTransfersBagAndPurchasedGearWithoutDuplicatingCaptureOrMoney()
+        {
+            EnterDive("dive-1");
+            SafeReturnAndSell(alice, "funding");
+            session.BeginReturn();
+            Assert.IsTrue(economy.TrySellCatches(alice, 1).Accepted);
+            economy.AddToCatalog(new EquipmentDefinition("tube-1", "tube", 1, 30));
+            Assert.IsTrue(economy.TryPurchase(alice, "tube-1", 2).Accepted);
+            session.CompleteReturn();
+            EnterDive("dive-2");
+            Assert.AreEqual(InventoryActionResult.Ok, inventory.TryAddCatch(alice, Capture("kept", "dive-2", 700)));
+            inventory.SetBagUpgradeLevel(alice, 1);
+            var capacity = inventory.CapacityFor(alice);
+            session.Leave(alice);
+            var replacement = new PlayerId(9);
+            var balance = economy.SharedBalance;
+            Assert.IsTrue(economy.TryRebindDisconnectedPlayer(alice, replacement));
+            Assert.IsFalse(inventory.Bags.ContainsKey(alice));
+            Assert.AreEqual(700, inventory.SnapshotFor(replacement).WeightGrams);
+            Assert.AreEqual(capacity, inventory.CapacityFor(replacement));
+            CollectionAssert.Contains(economy.LoadoutFor(replacement), "tube-1");
+            CollectionAssert.IsEmpty(economy.LoadoutFor(alice));
+            Assert.AreEqual(balance, economy.SharedBalance);
+            Assert.AreEqual(InventoryActionResult.AlreadyClaimed, inventory.TryAddCatch(bob, Capture("kept", "dive-2", 700)));
+            Assert.IsFalse(economy.TryRebindDisconnectedPlayer(alice, new PlayerId(10)));
+        }
+
+        [Test]
+        public void ReconnectRejectsLiveIdentityAndRollsBackIfPersistenceFails()
+        {
+            EnterDive("dive-1");
+            inventory.TryAddCatch(alice, Capture("kept", "dive-1", 700));
+            inventory.TryMarkSafeReturn(alice);
+            var replacement = new PlayerId(9);
+            Assert.IsFalse(economy.TryRebindDisconnectedPlayer(alice, replacement));
+            session.Leave(alice);
+            Assert.IsFalse(economy.TryRebindDisconnectedPlayer(alice, bob));
+            var revision = economy.Revision;
+            economy.SetPersistenceHandler(() => false);
+            Assert.IsFalse(economy.TryRebindDisconnectedPlayer(alice, replacement));
+            Assert.AreEqual(revision, economy.Revision);
+            Assert.IsFalse(inventory.Bags.ContainsKey(replacement));
+            Assert.AreEqual(700, inventory.SnapshotFor(alice).WeightGrams);
+            Assert.IsTrue(inventory.SnapshotFor(alice).SafelyReturned);
+            economy.SetPersistenceHandler(() => true);
+            Assert.IsTrue(economy.TryRebindDisconnectedPlayer(alice, replacement));
+            Assert.IsTrue(inventory.SnapshotFor(replacement).SafelyReturned);
+            session.BeginReturn();
+            Assert.AreEqual(1, economy.PendingCountFor(replacement, TurnInKind.Catch));
+            Assert.AreEqual(0, economy.PendingCountFor(alice, TurnInKind.Catch));
+        }
+
+        [Test]
         public void SafeReturnQueuesPendingCatchAndPaysNothing()
         {
             EnterDive("dive-1");

@@ -236,6 +236,59 @@ namespace DeepDive.Economy
         public LoadoutState LoadoutStateFor(PlayerId player) =>
             new LoadoutState(player, LoadoutFor(player), Revision);
 
+        // Narrow reconnect transaction for a disconnected diver in the SAME active dive.
+        // Caller must already have authenticated the ticket and isolated the new transport.
+        // Media ownership, active recordings and other authorities are deliberately not
+        // silently reassigned; the full coordinator must preflight those before calling.
+        public bool TryRebindDisconnectedPlayer(PlayerId previous, PlayerId replacement)
+        {
+            if (previous.Equals(replacement) || DayLock.IsLocked || _loadout.ContainsKey(replacement)) return false;
+            // Never merge two player identities or inherit a stale transport's requests.
+            foreach (var key in _processedRequests.Keys) if (key.Item1.Equals(replacement)) return false;
+            foreach (var key in _processedTurnIns.Keys) if (key.Item1.Equals(replacement)) return false;
+            foreach (var key in _repairTargets.Keys) if (key.Item1.Equals(replacement)) return false;
+            var carried = new List<PendingItem>();
+            foreach (var item in _pending)
+            {
+                if (!item.Shared && item.Carrier.Equals(replacement)) return false;
+                if (item.Shared || !item.Carrier.Equals(previous)) continue;
+                if (item.Kind != TurnInKind.Catch) return false; // recording ownership has its own ledger
+                carried.Add(item);
+            }
+            foreach (var item in _withdrawnForChannel.Values)
+                if (item.Carrier.Equals(previous) || item.Carrier.Equals(replacement)) return false;
+
+            var hasLoadout = _loadout.TryGetValue(previous, out var equipment);
+            var previousRevision = Revision;
+            var committed = Inventory.TryRebindDisconnectedBag(previous, replacement, () =>
+            {
+                var saved = false;
+                if (hasLoadout) { _loadout.Remove(previous); _loadout.Add(replacement, equipment); }
+                foreach (var item in carried) item.Carrier = replacement;
+                Revision++;
+                try { saved = Persist(); return saved; }
+                finally
+                {
+                    if (!saved)
+                    {
+                        Revision = previousRevision;
+                        if (hasLoadout) { _loadout.Remove(replacement); _loadout.Add(previous, equipment); }
+                        foreach (var item in carried) item.Carrier = previous;
+                    }
+                }
+            });
+            if (!committed) return false;
+            // Capture and payment IDs and old replay journals remain unchanged.
+            // New transport sequences start fresh; old transport cannot submit.
+            if (hasLoadout)
+            {
+                OnLoadoutChanged?.Invoke(previous);
+                OnLoadoutChanged?.Invoke(replacement);
+            }
+            if (carried.Count > 0) OnPendingChanged?.Invoke();
+            return true;
+        }
+
         // ---- Pending turn-ins -------------------------------------------------------------
 
         public IReadOnlyList<PendingTurnInState> PendingTurnIns()
