@@ -40,6 +40,16 @@ namespace DeepDive.Composition
         }
     }
 
+    public static class RecordingHudControls
+    {
+        public static string Hint(bool headMounted, bool recording)
+        {
+            if (headMounted)
+                return recording ? "V  KAYDI DURDUR   |   ELLER SERBEST" : "V  KAFA KAYDINI BASLAT";
+            return recording ? "R  KAYDI DURDUR" : "R  KAYDI BASLAT     C  KAMERAYI KAPAT";
+        }
+    }
+
     // Owner-camera UI only. Layer 5 is excluded from the separate archive capture camera.
     internal sealed class RecordingCameraHud : MonoBehaviour
     {
@@ -53,7 +63,7 @@ namespace DeepDive.Composition
         private readonly Color red = new Color(1f, .18f, .22f);
 
         public void Hide() { if (root != null) root.SetActive(false); }
-        public void Show(Camera camera, bool recording, float elapsed, CameraTier tier, string message)
+        public void Show(Camera camera, bool recording, float elapsed, CameraTier tier, string message, bool headMounted = false)
         {
             if (camera == null) { Hide(); return; }
             if (root == null) Build();
@@ -75,8 +85,8 @@ namespace DeepDive.Composition
                 RectTransform.Axis.Horizontal, 206f * clock.RemainingRatio);
             countdownFill.color = clock.WarnLastSeconds || clock.ReachedLimit ? red :
                 recording ? new Color(.42f, .94f, .78f) : new Color(.60f, .75f, .81f);
-            tierLabel.text = "CAM / " + (tier == CameraTier.Professional ? "PRO" : tier == CameraTier.Advanced ? "ADVANCED" : "BASIC");
-            controls.text = recording ? "R  KAYDI DURDUR" : "R  KAYDI BASLAT     C  KAMERAYI KAPAT";
+            tierLabel.text = (headMounted ? "HEAD / " : "CAM / ") + (tier == CameraTier.Professional ? "PRO" : tier == CameraTier.Advanced ? "ADVANCED" : "BASIC");
+            controls.text = RecordingHudControls.Hint(headMounted, recording);
             status.text = !string.IsNullOrEmpty(message) ? message :
                 clock.ReachedLimit ? "SURE DOLDU - SUNUCU KAYDI SONLANDIRIYOR" :
                 clock.WarnLastSeconds ? "SON 5 SANIYE - KAYIT OTOMATIK BITECEK" : "";
