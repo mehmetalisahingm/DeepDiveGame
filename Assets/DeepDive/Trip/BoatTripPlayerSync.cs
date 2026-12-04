@@ -166,6 +166,41 @@ namespace DeepDive.Trip
                 throttle, steering, Time.unscaledTimeAsDouble);
         }
 
+        // Explicit action entry point; the manual helm UI will call this only after
+        // Composition enables the matching physical lifecycle.
+        public void RequestManualPhaseLocal(BoatTripPhase target)
+        {
+            if (!IsSpawned || !IsOwner ||
+                MySeatId.Value.ToString() != BoatTripManager.HelmSeatId)
+                return;
+            RequestManualPhaseServerRpc((byte)target, HelmRevision.Value, ++localRequestId);
+        }
+
+        [ServerRpc(RequireOwnership = true)]
+        private void RequestManualPhaseServerRpc(byte target, int revision, ulong requestId,
+            ServerRpcParams rpc = default)
+        {
+            if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId || requestId == 0) return;
+            var manager = FindFirstObjectByType<BoatTripManager>();
+            if (manager == null) return;
+            if (revision != manager.State.Revision)
+            {
+                PublishResult(TransactionResult.Reject(requestId, "StaleRevision", manager.State.Revision));
+                return;
+            }
+
+            var player = new PlayerId(OwnerClientId);
+            var result = (BoatTripPhase)target switch
+            {
+                BoatTripPhase.Outbound => manager.TryManualDeparture(player, requestId),
+                BoatTripPhase.Anchored => manager.TryManualAnchor(player, requestId),
+                BoatTripPhase.Inbound => manager.TryManualReturn(player, requestId),
+                BoatTripPhase.Docked => manager.TryManualDock(player, requestId),
+                _ => TransactionResult.Reject(requestId, "InvalidTarget", manager.State.Revision)
+            };
+            PublishResult(result);
+        }
+
         [ServerRpc(RequireOwnership = true)]
         private void RequestBoardServerRpc(ulong requestId, ServerRpcParams rpc = default)
         {
