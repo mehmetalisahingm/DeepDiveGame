@@ -126,6 +126,43 @@ namespace DeepDive.Inventory
             _subscribed = false;
         }
 
+        // Reconnect coordinator only: called after ticket verification and before
+        // the replacement transport is published in the roster. Never a client RPC.
+        // The callback commits the companion economy transaction. On failure the
+        // original bag, capture identities and modifiers remain exactly where they were.
+        public bool TryRebindDisconnectedBag(PlayerId previous, PlayerId replacement, Func<bool> commit)
+        {
+            var session = Session;
+            if (session == null || (session.Bridge != null && !session.Bridge.IsAuthority) ||
+                session.State.Phase != SessionPhase.Dive || DayLock.IsLocked || commit == null ||
+                previous.Equals(replacement) || session.Roster.ContainsKey(previous) ||
+                session.Roster.ContainsKey(replacement) || !_bags.TryGetValue(previous, out var bag) ||
+                _bags.ContainsKey(replacement) || _bagUpgradeLevels.ContainsKey(replacement) ||
+                _crewRoles.ContainsKey(replacement)) return false;
+
+            var hasLevel = _bagUpgradeLevels.TryGetValue(previous, out var level);
+            var hasRole = _crewRoles.TryGetValue(previous, out var role);
+            _bags.Remove(previous); _bags.Add(replacement, bag);
+            if (hasLevel) { _bagUpgradeLevels.Remove(previous); _bagUpgradeLevels.Add(replacement, level); }
+            if (hasRole) { _crewRoles.Remove(previous); _crewRoles.Add(replacement, role); }
+
+            var committed = false;
+            try { committed = commit(); }
+            finally
+            {
+                if (!committed)
+                {
+                    _bags.Remove(replacement); _bags.Add(previous, bag);
+                    if (hasLevel) { _bagUpgradeLevels.Remove(replacement); _bagUpgradeLevels.Add(previous, level); }
+                    if (hasRole) { _crewRoles.Remove(replacement); _crewRoles.Add(previous, role); }
+                }
+            }
+            if (!committed) return false;
+            OnBagChanged?.Invoke(previous);
+            OnBagChanged?.Invoke(replacement);
+            return true;
+        }
+
         // Called by host-side composition once a pickup request is validated by Utku's catch
         // registry (docs/plan/CONTRACTS.md "Av alma" akisi, adim 3-4). Capacity is checked
         // last so a rejected pickup never claims the catch: it stays available on the ground.
