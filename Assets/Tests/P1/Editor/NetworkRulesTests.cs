@@ -29,6 +29,19 @@ namespace DeepDive.P1.Tests
             Assert.IsFalse(CampaignStartNetworkRules.CanStart(all, 1, false, _ => true));
         }
 
+        [TestCase(0, 0, 0, false)]
+        [TestCase(1, 0, 0, true)]
+        [TestCase(0, 1, 0, true)]
+        [TestCase(0, 0, 1, true)]
+        [TestCase(1, 1, 1, true)]
+        public void SceneTransitionWaitsForAllJoinStages(int approvals, int poses, int deadlines, bool pending)
+        {
+            Assert.AreEqual(pending, CampaignStartNetworkRules.HasPendingJoin(approvals, poses, deadlines));
+            var roster = new[] { new PlayerId(0), new PlayerId(1), new PlayerId(2), new PlayerId(3) };
+            Assert.AreEqual(!pending, CampaignStartNetworkRules.CanStart(roster, 4,
+                CampaignStartNetworkRules.HasPendingJoin(approvals, poses, deadlines), _ => true));
+        }
+
         [Test] public void FourConcurrentReservationsRejectFifthAndReuseFreedSlot()
         {
             var policy = new AdmissionPolicy();
