@@ -43,6 +43,47 @@ namespace DeepDive.P3A.Tests
         }
 
         [Test]
+        public void LandJumpRequiresGroundedActivePlayerAndNeverAllowsDoubleJump()
+        {
+            Assert.IsTrue(LandJumpRules.CanJump(LocomotionMode.Land, true, false, false, -2f));
+            Assert.IsFalse(LandJumpRules.CanJump(LocomotionMode.Land, false, false, false, -2f));
+            Assert.IsFalse(LandJumpRules.CanJump(LocomotionMode.Land, true, false, false, 2f));
+            Assert.IsFalse(LandJumpRules.CanJump(LocomotionMode.Land, true, true, false, -2f));
+            Assert.IsFalse(LandJumpRules.CanJump(LocomotionMode.Land, true, false, true, -2f));
+            foreach (var mode in new[] { LocomotionMode.Surface, LocomotionMode.Underwater, LocomotionMode.Seated, LocomotionMode.Passive })
+                Assert.IsFalse(LandJumpRules.CanJump(mode, true, false, false, -2f));
+        }
+
+        [Test]
+        public void LandJumpUsesOneBoundedImpulseAndReturnsToGround()
+        {
+            const float dt = .02f;
+            var velocity = LandJumpRules.StepVelocity(-2f, true, true, .8f, dt);
+            Assert.That(velocity, Is.EqualTo(Mathf.Sqrt(2f * 9.81f * .8f)).Within(.001f));
+            var y = velocity * dt;
+            var peak = y;
+            for (var i = 0; i < 100 && y > 0f; i++)
+            {
+                velocity = LandJumpRules.StepVelocity(velocity, false, true, .8f, dt);
+                y += velocity * dt;
+                peak = Mathf.Max(peak, y);
+            }
+            Assert.That(peak, Is.InRange(.75f, .9f));
+            Assert.LessOrEqual(y, 0f);
+            Assert.AreEqual(-2f, LandJumpRules.StepVelocity(velocity, true, false, .8f, dt));
+        }
+
+        [Test]
+        public void LandJumpRejectsExpiredAndInvalidRequestTimes()
+        {
+            Assert.IsTrue(LandJumpRules.IsFresh(10d, 10.1d));
+            Assert.IsFalse(LandJumpRules.IsFresh(10d, 10.2d));
+            Assert.IsFalse(LandJumpRules.IsFresh(10d, 9d));
+            Assert.IsFalse(LandJumpRules.IsFresh(-1d, 0d));
+            Assert.IsFalse(LandJumpRules.IsFresh(double.NaN, 10d));
+        }
+
+        [Test]
         public void SurfaceBlocksUpwardInputButStillAllowsDiveInput()
         {
             var up = PlayerPresentationRules.FilterMoveInput(LocomotionMode.Surface, new Vector3(0f, 1f, 0f));

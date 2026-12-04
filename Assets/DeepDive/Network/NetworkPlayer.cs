@@ -7,12 +7,40 @@ using Unity.Collections;
 
 namespace DeepDive.Network
 {
+    // One host-side impulse, not a continuous upward input. Swimming keeps its
+    // own vertical axes. The client cannot supply a jump height or velocity.
+    public static class LandJumpRules
+    {
+        public const float Gravity = 9.81f;
+        public const float GroundStickSpeed = -2f;
+        public const float TerminalSpeed = -20f;
+        public const double RequestLifetime = .15d;
+
+        public static bool CanJump(LocomotionMode mode, bool grounded, bool handsBusy,
+            bool dayLocked, float verticalVelocity) =>
+            mode == LocomotionMode.Land && grounded && !handsBusy && !dayLocked &&
+            verticalVelocity <= 0f;
+
+        public static bool IsFresh(double requestedAt, double now) =>
+            requestedAt >= 0d && now >= requestedAt &&
+            now - requestedAt <= RequestLifetime && !double.IsInfinity(now);
+
+        public static float StepVelocity(float current, bool grounded, bool jump, float height, float dt)
+        {
+            if (jump && grounded && current <= 0f && height > 0f && height <= 2f)
+                return Mathf.Sqrt(2f * Gravity * height);
+            return grounded && current <= 0f
+                ? GroundStickSpeed : Mathf.Max(current - Gravity * dt, TerminalSpeed);
+        }
+    }
+
     [RequireComponent(typeof(NetworkObject), typeof(NetworkTransform), typeof(CharacterController))]
     public sealed class NetworkPlayer : NetworkBehaviour
     {
         [Header("Movement")]
         [SerializeField] private float walkSpeed = 4f;
         [SerializeField] private float swimSpeed = 3f;
+        [SerializeField, Range(.2f, 2f)] private float jumpHeight = .8f;
 
         [Header("P2 Diver")]
         [SerializeField] private float maxOxygen = 120f;
@@ -120,6 +148,7 @@ namespace DeepDive.Network
         private float yaw;
         private float pitch;
         private float gravityVelocity;
+        private double jumpRequestedAt = -1d;
         private double nextInputTime;
         private EnvironmentLocomotion environmentLocomotion = EnvironmentLocomotion.Land;
         private bool externalEnvironmentBound;
@@ -252,6 +281,8 @@ namespace DeepDive.Network
                 pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * 2f, -85f, 85f);
                 if (Application.isFocused && !Passive.Value)
                 {
+                    if (Input.GetKeyDown(KeyCode.Space) && CurrentLocomotion == LocomotionMode.Land)
+                        SubmitJumpLocal();
                     if (Input.GetMouseButtonDown(0))
                     {
                         if (RepairPlaced.Value) SubmitRepairHammerLocal();
@@ -348,6 +379,26 @@ namespace DeepDive.Network
             else MoveRpc(frame);
         }
 
+        public void SubmitJumpLocal()
+        {
+            if (!IsSpawned || !IsOwner || !NetworkManager.IsConnectedClient ||
+                CurrentLocomotion != LocomotionMode.Land) return;
+            if (IsServer) RequestJumpServer();
+            else JumpRpc();
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void JumpRpc() => RequestJumpServer();
+
+        private void RequestJumpServer()
+        {
+            if (!IsSpawned || !IsServer || session == null || session.IsSceneLoading ||
+                controller == null || !controller.enabled ||
+                !LandJumpRules.CanJump(CurrentLocomotion, controller.isGrounded,
+                    RepairHandsBusy, DayLock.IsLocked, gravityVelocity)) return;
+            jumpRequestedAt = Time.realtimeSinceStartupAsDouble;
+        }
+
         public void SubmitHarpoonLocal()
         {
             if (!IsSpawned || !IsOwner || !NetworkManager.IsConnectedClient ||
@@ -399,7 +450,12 @@ namespace DeepDive.Network
 
         private void FixedUpdate()
         {
-            if (IsSpawned && IsServer && session != null && session.IsSceneLoading) ClearShopSelectionServer();
+            if (IsSpawned && IsServer && session != null && session.IsSceneLoading)
+            {
+                ClearShopSelectionServer();
+                jumpRequestedAt = -1d;
+                gravityVelocity = 0f;
+            }
             if (!IsSpawned || !IsServer || session == null || session.IsSceneLoading) return;
             var now = Time.realtimeSinceStartupAsDouble;
             var frame = input.Read(now);
@@ -429,6 +485,10 @@ namespace DeepDive.Network
                 session.DiveActive && PlayerPresentationRules.DrainsOxygen(locomotion));
             PublishVitals();
 
+            var jump = LandJumpRules.IsFresh(jumpRequestedAt, now) &&
+                LandJumpRules.CanJump(locomotion, controller.isGrounded, RepairHandsBusy,
+                    DayLock.IsLocked, gravityVelocity);
+            jumpRequestedAt = -1d; // consume once, even if the state changed
             var move = PlayerPresentationRules.FilterMoveInput(locomotion, frame.Move);
             move = Quaternion.Euler(0, frame.Yaw, 0) * move;
             var swimming = PlayerPresentationRules.IsSwimming(locomotion);
@@ -441,7 +501,8 @@ namespace DeepDive.Network
             }
             else if (locomotion == LocomotionMode.Land)
             {
-                gravityVelocity = controller.isGrounded ? -2f : Mathf.Max(gravityVelocity - 9.81f * Time.fixedDeltaTime, -20f);
+                gravityVelocity = LandJumpRules.StepVelocity(gravityVelocity, controller.isGrounded,
+                    jump, jumpHeight, Time.fixedDeltaTime);
                 velocity.y = gravityVelocity;
             }
             else
@@ -449,7 +510,9 @@ namespace DeepDive.Network
                 gravityVelocity = 0;
                 velocity = Vector3.zero;
             }
-            controller.Move(velocity * Time.fixedDeltaTime);
+            var collision = controller.Move(velocity * Time.fixedDeltaTime);
+            if (locomotion == LocomotionMode.Land && (collision & CollisionFlags.Above) != 0 && gravityVelocity > 0f)
+                gravityVelocity = 0f;
         }
 
         public void SetEnvironmentLocomotionServer(EnvironmentLocomotion mode)
@@ -538,7 +601,12 @@ namespace DeepDive.Network
         {
             if (!IsServer) return;
             Seated.Value = seated;
-            if (seated) input.ClearMotion();
+            if (seated)
+            {
+                input.ClearMotion();
+                jumpRequestedAt = -1d;
+                gravityVelocity = 0f;
+            }
             PublishPresentationServer();
         }
 
@@ -866,6 +934,8 @@ namespace DeepDive.Network
             if (!IsServer || vitals == null) return;
             vitals.Reset();
             actionGate.Reset();
+            jumpRequestedAt = -1d;
+            gravityVelocity = 0f;
             Seated.Value = false;
             RecordingPresentation.Value = false;
             RecordingHeadMounted.Value = false;
@@ -881,7 +951,11 @@ namespace DeepDive.Network
             OxygenCapacity.Value = vitals.MaxOxygen;
             Health.Value = vitals.Health;
             Passive.Value = vitals.Passive;
-            if (Passive.Value) input.ClearMotion();
+            if (Passive.Value)
+            {
+                input.ClearMotion();
+                jumpRequestedAt = -1d;
+            }
             PublishPresentationServer();
         }
 
@@ -1012,6 +1086,7 @@ namespace DeepDive.Network
         {
             if (!IsServer) return;
             input.ClearMotion();
+            jumpRequestedAt = -1d;
             gravityVelocity = 0;
             controller.enabled = false;
             networkTransform.Teleport(pose.position, pose.rotation, Vector3.one);
