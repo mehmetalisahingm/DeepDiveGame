@@ -11,7 +11,8 @@ namespace DeepDive.Network
         public int Count => slots.Count;
 
         // Reserve during approval, not only after connection: simultaneous joins count too.
-        public bool TryReserve(ulong id, bool joinsAllowed, bool protocolMatches, out int slot, out string reason)
+        public bool TryReserve(ulong id, bool joinsAllowed, bool protocolMatches, out int slot, out string reason,
+            Func<int, bool> reservedForReconnect = null)
         {
             slot = -1;
             reason = "";
@@ -20,8 +21,19 @@ namespace DeepDive.Network
             if (slots.TryGetValue(id, out slot)) return true;
             if (slots.Count >= MaxPlayers) { reason = "RoomFull"; return false; }
             for (slot = 0; slot < MaxPlayers; slot++)
-                if (!slots.ContainsValue(slot)) { slots.Add(id, slot); return true; }
+                if (!slots.ContainsValue(slot) && (reservedForReconnect == null || !reservedForReconnect(slot)))
+                { slots.Add(id, slot); return true; }
+            slot = -1;
+            reason = "RoomFull";
             return false;
+        }
+
+        // Only the authenticated reconnect coordinator may request an exact slot.
+        internal bool TryReserveExact(ulong id, int slot)
+        {
+            if (slot < 0 || slot >= MaxPlayers || slots.ContainsKey(id) || slots.ContainsValue(slot)) return false;
+            slots.Add(id, slot);
+            return true;
         }
 
         public int SlotOf(ulong id) => slots.TryGetValue(id, out var slot) ? slot : -1;
@@ -107,19 +119,27 @@ namespace DeepDive.Network
             return false;
         }
 
-        public bool TryCommit(int slot, ulong newConnection, double now, out string rotatedTicket)
+        public bool TryCommit(int slot, ulong newConnection, double now, out string rotatedTicket) =>
+            TryCommit(slot, newConnection, now, (_, __) => true, out rotatedTicket);
+
+        // A failed migration must leave the previous credential and reservation
+        // usable. Prepare the rotated secret before invoking the state transaction.
+        internal bool TryCommit(int slot, ulong newConnection, double now,
+            Func<ulong, ulong, bool> migrate, out string rotatedTicket)
         {
             rotatedTicket = null;
-            if (!ValidSlot(slot) || !ValidTime(now)) return false;
+            if (!ValidSlot(slot) || !ValidTime(now) || migrate == null) return false;
             var entry = entries[slot];
             if (entry == null || !entry.Disconnected || entry.PendingConnection != newConnection ||
                 now >= entry.Deadline || now >= entry.AttemptDeadline) return false;
-            // Call only after the state migration transaction and scene sync succeeded.
-            entry.Secret = NewSecret();
+            var nextSecret = NewSecret();
+            var nextTicket = Convert.ToBase64String(nextSecret);
+            if (!migrate(entry.OriginalPlayerId, newConnection)) return false;
+            entry.Secret = nextSecret;
             entry.OriginalPlayerId = newConnection;
             entry.Disconnected = false;
             entry.PendingConnection = null;
-            rotatedTicket = Convert.ToBase64String(entry.Secret);
+            rotatedTicket = nextTicket;
             return true;
         }
 
@@ -147,6 +167,14 @@ namespace DeepDive.Network
             return true;
         }
 
+        internal bool IsPending(int slot, ulong newConnection, double now)
+        {
+            if (!ValidSlot(slot) || !ValidTime(now)) return false;
+            var entry = entries[slot];
+            return entry != null && entry.Disconnected && entry.PendingConnection == newConnection &&
+                now < entry.Deadline && now < entry.AttemptDeadline;
+        }
+
         private bool ContainsConnection(ulong playerId)
         {
             foreach (var entry in entries)
@@ -170,5 +198,111 @@ namespace DeepDive.Network
             for (var i = 0; i < 32; i++) difference |= left[i] ^ right[i];
             return difference == 0;
         }
+    }
+
+    // Host-side admission transaction. The transport must authenticate credentials
+    // through a protected channel and quarantine reconnecting objects until scene
+    // sync and ALL state authorities are ready. No raw-ticket NGO message here.
+    public sealed class CampaignReconnectAdmission
+    {
+        private readonly AdmissionPolicy admission = new AdmissionPolicy();
+        private readonly CampaignReconnectReservations reservations = new CampaignReconnectReservations();
+        private readonly Dictionary<ulong, int> attempts = new Dictionary<ulong, int>();
+        private readonly List<ulong> expired = new List<ulong>();
+
+        public int Count => admission.Count;
+        public int SlotOf(ulong id) => admission.SlotOf(id);
+
+        public void Reset(string campaignId)
+        {
+            attempts.Clear(); expired.Clear(); admission.Clear(); reservations.Reset(campaignId);
+        }
+
+        public bool TryReserveFresh(ulong id, bool joinsAllowed, bool protocolMatches, double now,
+            out int slot, out string reason)
+        {
+            slot = -1; reason = "InvalidState";
+            if (!ValidTime(now)) return false;
+            Sweep(now);
+            if (attempts.ContainsKey(id)) return false;
+            return admission.TryReserve(id, joinsAllowed, protocolMatches, out slot, out reason,
+                candidate => reservations.IsReserved(candidate, now));
+        }
+
+        public bool TryRegisterConnected(ulong id, out string ticket)
+        {
+            ticket = null;
+            if (attempts.ContainsKey(id)) return false;
+            return reservations.TryRegister(admission.SlotOf(id), id, out ticket);
+        }
+
+        public void Disconnect(ulong id, double now)
+        {
+            if (attempts.TryGetValue(id, out var slot))
+            {
+                reservations.Cancel(slot, id);
+                attempts.Remove(id);
+            }
+            else reservations.MarkDisconnected(id, now);
+            admission.Release(id);
+        }
+
+        public bool TryBegin(string campaignId, string authenticatedTicket, ulong id,
+            bool protocolMatches, bool sceneLoading, double now, out int slot, out ulong previous)
+        {
+            slot = -1; previous = 0;
+            if (!ValidTime(now) || !protocolMatches || sceneLoading) return false;
+            Sweep(now);
+            if (admission.SlotOf(id) >= 0 ||
+                !reservations.TryBegin(campaignId, authenticatedTicket, id, now, out var reserved, out var original))
+                return false;
+            if (!admission.TryReserveExact(id, reserved))
+            {
+                reservations.Cancel(reserved, id);
+                return false;
+            }
+            attempts.Add(id, reserved);
+            slot = reserved; previous = original;
+            return true;
+        }
+
+        public bool TryComplete(ulong id, bool sceneSynchronized, double now,
+            Func<ulong, ulong, bool> migrate, out string rotatedTicket)
+        {
+            rotatedTicket = null;
+            if (!sceneSynchronized || !ValidTime(now) || migrate == null ||
+                !attempts.TryGetValue(id, out var slot) || admission.SlotOf(id) != slot) return false;
+            var committed = false;
+            try
+            {
+                committed = reservations.TryCommit(slot, id, now, migrate, out rotatedTicket);
+                return committed;
+            }
+            finally
+            {
+                attempts.Remove(id);
+                if (!committed)
+                {
+                    reservations.Cancel(slot, id);
+                    admission.Release(id);
+                }
+            }
+        }
+
+        // Return expired quarantine IDs so a transport adapter can disconnect
+        // their actual connections before publishing any player object.
+        public IReadOnlyList<ulong> Sweep(double now)
+        {
+            expired.Clear();
+            if (!ValidTime(now)) return expired.ToArray();
+            foreach (var pair in attempts)
+                if (!reservations.IsPending(pair.Value, pair.Key, now)) expired.Add(pair.Key);
+            foreach (var id in expired) Disconnect(id, now);
+            for (var slot = 0; slot < AdmissionPolicy.MaxPlayers; slot++)
+                reservations.ReleaseExpired(slot, now);
+            return expired.ToArray();
+        }
+
+        private static bool ValidTime(double now) => now >= 0d && !double.IsInfinity(now);
     }
 }
