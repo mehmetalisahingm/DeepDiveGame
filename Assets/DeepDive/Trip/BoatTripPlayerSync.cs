@@ -22,6 +22,8 @@ namespace DeepDive.Trip
         public readonly NetworkVariable<int> SeatedCount = new NetworkVariable<int>();
         public readonly NetworkVariable<int> HelmRevision = new NetworkVariable<int>();
         public readonly NetworkVariable<bool> ManualMode = new NetworkVariable<bool>();
+        public readonly NetworkVariable<bool> ManualAnchorDeployed = new NetworkVariable<bool>();
+        public readonly NetworkVariable<Vector3> ManualAnchorBottom = new NetworkVariable<Vector3>();
 
         public readonly NetworkVariable<Vector3> BoatWorldPosition = new NetworkVariable<Vector3>();
         public readonly NetworkVariable<float> BoatYaw = new NetworkVariable<float>();
@@ -41,6 +43,8 @@ namespace DeepDive.Trip
         private double nextHelmSample;
         private GameObject boatVisual;
         private Material runtimeBoatMaterial;
+        private LineRenderer anchorRope;
+        private Material anchorRopeMaterial;
 
         public bool IsSeated => MySeatId.Value.Length > 0;
 
@@ -54,6 +58,9 @@ namespace DeepDive.Trip
         {
             if (boatVisual != null) Destroy(boatVisual);
             if (runtimeBoatMaterial != null) Destroy(runtimeBoatMaterial);
+            if (anchorRopeMaterial != null) Destroy(anchorRopeMaterial);
+            anchorRope = null;
+            anchorRopeMaterial = null;
             boatVisual = null;
             runtimeBoatMaterial = null;
             base.OnNetworkDespawn();
@@ -80,6 +87,13 @@ namespace DeepDive.Trip
         public void PublishManualMode(bool enabled)
         {
             if (IsServer) ManualMode.Value = enabled;
+        }
+
+        public void PublishManualAnchor(bool deployed, Vector3 bottom)
+        {
+            if (!IsServer) return;
+            ManualAnchorBottom.Value = deployed ? bottom : Vector3.zero;
+            ManualAnchorDeployed.Value = deployed;
         }
 
         private void UpdateManualControls()
@@ -320,6 +334,36 @@ namespace DeepDive.Trip
             boatVisual.transform.SetPositionAndRotation(
                 BoatWorldPosition.Value,
                 Quaternion.Euler(0f, BoatYaw.Value, 0f));
+            UpdateAnchorRope();
+        }
+
+        private void UpdateAnchorRope()
+        {
+            var deployed = ManualMode.Value && ManualAnchorDeployed.Value &&
+                (BoatTripPhase)Phase.Value == BoatTripPhase.Anchored;
+            if (!deployed)
+            {
+                if (anchorRope != null) anchorRope.enabled = false;
+                return;
+            }
+
+            if (!BoatHullSeatRules.TryGetDimensions((BoatHullKind)HullKind.Value, out var dimensions)) return;
+            if (anchorRope == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+                if (shader == null) return;
+                var rope = new GameObject("ManualAnchorRope");
+                rope.transform.SetParent(boatVisual.transform, false);
+                anchorRope = rope.AddComponent<LineRenderer>();
+                anchorRopeMaterial = new Material(shader) { name = "ManualAnchorRopeMaterial", color = new Color(.58f, .43f, .25f) };
+                anchorRope.sharedMaterial = anchorRopeMaterial;
+                anchorRope.useWorldSpace = true;
+                anchorRope.positionCount = 2;
+                anchorRope.startWidth = anchorRope.endWidth = .035f;
+            }
+            anchorRope.enabled = true;
+            anchorRope.SetPosition(0, boatVisual.transform.TransformPoint(new Vector3(0f, .3f, dimensions.Length * .4f)));
+            anchorRope.SetPosition(1, ManualAnchorBottom.Value);
         }
 
         // #327: a HUD with no controls that IMGUI called for layout, repaint and every input event, formatting its lines
