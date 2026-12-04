@@ -190,6 +190,35 @@ namespace DeepDive.Trip
             _hasOwner = false; _owner = default;
         }
 
+        // P4.11/#360: the fore-left seat is the single manual helm. The original
+        // trip owner can be any first boarder; it is not a steering credential.
+        public const string HelmSeatId = BoatTripIds.Seat2;
+
+        public bool TryGetHelmDriver(out PlayerId driver)
+        {
+            driver = default;
+            if (string.IsNullOrEmpty(ActiveBoatId) || _roster == null ||
+                !_seats.TryGetValue(HelmSeatId, out var candidate) || !_roster.IsConnected(candidate))
+                return false;
+            driver = candidate;
+            return true;
+        }
+
+        // Host-side input gate for the future manual movement path. No client-provided
+        // seat or owner flag is trusted. Anchor release, live player health, packet
+        // freshness and navigable water are additional checks at the movement boundary.
+        public bool CanAcceptHelmInput(PlayerId player, float throttle, float steering)
+        {
+            if (_phase == BoatTripPhase.Anchored ||
+                !TryGetHelmDriver(out var driver) || !driver.Equals(player))
+                return false;
+            if (string.Equals(ActiveBoatId, VehicleIds.Rowboat, StringComparison.Ordinal) &&
+                (_repairStatus == null || _repairStatus() != BoatRepairStatus.Repaired))
+                return false;
+            // Comparisons also reject NaN and both infinities; no clamping malformed input.
+            return throttle >= -1f && throttle <= 1f && steering >= -1f && steering <= 1f;
+        }
+
         // ---- Route: only the trip owner starts or calls for return -------------------------
 
         public TransactionResult TryStartRoute(PlayerId player, string routeId, ulong requestId)
