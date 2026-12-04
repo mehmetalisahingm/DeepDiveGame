@@ -45,6 +45,63 @@ namespace DeepDive.P1.Tests
             policy.Clear(); Assert.AreEqual(0, policy.Count); Assert.AreEqual(-1, policy.SlotOf(0));
             Assert.AreEqual(new PlayerId(0), new PlayerId(0));
         }
+        [Test] public void ReconnectReservationRequiresSameCampaignAndSecretAndCannotStealLiveSlot()
+        {
+            var reservations = new CampaignReconnectReservations();
+            reservations.Reset("campaign");
+            Assert.IsTrue(reservations.TryRegister(2, 10, out var ticket));
+            Assert.IsFalse(reservations.TryRegister(2, 11, out _));
+            Assert.IsFalse(reservations.TryRegister(3, 10, out _));
+            Assert.IsFalse(reservations.TryBegin("campaign", ticket, 11, 1, out _, out _));
+            Assert.IsTrue(reservations.MarkDisconnected(10, 2));
+            Assert.IsFalse(reservations.TryBegin("other", ticket, 11, 3, out _, out _));
+            Assert.IsFalse(reservations.TryBegin("campaign", "not-a-ticket", 11, 3, out _, out _));
+            Assert.IsTrue(reservations.TryBegin("campaign", ticket, 11, 3, out var slot, out var old));
+            Assert.AreEqual(2, slot);
+            Assert.AreEqual(10UL, old);
+            Assert.IsFalse(reservations.TryBegin("campaign", ticket, 12, 4, out _, out _));
+            Assert.IsFalse(reservations.TryCommit(2, 12, 4, out _));
+            Assert.IsTrue(reservations.TryCommit(2, 11, 4, out var rotated));
+            Assert.AreNotEqual(ticket, rotated);
+            Assert.IsTrue(reservations.MarkDisconnected(11, 5));
+            Assert.IsFalse(reservations.TryBegin("campaign", ticket, 12, 6, out _, out _));
+            Assert.IsTrue(reservations.TryBegin("campaign", rotated, 12, 6, out _, out old));
+            Assert.AreEqual(11UL, old);
+        }
+
+        [Test] public void ReconnectFailedAttemptCanRetryButExpiredSlotCannotBeReclaimed()
+        {
+            var reservations = new CampaignReconnectReservations();
+            reservations.Reset("campaign");
+            Assert.IsTrue(reservations.TryRegister(1, 10, out var ticket));
+            Assert.IsTrue(reservations.MarkDisconnected(10, 10));
+            Assert.IsTrue(reservations.TryBegin("campaign", ticket, 11, 11, out _, out _));
+            Assert.IsFalse(reservations.Cancel(1, 12));
+            Assert.IsTrue(reservations.Cancel(1, 11));
+            Assert.IsTrue(reservations.TryBegin("campaign", ticket, 12, 12, out _, out _));
+            Assert.IsFalse(reservations.TryCommit(1, 12, 28, out _));
+            Assert.IsTrue(reservations.TryBegin("campaign", ticket, 13, 28, out _, out _));
+            Assert.IsTrue(reservations.IsReserved(1, 129));
+            Assert.IsFalse(reservations.ReleaseExpired(1, 129));
+            Assert.IsFalse(reservations.TryBegin("campaign", ticket, 14, 130, out _, out _));
+            Assert.IsTrue(reservations.ReleaseExpired(1, 130));
+            Assert.IsTrue(reservations.TryRegister(1, 14, out _));
+        }
+
+        [Test] public void ReconnectReservationResetInvalidatesOldCampaignTickets()
+        {
+            var reservations = new CampaignReconnectReservations();
+            reservations.Reset("first");
+            Assert.IsTrue(reservations.TryRegister(0, 0, out var oldTicket));
+            Assert.IsTrue(reservations.MarkDisconnected(0, 1));
+            reservations.Reset("second");
+            Assert.IsFalse(reservations.IsReserved(0, 2));
+            Assert.IsTrue(reservations.TryRegister(0, 0, out var newTicket));
+            Assert.IsTrue(reservations.MarkDisconnected(0, 3));
+            Assert.IsFalse(reservations.TryBegin("second", oldTicket, 1, 4, out _, out _));
+            Assert.IsTrue(reservations.TryBegin("second", newTicket, 1, 4, out _, out _));
+        }
+
         [Test] public void InvalidInputCannotPoisonPositionOrConsumeSequence()
         {
             var buffer = new ServerInputBuffer();
