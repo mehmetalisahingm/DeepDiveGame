@@ -44,6 +44,15 @@ namespace DeepDive.P1.Lab
 
         public static Vector3 Next(Vector3 position, Vector3 target, int lane = 0)
         {
+            // #357: the fish shop on the east block is a building too. Once the walker is out of the equipment store, its door comes first.
+            // Just out of the store's door with the fish shop as the goal: straight out to the street first, not along the store's front wall.
+            if (!InStore(position) && !InStore(target) && (InFishShop(target) || target.z > Line) && Mathf.Abs(position.x - Inside.x) <= Half && position.z < Outside.z - 0.3f && position.z > Line - 0.05f)
+                return Flat(Outside, position);
+            if (!InStore(position))
+            {
+                var fish = FishNext(position, target);
+                if (fish != target) return fish;
+            }
             var from = InStore(position);
             var to = InStore(target);
             if (!from && !to)
@@ -156,6 +165,47 @@ namespace DeepDive.P1.Lab
             var stand = shelf.transform.position - front.normalized * 1.0f;
             stand.y = ContinuousTownLayout.WalkSurfaceY;
             return stand;
+        }
+
+        // ---- #357 fish shop: one door on the main street, no table inside (the displays stand along the walls), so the path is door -> counter ----
+
+        private static Vector3 FishOutside => ContinuousTownLayout.FishShopDoorOutside;
+        private static Vector3 FishInside => ContinuousTownLayout.FishShopDoorInside;
+        private const float FishHalf = 4.45f;   // half the 8 m shop plus the wall
+        private static float FishLine => FishInside.z + 1.8f;   // the shop's front wall
+
+        public static bool InFishShop(Vector3 p)
+        {
+            var back = ContinuousTownLayout.StorefrontPositions[1].z - 1.3f;
+            return Mathf.Abs(p.x - FishInside.x) <= FishHalf && p.z >= back && p.z <= FishLine;
+        }
+
+        private static Vector3 FishNext(Vector3 position, Vector3 target)
+        {
+            var from = InFishShop(position);
+            var to = InFishShop(target);
+            if (from && to) return target;
+            if (!from && !to)
+            {
+                // Leaving the door line towards the west or the home: by the street, not across the shop's corner or the recording stall.
+                if (position.z > FishLine && position.x > 1.5f && target.z < FishLine && target.x < FishInside.x - FishHalf + 0.3f) return Flat(StreetMiddle, position);
+                return target;
+            }
+            if (to)
+            {
+                if (position.z < FishLine)
+                {
+                    // South of the shop line or beside it: to the street by the lane first (behind the stalls sideways to it).
+                    if (position.z < -30.6f && Mathf.Abs(position.x) > 1.0f) return new Vector3(0f, position.y, position.z);
+                    return Flat(StreetMiddle, position);
+                }
+                if (Mathf.Abs(position.x - FishOutside.x) > 0.6f) return Flat(FishOutside, position);
+                return position.z > FishInside.z + 0.25f ? Flat(FishInside, position) : target;
+            }
+            // Inside to outside: to the door axis just inside, out to the street, then on (by the street middle when the target is west or south).
+            if (Mathf.Abs(position.x - FishInside.x) > 0.8f || position.z < FishInside.z - 0.25f) return Flat(FishInside, position);
+            if (position.z < FishOutside.z - 0.3f) return Flat(FishOutside, position);
+            return target.z < FishLine && target.x < FishInside.x - FishHalf + 0.3f ? Flat(StreetMiddle, position) : target;
         }
 
         private static Vector3 Flat(Vector3 waypoint, Vector3 position) => new Vector3(waypoint.x, position.y, waypoint.z);

@@ -90,7 +90,7 @@ namespace DeepDive.EditorTools
 
         // A model that is measured and then fitted: its renderer bounds are scaled (on a wrapper, never on the FBX root) to `size`, and its bottom
         // centre is put at `bottomCenter`. Used where the module's native size is not known (roof, chimney, props).
-        private static GameObject Fit(Transform parent, string model, Vector3 bottomCenter, Vector3 size, float yaw = 0f, bool longAlongZ = false)
+        internal static GameObject Fit(Transform parent, string model, Vector3 bottomCenter, Vector3 size, float yaw = 0f, bool longAlongZ = false)
         {
             var wrapper = new GameObject(model + "_Fit");
             wrapper.transform.SetParent(parent, false);

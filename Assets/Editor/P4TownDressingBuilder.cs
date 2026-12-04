@@ -54,9 +54,8 @@ namespace DeepDive.EditorTools
                 Lamp(props, "LampWestNear", new Vector2(-3.7f, -18.2f), 0f);
                 Lamp(props, "LampEastMid", new Vector2(3.9f, -23.8f), 180f);
                 Lamp(props, "LampWestMid", new Vector2(-3.9f, -23.8f), 0f);
-                Lamp(props, "LampEastStall", new Vector2(7.2f, -27.0f), 180f);
+                Lamp(props, "LampFishDoor", new Vector2(5.0f, -18.0f), 180f);   // #357: lights the fish shop door (the shop now stands where the east stall lamps were)
                 Lamp(props, "LampWestStall", new Vector2(-5.2f, -33.0f), 0f);
-                Lamp(props, "LampEastFar", new Vector2(12.4f, -26.5f), 180f);
                 Lamp(props, "LampApproachEast", new Vector2(3.2f, -40.0f), 180f);
                 Lamp(props, "LampApproachWest", new Vector2(-3.0f, -39.2f), 0f);
                 Bunting(props, new Vector3(-3.7f, G + 3.1f, -18.2f), new Vector3(3.7f, G + 3.1f, -18.2f));
@@ -66,21 +65,15 @@ namespace DeepDive.EditorTools
                 Palm(props, "shore-palm-1", new Vector2(12.7f, -17.0f), 20f);
                 Palm(props, "shore-palm-2", new Vector2(-11.7f, -17.0f), 140f);
                 // #301: was (12.8, -34.2), in the mouth of the south lane; now by the fence between the two lanes.
-                Palm(props, "shore-palm-3", new Vector2(12.9f, -27.4f), 80f);
                 Palm(props, "shore-palm-2", new Vector2(-12.5f, -34.2f), 200f);
-                Palm(props, "shore-palm-1", new Vector2(13.0f, -24.8f), 60f);
 
                 Cluster(props, "StallCrates", new Vector2(12.6f, -31.8f), 0f);
                 Cluster(props, "EastBarrels", new Vector2(12.6f, -19.6f), 90f);
                 Cluster(props, "MidCrates", new Vector2(6.8f, -34.4f), 15f);
                 Cluster(props, "WestCrates", new Vector2(-6.6f, -34.4f), -20f);
                 Shore(props, "shore-prop-anchor", new Vector2(8.4f, -17.6f), 120f, 0.9f);
-                Shore(props, "shore-prop-chest", new Vector2(12.7f, -29.3f), -40f, 0.9f);
-                Shore(props, "shore-prop-bucket-fishes", new Vector2(7.1f, -22.8f), 30f, 0.9f);
-                Shore(props, "shore-prop-barrel", new Vector2(7.2f, -25.2f), 0f, 0.9f);
                 Bench(props, "BenchEast", new Vector2(6.4f, -18.4f), 0f);
                 Bench(props, "BenchWest", new Vector2(-6.4f, -18.4f), 0f);
-                Bench(props, "BenchEastStall", new Vector2(8.0f, -23.2f), 90f);
                 Planter(props, "PlanterEast", new Vector2(4.6f, -31.9f));
                 Planter(props, "PlanterWest", new Vector2(-4.4f, -31.9f));
                 Planter(props, "PlanterApproachEast", new Vector2(3.0f, -37.4f));
@@ -135,6 +128,7 @@ namespace DeepDive.EditorTools
             evidence.bounds.Any(b => (b.kind == "solid" || b.kind == "structure" || b.kind.StartsWith("counter") || b.name == "Dock_Town")
                                      && b.max.y > G + 0.2f && p.x > b.min.x - margin && p.x < b.max.x + margin && p.y > b.min.z - margin && p.y < b.max.z + margin)
             || (p.x > -15.5f && p.x < -4.5f && p.y > -30.4f && p.y < -21.2f)       // the store's footprint, walls and all
+            || (p.x > 5.5f && p.x < 14.7f && p.y > -30.4f && p.y < -21.2f)        // #357: the fish shop's footprint
             || (p.x > -7.9f && p.x < 7.9f && p.y > -55.9f && p.y < -41.5f);       // the house plot (the house has its own dressing)
 
         public static bool Allowed(Vector2 p, float radius, out string why)
@@ -341,7 +335,8 @@ namespace DeepDive.EditorTools
             foreach (var cell in cells.OrderBy(c => c.y).ThenBy(c => c.x))
             {
                 if (!OnWalkSlab(cell, 0.9f)) { skipped++; continue; }
-                if (cell.x - 1f < -4.7f && cell.x + 1f > -15.4f && cell.y + 1f > -30.3f && cell.y - 1f < -21.3f) { skipped++; continue; }   // the store's own floor
+                if (cell.x - 1f < -4.7f && cell.x + 1f > -15.4f && cell.y + 1f > -30.3f && cell.y - 1f < -21.3f) { skipped++; continue; }
+                if (cell.x + 1f > 5.7f && cell.x - 1f < 14.5f && cell.y + 1f > -30.3f && cell.y - 1f < -21.3f) { skipped++; continue; }   // #357: the fish shop's own floor   // the store's own floor
                 var tile = P410EquipmentStoreBuilder.Part(parent, "Floor_UnevenBrick", new Vector3(cell.x, G, cell.y));
                 tile.name = "Cobble";
                 var renderers = tile.GetComponentsInChildren<Renderer>();

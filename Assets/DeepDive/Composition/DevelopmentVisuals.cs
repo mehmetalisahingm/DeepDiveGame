@@ -62,25 +62,32 @@ namespace DeepDive.Composition
             foreach (var anchor in anchors)
             {
                 var id = anchor.Definition.ServiceId;
-                if (id == TownServiceCatalog.FishBuyerId && GameObject.Find(RootPrefix + DevelopmentIds.TownFisher) == null) BuildFisher(anchor.WorldPosition);
+                if (id == TownServiceCatalog.FishBuyerId && GameObject.Find(RootPrefix + DevelopmentIds.TownFisher) == null) BuildFisher();
                 else if (id == TownServiceCatalog.EquipmentShopId && GameObject.Find(RootPrefix + DevelopmentIds.TownShop) == null) BuildShop();
             }
             var dock = GameObject.Find("Dock_Town");
             if (dock != null && GameObject.Find(RootPrefix + DevelopmentIds.TownDock) == null) BuildDock(dock);
         }
 
-        private static void BuildFisher(Vector3 npc)
+        // #357: the fisher upgrade is a second ice chest with crates inside the real fish shop, in the free corner at the east end of the counter
+        // (shop frame x 2.95, z 5.35), clear of the displays, the customer point and the waiting spots. Derived from the layout constants, so the
+        // order of the scene-load callbacks does not matter.
+        public static readonly Vector3 FishShopChestLocal = new Vector3(2.95f, 0f, 5.35f);
+
+        private static void BuildFisher()
         {
-            var root = Make(DevelopmentIds.TownFisher, npc + new Vector3(0f, 0f, -1.7f));
+            var yaw = Quaternion.Euler(0f, ContinuousTownLayout.FishShopYaw, 0f);
+            var origin = ContinuousTownLayout.StorefrontPositions[1] + ContinuousTownLayout.FishShopOffset;
+            var root = Make(DevelopmentIds.TownFisher, origin + yaw * FishShopChestLocal);
+            root.transform.rotation = yaw;
             var built = Group(root, "Built");
-            Prim(built, PrimitiveType.Cube, "Counter", new Vector3(0f, 0.45f, 0f), new Vector3(2.2f, 0.9f, 0.8f), Tint.ShelfWood);
-            Prim(built, PrimitiveType.Cube, "Awning", new Vector3(0f, 2.1f, 0.1f), new Vector3(2.6f, 0.08f, 1.5f), Tint.Orange);
-            Prim(built, PrimitiveType.Cylinder, "PostL", new Vector3(-1.2f, 1.05f, 0.7f), new Vector3(0.1f, 1.05f, 0.1f), Tint.Wood);
-            Prim(built, PrimitiveType.Cylinder, "PostR", new Vector3(1.2f, 1.05f, 0.7f), new Vector3(0.1f, 1.05f, 0.1f), Tint.Wood);
-            Prim(built, PrimitiveType.Cube, "Crate", new Vector3(1.6f, 0.25f, 0.0f), new Vector3(0.5f, 0.5f, 0.5f), Tint.Crate);
+            Prim(built, PrimitiveType.Cube, "IceChest", new Vector3(0f, 0.3f, 0f), new Vector3(0.95f, 0.6f, 0.6f), Tint.Cyan);
+            Prim(built, PrimitiveType.Cube, "IceChestLid", new Vector3(0f, 0.63f, 0f), new Vector3(1.0f, 0.06f, 0.65f), Tint.Cream);
+            Prim(built, PrimitiveType.Cube, "CrateA", new Vector3(0.2f, 0.85f, 0.05f), new Vector3(0.45f, 0.4f, 0.4f), Tint.Crate);
+            Prim(built, PrimitiveType.Sphere, "FishA", new Vector3(-0.25f, 0.72f, 0f), new Vector3(0.35f, 0.1f, 0.12f), Tint.Orange);
+            Prim(built, PrimitiveType.Sphere, "FishB", new Vector3(-0.2f, 0.74f, 0.12f), new Vector3(0.3f, 0.09f, 0.11f), Tint.Steel);
             var plot = Group(root, "Plot");
-            Prim(plot, PrimitiveType.Cylinder, "StakeL", new Vector3(-1.0f, 0.4f, 0f), new Vector3(0.08f, 0.4f, 0.08f), Tint.Plot);
-            Prim(plot, PrimitiveType.Cylinder, "StakeR", new Vector3(1.0f, 0.4f, 0f), new Vector3(0.08f, 0.4f, 0.08f), Tint.Plot);
+            Prim(plot, PrimitiveType.Cube, "PlotMarker", new Vector3(0f, 0.02f, 0f), new Vector3(0.95f, 0.03f, 0.6f), Tint.Plot);
             root.AddComponent<DevelopmentVisual>().Init(DevelopmentIds.TownFisher, built, plot);
         }
 

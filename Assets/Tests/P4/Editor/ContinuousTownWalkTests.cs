@@ -57,10 +57,20 @@ namespace DeepDive.P4.Tests
         private static readonly Vector2 StoreAisleNear = XZ(ContinuousTownLayout.EquipmentStoreAisleNear);
         private static readonly Vector2 StoreAisleFar = XZ(ContinuousTownLayout.EquipmentStoreAisleFar);
         private static readonly Vector2 StreetMiddle = new Vector2(0f, StoreDoorOutside.y);
+        private static readonly Vector2 FishDoorOutside = XZ(ContinuousTownLayout.FishShopDoorOutside);
+        private static readonly Vector2 FishDoorInside = XZ(ContinuousTownLayout.FishShopDoorInside);
 
         private static Vector2[] ShopRoute(Vector2 from, int slot)
         {
             var customer = Customer(ContinuousTownLayout.StorefrontPositions[slot]);
+            if (slot == 1)
+            {
+                // #357: the fish buyer is the fish shop on the east block, door on the main street, no table inside.
+                var fishRoute = new List<Vector2> { from };
+                if (from.y < FishDoorOutside.y - 1f) fishRoute.Add(StreetMiddle);
+                fishRoute.AddRange(new[] { FishDoorOutside, FishDoorInside, customer });
+                return fishRoute.ToArray();
+            }
             if (slot != 0) return new[] { from, customer };
             var route = new List<Vector2> { from };
             if (from.y < StoreDoorOutside.y - 1f) route.Add(StreetMiddle);   // from the square: up through the gap between the stalls first
@@ -232,6 +242,12 @@ namespace DeepDive.P4.Tests
                         // The equipment store: up to the street, in through the door to the counter, and back out the same way.
                         route.AddRange(new[] { StreetMiddle, StoreDoorOutside, StoreDoorInside, StoreAisleNear, StoreAisleFar,
                             Customer(ContinuousTownLayout.StorefrontPositions[0]), StoreAisleFar, StoreAisleNear, StoreDoorInside, StoreDoorOutside, StreetMiddle });
+                    }
+                    else if (shop == 1)
+                    {
+                        // The fish shop: up to the street, east to its door, in to the counter and back out.
+                        route.AddRange(new[] { StreetMiddle, FishDoorOutside, FishDoorInside, Customer(ContinuousTownLayout.StorefrontPositions[1]),
+                            FishDoorInside, FishDoorOutside, StreetMiddle });
                     }
                     else route.Add(Customer(ContinuousTownLayout.StorefrontPositions[shop]));
                     route.Add(Square); // no jumps between distant customer points
@@ -470,7 +486,7 @@ namespace DeepDive.P4.Tests
                             var q = p + seam.across * side;
                             Assert.IsTrue(Physics.Raycast(new Vector3(q.x, RayStartY, q.y), Vector3.down, out var hit,
                                 RayLength, ~0, QueryTriggerInteraction.Ignore), $"no ground at seam ({q.x:0.##}, {q.y:0.##})");
-                            if (hit.collider.GetComponentInParent<EquipmentStoreLayout>() != null) continue;   // inside the store: its own floor and fixtures
+                            if (hit.collider.GetComponentInParent<EquipmentStoreLayout>() != null || hit.collider.GetComponentInParent<ServiceBuildingLayout>() != null) continue;   // inside the store: its own floor and fixtures
                             Assert.AreEqual(WalkY, hit.point.y, 1e-3f, $"seam step at ({q.x:0.##}, {q.y:0.##}) on {hit.collider.name}");
                         }
                     }
@@ -677,7 +693,7 @@ namespace DeepDive.P4.Tests
         private static bool HasWalkGround(Vector2 p) =>
             Physics.Raycast(new Vector3(p.x, RayStartY, p.y), Vector3.down, out var hit, RayLength, ~0,
                 QueryTriggerInteraction.Ignore) &&
-            (Mathf.Abs(hit.point.y - WalkY) <= 0.03f || hit.collider.GetComponentInParent<EquipmentStoreLayout>() != null);
+            (Mathf.Abs(hit.point.y - WalkY) <= 0.03f || hit.collider.GetComponentInParent<EquipmentStoreLayout>() != null || hit.collider.GetComponentInParent<ServiceBuildingLayout>() != null);
 
         private static bool FencedAt(Vector2 p)
         {
@@ -886,13 +902,13 @@ namespace DeepDive.P4.Tests
             {
                 ("home door", ContinuousTownLayout.HomeRig.Door), ("street lane south", At(0f, -36f)), ("street lane", At(0f, -24f)),
                 ("square", new Vector3(Square.x, ContinuousTownLayout.WalkSurfaceY, Square.y)), ("beach", At(0f, -16f)), ("east of the cradle", At(9f, -16f)),
-                ("west beach", At(-6.5f, -11.3f)), ("in the store, at the till", stand), ("in the store, beside the till", At(-10f, -26.2f)), ("in the store, second customer", At(-9.1f, -26.2f)), ("in the store, in front of the table (east)", At(-9.2f, -23.85f)), ("in the store, in front of the table (west)", At(-10.8f, -23.85f)), ("east of the store", At(-3.0f, -24f)), ("fish buyer stand", At(10.1f, -27.3f)),
+                ("west beach", At(-6.5f, -11.3f)), ("in the store, at the till", stand), ("in the fish shop, at the counter", ContinuousTownLayout.StorefrontPositions[1] + new Vector3(0f, 0f, 1.6f)), ("in the fish shop, second customer", ContinuousTownLayout.StorefrontPositions[1] + new Vector3(0.9f, 0f, 1.6f)), ("fish shop door", ContinuousTownLayout.FishShopDoorOutside), ("in the store, beside the till", At(-10f, -26.2f)), ("in the store, second customer", At(-9.1f, -26.2f)), ("in the store, in front of the table (east)", At(-9.2f, -23.85f)), ("in the store, in front of the table (west)", At(-10.8f, -23.85f)), ("east of the store", At(-3.0f, -24f)), ("fish buyer stand", At(10.1f, -27.3f)),
             };
             foreach (var a in places)
                 foreach (var b in places)
                 {
                     if (a.name == b.name) continue;
-                    var inside = DeepDive.P1.Lab.TownStoreRoute.InStore(a.point) || DeepDive.P1.Lab.TownStoreRoute.InStore(b.point);
+                    var inside = DeepDive.P1.Lab.TownStoreRoute.InStore(a.point) || DeepDive.P1.Lab.TownStoreRoute.InStore(b.point) || DeepDive.P1.Lab.TownStoreRoute.InFishShop(a.point) || DeepDive.P1.Lab.TownStoreRoute.InFishShop(b.point);
                     if (!inside) continue;   // only legs that start or end in the store are the helper's business
                     var path = new List<Vector2> { XZ(a.point) };
                     var p = a.point;

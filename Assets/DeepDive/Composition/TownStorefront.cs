@@ -82,6 +82,9 @@ namespace DeepDive.Composition
                 }
             }
 
+            // #357: an enterable service building (the fish shop) stands here: its own counter is the stall.
+            if (anchor.GetComponentInChildren<ServiceBuildingLayout>(true) != null) return null;
+
             var root = new GameObject(RootName).transform;
             root.SetParent(anchor.transform, false);
             var front = anchor.gameObject.AddComponent<TownStorefront>();
