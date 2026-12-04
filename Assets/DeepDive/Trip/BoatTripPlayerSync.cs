@@ -20,6 +20,7 @@ namespace DeepDive.Trip
         public readonly NetworkVariable<FixedString32Bytes> MySeatId = new NetworkVariable<FixedString32Bytes>();
         public readonly NetworkVariable<bool> AmOwner = new NetworkVariable<bool>();
         public readonly NetworkVariable<int> SeatedCount = new NetworkVariable<int>();
+        public readonly NetworkVariable<int> HelmRevision = new NetworkVariable<int>();
 
         public readonly NetworkVariable<Vector3> BoatWorldPosition = new NetworkVariable<Vector3>();
         public readonly NetworkVariable<float> BoatYaw = new NetworkVariable<float>();
@@ -35,6 +36,7 @@ namespace DeepDive.Trip
 
         private BoatHullPresentation hullPresentation;
         private ulong localRequestId;
+        private ulong localHelmSequence;
         private GameObject boatVisual;
         private Material runtimeBoatMaterial;
 
@@ -72,6 +74,7 @@ namespace DeepDive.Trip
         {
             if (!IsServer) return;
 
+            HelmRevision.Value = state.Revision;
             TripId.Value = new FixedString32Bytes(state.TripId);
             RouteId.Value = new FixedString32Bytes(state.RouteId);
             Phase.Value = (byte)state.Phase;
@@ -139,6 +142,28 @@ namespace DeepDive.Trip
         {
             if (!IsSpawned || !IsOwner) return;
             RequestReturnServerRpc(++localRequestId);
+        }
+
+        // Explicit entry point for the upcoming manual movement controller.
+        // The legacy route UI does not call it; there is no second moving authority.
+        public void SubmitHelmInputLocal(float throttle, float steering)
+        {
+            if (!IsSpawned || !IsOwner ||
+                MySeatId.Value.ToString() != BoatTripManager.HelmSeatId)
+                return;
+            SubmitHelmInputServerRpc(HelmRevision.Value, ++localHelmSequence, throttle, steering);
+        }
+
+        [ServerRpc(RequireOwnership = true, Delivery = RpcDelivery.Unreliable)]
+        private void SubmitHelmInputServerRpc(int revision, ulong sequence, float throttle,
+            float steering, ServerRpcParams rpc = default)
+        {
+            if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId) return;
+            var manager = FindFirstObjectByType<BoatTripManager>();
+            if (manager == null) return;
+            // Time and player identity come from the host, never from the packet.
+            manager.TrySubmitHelmInput(new PlayerId(OwnerClientId), revision, sequence,
+                throttle, steering, Time.unscaledTimeAsDouble);
         }
 
         [ServerRpc(RequireOwnership = true)]
