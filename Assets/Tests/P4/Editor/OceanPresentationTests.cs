@@ -12,6 +12,31 @@ namespace DeepDive.P4.Tests
     public sealed class OceanPresentationTests
     {
         [Test]
+        public void WaterContactIsBoundedAndDoesNotTreatSeatingOrTeleportAsSplash()
+        {
+            Assert.IsTrue(OceanVisualMath.TryWaterContact(LocomotionMode.Land, LocomotionMode.Surface, .4f, 1f, out var entering));
+            Assert.IsTrue(entering);
+            Assert.IsTrue(OceanVisualMath.TryWaterContact(LocomotionMode.Underwater, LocomotionMode.Land, .5f, 1f, out entering));
+            Assert.IsFalse(entering);
+            Assert.IsFalse(OceanVisualMath.TryWaterContact(LocomotionMode.Surface, LocomotionMode.Underwater, .3f, 1f, out _));
+            Assert.IsFalse(OceanVisualMath.TryWaterContact(LocomotionMode.Seated, LocomotionMode.Surface, .3f, 1f, out _));
+            Assert.IsFalse(OceanVisualMath.TryWaterContact(LocomotionMode.Land, LocomotionMode.Surface, 3f, 1f, out _));
+            Assert.IsFalse(OceanVisualMath.TryWaterContact(LocomotionMode.Land, LocomotionMode.Surface, .2f, .2f, out _));
+        }
+
+        [Test]
+        public void UnderwaterAudioFollowsRealFootprintAndSmoothDepthAndWindBoundsParticles()
+        {
+            Assert.AreEqual(0f, OceanVisualMath.UnderwaterAudioMix(7f, 8f, false));
+            Assert.AreEqual(0f, OceanVisualMath.UnderwaterAudioMix(8.2f, 8f, true));
+            Assert.That(OceanVisualMath.UnderwaterAudioMix(8f, 8f, true), Is.InRange(.001f, .99f));
+            Assert.AreEqual(1f, OceanVisualMath.UnderwaterAudioMix(7f, 8f, true));
+            Assert.AreEqual(0f, OceanVisualMath.UnderwaterAudioMix(float.NaN, 8f, true));
+            Assert.AreEqual(8, OceanVisualMath.ContactParticleCount(-1f));
+            Assert.AreEqual(16, OceanVisualMath.ContactParticleCount(2f));
+        }
+
+        [Test]
         public void BoatWakeUsesHullSizeAndActualHostVelocity()
         {
             Assert.IsTrue(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Outbound, Vector3.forward, out var small));
