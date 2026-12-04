@@ -27,6 +27,37 @@ namespace DeepDive.P3.Tests
         private PlayerId alice, bob, carol, dave;
         private ulong nextRequestId;
 
+        [Test]
+        public void PassengerPresentationUsesHostSpeedAndHullAndStopsAtRest()
+        {
+            Assert.IsTrue(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Rowboat, BoatTripPhase.Outbound, true, Vector3.forward * 2.5f, out var row));
+            Assert.IsTrue(BoatPassengerPresentationRules.TryProfile(BoatHullKind.ResearchVessel, BoatTripPhase.Inbound, true, -Vector3.forward * 6f, out var research));
+            Assert.AreEqual(1f, row.x);
+            Assert.AreEqual(1f, research.x);
+            Assert.Greater(row.y, research.y);
+            Assert.Greater(row.z, research.z);
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Docked, true, Vector3.forward, out _));
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Anchored, true, Vector3.forward, out _));
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Outbound, false, Vector3.forward, out _));
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Outbound, true, Vector3.zero, out _));
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Outbound, true, new Vector3(float.NaN,0,0), out _));
+        }
+
+        [Test]
+        public void PassengerCameraIsBoundedAndWindAndTurningAffectIt()
+        {
+            Assert.IsTrue(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Rowboat, BoatTripPhase.Outbound, true, Vector3.forward * 3f, out var profile));
+            for (var i = 0; i < 200; i++)
+            {
+                var offset = BoatPassengerPresentationRules.CameraOffset(profile, i * .05f, 100f, true);
+                Assert.That(offset.x, Is.InRange(-.8f, .8f));
+                Assert.That(offset.y, Is.InRange(-1.5f, 1.5f));
+            }
+            Assert.Greater(BoatPassengerPresentationRules.CameraOffset(profile, 0f, 75f, false).y,
+                BoatPassengerPresentationRules.CameraOffset(profile, 0f, -75f, false).y);
+            Assert.AreEqual(Vector2.zero, BoatPassengerPresentationRules.CameraOffset(Vector3.zero, 1f, 75f, true));
+        }
+
         [SetUp]
         public void SetUp()
         {
