@@ -17,7 +17,7 @@ namespace DeepDive.Composition
     [DisallowMultipleComponent]
     public sealed class RecordingNetworkBridge : MonoBehaviour
     {
-        public const string RequestMessage = "deepdive/p3/recording-request-v1";
+        public const string RequestMessage = "deepdive/p3/recording-request-v2";
         public const string ResultMessage = "deepdive/p3/recording-result-v1";
         private const float TargetRange = 35f;
         private const ulong CollectedStopNotice = ulong.MaxValue;
@@ -28,13 +28,15 @@ namespace DeepDive.Composition
             public readonly IRecordingTarget Target;
             public readonly double StartedAt;
             public readonly float MaxSeconds;
+            public readonly bool HeadMounted;
 
-            public ActiveRecordingTarget(ulong networkObjectId, IRecordingTarget target, double startedAt, float maxSeconds)
+            public ActiveRecordingTarget(ulong networkObjectId, IRecordingTarget target, double startedAt, float maxSeconds, bool headMounted)
             {
                 NetworkObjectId = networkObjectId;
                 Target = target;
                 StartedAt = startedAt;
                 MaxSeconds = maxSeconds;
+                HeadMounted = headMounted;
             }
         }
 
@@ -49,6 +51,7 @@ namespace DeepDive.Composition
         private ulong localLastAppliedRequest;
         private ulong automaticStopSequence;
         private bool cameraMode;
+        private bool headCameraMode;
         private bool localRecording;
         private ulong localRecordingTarget;
         private string localStatus = string.Empty;
@@ -67,6 +70,8 @@ namespace DeepDive.Composition
             var player = LocalPlayer();
             if (player == null || adapter.Session.State.Phase != SessionPhase.Dive) return;
             if (player.RepairHandsBusy) { ShowStatus("ONCE ONARIM PARCASINI BIRAK"); return; }
+            if (localRecording && headCameraMode) { SubmitLocal(player); return; }
+            headCameraMode = false;
             cameraMode = true;
             player.SetHeldEquipmentLocal(HeldEquipmentMode.Camera);
             SubmitLocal(player);
@@ -148,6 +153,7 @@ namespace DeepDive.Composition
                     ShowStatus("STOP RECORDING FIRST");
                 else
                 {
+                    headCameraMode = false;
                     cameraMode = !cameraMode;
                     player.SetHeldEquipmentLocal(cameraMode ? HeldEquipmentMode.Camera : HeldEquipmentMode.Harpoon);
                     ShowStatus(cameraMode ? "CAMERA OPEN" : "CAMERA CLOSED");
@@ -156,12 +162,26 @@ namespace DeepDive.Composition
 
             if (Application.isFocused && cameraMode && Input.GetKeyDown(KeyCode.R))
                 ToggleRecordingLocal();
-            var visible = (cameraMode || localRecording) && !player.Passive.Value && !player.RepairHandsBusy &&
-                player.CurrentHeldEquipment == HeldEquipmentMode.Camera;
+            if (Application.isFocused && Input.GetKeyDown(KeyCode.V) && !player.Seated.Value &&
+                !player.Passive.Value && !player.RepairHandsBusy)
+            {
+                if (localRecording && !headCameraMode) ShowStatus("STOP HAND CAMERA FIRST");
+                else if (!player.HeadCameraOwned.Value) ShowStatus("KAFA KAMERASI GEREKLI");
+                else
+                {
+                    headCameraMode = true;
+                    cameraMode = false;
+                    if (!localRecording) player.SetHeldEquipmentLocal(HeldEquipmentMode.Harpoon);
+                    SubmitLocal(player);
+                }
+            }
+            var visible = (cameraMode || localRecording || headCameraMode) && !player.Passive.Value && !player.RepairHandsBusy &&
+                (headCameraMode ? player.HeadCameraOwned.Value : player.CurrentHeldEquipment == HeldEquipmentMode.Camera);
             if (visible)
             {
                 if (cameraHud == null) cameraHud = gameObject.AddComponent<RecordingCameraHud>();
-                cameraHud.Show(OwnerCamera(player), localRecording, RecordingElapsedSeconds, player.CurrentCameraTier,
+                cameraHud.Show(OwnerCamera(player), localRecording, RecordingElapsedSeconds,
+                    headCameraMode ? HeadCameraEquipment.RecordingTier : player.CurrentCameraTier,
                     Time.unscaledTime < localStatusUntil ? localStatus : string.Empty);
             }
             else if (cameraHud != null) cameraHud.Hide();
@@ -170,7 +190,7 @@ namespace DeepDive.Composition
         private void ResetLocalPresentation()
         {
             if (cameraHud != null) cameraHud.Hide();
-            cameraMode = localRecording = false;
+            cameraMode = headCameraMode = localRecording = false;
             recordingStartedAt = 0;
             localRecordingTarget = 0;
             localStatus = string.Empty;
@@ -271,7 +291,7 @@ namespace DeepDive.Composition
 
             if (adapter.IsAuthority)
             {
-                HandleRequest(manager.LocalClientId, requestId, command, hasTarget, targetId);
+                HandleRequest(manager.LocalClientId, requestId, command, hasTarget, targetId, headCameraMode);
                 return;
             }
             if (messages == null) return;
@@ -281,22 +301,24 @@ namespace DeepDive.Composition
             writer.WriteValueSafe((byte)command);
             writer.WriteValueSafe(hasTarget);
             writer.WriteValueSafe(targetId);
+            writer.WriteValueSafe(headCameraMode);
             messages.SendNamedMessage(RequestMessage, NetworkManager.ServerClientId, writer);
         }
 
         private void RequestReceived(ulong sender, FastBufferReader reader)
         {
             // NGO's named-message reader still includes its already-consumed name hash.
-            if (!adapter.IsAuthority || reader.Length > 64 || !reader.TryBeginRead(18)) return;
+            if (!adapter.IsAuthority || reader.Length > 64 || !reader.TryBeginRead(19)) return;
             reader.ReadValueSafe(out ulong requestId);
             reader.ReadValueSafe(out byte commandByte);
             reader.ReadValueSafe(out bool hasTarget);
             reader.ReadValueSafe(out ulong targetId);
-            HandleRequest(sender, requestId, (RecordingCommand)commandByte, hasTarget, targetId);
+            reader.ReadValueSafe(out bool headMounted);
+            HandleRequest(sender, requestId, (RecordingCommand)commandByte, hasTarget, targetId, headMounted);
         }
 
         private void HandleRequest(ulong sender, ulong requestId, RecordingCommand command,
-            bool hasTarget, ulong targetId)
+            bool hasTarget, ulong targetId, bool headMounted)
         {
             if (requestId == 0 || requestId >= (1UL << 63)) return;
             lastRequestByPlayer.TryGetValue(sender, out var lastRequestId);
@@ -318,12 +340,18 @@ namespace DeepDive.Composition
             if (manager.ConnectedClients.TryGetValue(sender, out var connected) && connected.PlayerObject != null)
                 player = connected.PlayerObject.GetComponent<NetworkPlayer>();
 
+            if (isRecording && activeTargetByPlayer.TryGetValue(sender, out var activeTake))
+                headMounted = activeTake.HeadMounted; // stop never changes the locked mode
+            var tier = player == null ? CameraTier.None :
+                headMounted ? HeadCameraEquipment.RecordingTier : player.CurrentCameraTier;
             if (result == PlayerActionResult.Accepted &&
-                (player == null || !player.IsSpawned || player.Passive.Value || player.RepairHandsBusy ||
-                 player.CurrentHeldEquipment != HeldEquipmentMode.Camera))
-                result = PlayerActionResult.InvalidState;
-            if (result == PlayerActionResult.Accepted && command == RecordingCommand.Start &&
-                CameraRecordingLimits.MaxSeconds(player.CurrentCameraTier) <= 0f)
+                (player == null || !player.IsSpawned ||
+                 (command == RecordingCommand.Start &&
+                   (!PlayerPresentationRules.CanStartRecording(headMounted, player.HeadCameraOwned.Value,
+                       player.CurrentCameraTier != CameraTier.None, player.CurrentHeldEquipment,
+                       state.Phase == SessionPhase.Dive, player.Passive.Value, player.RepairHandsBusy) ||
+                    (headMounted && (player.Seated.Value || DayLock.IsLocked)) ||
+                    CameraRecordingLimits.MaxSeconds(tier) <= 0f))))
                 result = PlayerActionResult.InvalidState;
 
             IRecordingTarget recordingTarget = null;
@@ -357,7 +385,6 @@ namespace DeepDive.Composition
             {
                 // The host supplies the replicated tier from NetworkPlayer. No client-sent tier or
                 // range value is trusted here; Utku's recording evaluator remains the validation authority.
-                var tier = player != null ? player.CurrentCameraTier : CameraTier.None;
                 var candidate = new RecordingCandidate(requestId, state.DiveId, new PlayerId(sender), recordingTarget, tier);
                 result = command == RecordingCommand.Start
                     ? RecordingEvaluation.TryStart(candidate)
@@ -368,7 +395,7 @@ namespace DeepDive.Composition
             {
                 if (command == RecordingCommand.Start)
                     activeTargetByPlayer[sender] = new ActiveRecordingTarget(lockedNetworkObjectId, recordingTarget,
-                        Time.realtimeSinceStartupAsDouble, CameraRecordingLimits.MaxSeconds(player.CurrentCameraTier));
+                        Time.realtimeSinceStartupAsDouble, CameraRecordingLimits.MaxSeconds(tier), headMounted);
                 else
                     activeTargetByPlayer.Remove(sender);
             }
@@ -377,7 +404,8 @@ namespace DeepDive.Composition
                 activeTargetByPlayer.Remove(sender); // a destroyed target must not lock REC forever
 
             if (player != null && player.IsSpawned)
-                player.SetRecordingPresentationServer(activeTargetByPlayer.ContainsKey(sender));
+                player.SetRecordingPresentationServer(activeTargetByPlayer.TryGetValue(sender, out var remainingTake),
+                    remainingTake.HeadMounted);
 
             SendResult(sender, requestId, command, result);
         }
@@ -389,7 +417,11 @@ namespace DeepDive.Composition
             {
                 var owner = entry.Key;
                 var take = entry.Value;
-                if (now - take.StartedAt < take.MaxSeconds) continue;
+                var headUnavailable = take.HeadMounted && (DayLock.IsLocked ||
+                    !manager.ConnectedClients.TryGetValue(owner, out var connection) || connection.PlayerObject == null ||
+                    !connection.PlayerObject.TryGetComponent<NetworkPlayer>(out var diver) || !diver.IsSpawned ||
+                    diver.Passive.Value || diver.Seated.Value || diver.RepairHandsBusy || !diver.HeadCameraOwned.Value);
+                if (!headUnavailable && now - take.StartedAt < take.MaxSeconds) continue;
                 StopOnServer(owner, take, 0);
             }
         }
@@ -479,8 +511,9 @@ namespace DeepDive.Composition
             localRecordingTarget = active ? targetId : 0;
 
             var player = LocalPlayer();
-            if (player != null)
+            if (player != null && !headCameraMode)
                 player.SetHeldEquipmentLocal(active || cameraMode ? HeldEquipmentMode.Camera : HeldEquipmentMode.Harpoon);
+            if (!active && headCameraMode) headCameraMode = false;
 
             if (requestId == CollectedStopNotice && command == RecordingCommand.Stop)
                 ShowStatus(AutomaticStopStatus(true, result));
@@ -507,7 +540,7 @@ namespace DeepDive.Composition
         private void OnGUI()
         {
             if (adapter == null || adapter.Session.State.Phase != SessionPhase.Dive || LocalPlayer() == null || cameraMode || localRecording) return;
-            GUI.Box(new Rect(Screen.width - 190, 18, 170, 26), "[C] CAMERA");
+            GUI.Box(new Rect(Screen.width - 270, 18, 250, 26), "[C] CAMERA | [V] HEAD CAM");
             if (Time.unscaledTime < localStatusUntil)
                 GUI.Box(new Rect(Screen.width * .5f - 110, 118, 220, 28), localStatus);
         }

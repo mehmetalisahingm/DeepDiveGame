@@ -160,6 +160,8 @@ namespace DeepDive.Economy
             // (range, low light, speed, capacity, damage) is Mehmet's/Utku's rule, resolved from the owning player's loadout.
             _catalog[CameraAdvancedId] = new EquipmentDefinition(CameraAdvancedId, "camera", 2, 400);
             _catalog[CameraProId] = new EquipmentDefinition(CameraProId, "camera", 3, 900);
+            _catalog[HeadCameraEquipment.Id] = new EquipmentDefinition(HeadCameraEquipment.Id,
+                HeadCameraEquipment.Slot, 1, HeadCameraEquipment.Price);
             _catalog[FinsId] = new EquipmentDefinition(FinsId, "fins", 1, 220);
             _catalog[BagId] = new EquipmentDefinition(BagId, "bag", 1, 260);
             _catalog[HarpoonId] = new EquipmentDefinition(HarpoonId, "harpoon", 1, 300);
