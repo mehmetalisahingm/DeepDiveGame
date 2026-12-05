@@ -367,6 +367,16 @@ namespace DeepDive.Editor
                 exit, ledgeTurn, beach
             };
             yield return Drive(ctx, "e", "optional walk: reachable town perimeter + pier spur", e, false);
+
+            // f/g) #354: the town line, out (home -> east court -> store street -> store door -> west terrace -> beach -> pier)
+            // and home (pier -> fish buyer -> recording buyer -> home), with the house's own corridor to and from spawn 0.
+            var f = Leave(A(WorldAnchorIds.HomeSpawn(0)));
+            f.RemoveAt(f.Count - 1);
+            f.AddRange(ContinuousTownLayout.PedestrianLine.Outbound.Skip(1).Select(XZ));
+            yield return Drive(ctx, "f", "#354 town line out: home -> east court -> store street -> store -> west terrace -> pier", f, false);
+            var g = ContinuousTownLayout.PedestrianLine.Return.Select(XZ).ToList();
+            g.AddRange(new[] { Corridor(-1f, bedNorth), Corridor(-1f, A(WorldAnchorIds.HomeSpawn(0)).y), A(WorldAnchorIds.HomeSpawn(0)) });
+            yield return Drive(ctx, "g", "#354 town line home: pier -> fish -> recording -> home", g, false);
         }
 
         private static Route Drive(Ctx ctx, string id, string label, List<Vector2> waypoints, bool expectsSea)

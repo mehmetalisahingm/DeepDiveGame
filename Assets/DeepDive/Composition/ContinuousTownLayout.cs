@@ -142,6 +142,58 @@ namespace DeepDive.Composition
             public static readonly Vector3[] Loop = { NorthMouth, NorthLane, CourtNorth, CourtMiddle, CourtSouth, SouthLane, SouthMouth };
         }
 
+        // #354 (option A, Mehmet 4 Dec): one walkable town line through the pieces that already exist, with no new
+        // coordinates for the scene, the home or the service anchors. Out of the house, round the east neighbourhood
+        // (#301) back into the main street, along it into the store side street (#296) to the equipment store door, out of
+        // the beach's west fence onto the west walk (#302) and up to its terrace for the view over the harbour, back down
+        // and across the beach south of the repair cradle onto the pier. Home again the short way past the fish and the
+        // recording buyers. It is a line to walk, not a gate: every short way stays open. Walkers and tests follow it.
+        public static class PedestrianLine
+        {
+            public static readonly Vector3 TerraceStop = new Vector3(-16.2f, WestShoreWalk.TerraceY, -1.2f);
+
+            // Every leg keeps at least 0.65 m off the town dressing's props (TownDressing, measured on their drawn bounds): through
+            // the gap between the square's crates and planter into the south lane, into the court from its south-west corner
+            // and round its planter on the west, out of the north lane between the palm and the barrels, past the store corner
+            // lamp on its north side, east of the palm at the beach's west end.
+            public static readonly Vector3[] Outbound =
+            {
+                HomeRig.Door, P(0f, -36f), P(4f, -33.6f), P(5.4f, -32.85f), P(8.6f, -32.85f), P(13.4f, -34f),
+                P(17f, -32.8f), P(21.2f, -32.7f),   // the south lane, north of the court's crates
+                P(22.5f, -31.5f), P(22.5f, -28f), P(22.4f, -24f),   // the court's west side, round its planter
+                P(21f, -22.3f), P(16f, -22.2f), P(12.6f, -21.95f),   // the north lane and its mouth
+                P(5f, -21f), P(0f, -20.4f), P(-3.2f, -19.9f), EquipmentStoreDoorOutside,
+                P(-8.4f, -19.3f), P(-8.4f, -14.2f), P(-13f, -13.25f),
+                WestShoreWalk.LandingPoint, WestShoreWalk.RampFoot, WestShoreWalk.RampTop, TerraceStop,
+                WestShoreWalk.RampTop, WestShoreWalk.RampFoot, WestShoreWalk.LandingPoint, P(-13f, -13.25f),
+                P(0.3f, -15.3f), P(7.6f, -15.0f),   // the beach south of the cradle, before and after the repair
+                P(8.4f, -12.6f), P(9f, -9f), P(9f, -4f)
+            };
+
+            // Index of the store door in Outbound: home -> store -> pier is the walk Mehmet's 130-150 m / 35-40 s target reads.
+            public static int StoreIndex => System.Array.IndexOf(Outbound, EquipmentStoreDoorOutside);
+            public static int TerraceIndex => System.Array.IndexOf(Outbound, TerraceStop);
+
+            public static readonly Vector3[] Return =
+            {
+                P(9f, -4f), P(9f, -9f), P(8.4f, -12.6f), P(7.6f, -15.0f), P(0.3f, -16.5f), P(0f, -24.5f), P(-2.6f, -26.6f),
+                StorefrontPositions[1] + Vector3.forward * 1.7f,   // the fish buyer's customer point
+                StorefrontPositions[2] + Vector3.forward * 1.7f,   // the recording buyer's
+                P(0.5f, -30f), P(0f, -36f), HomeRig.Door
+            };
+
+            public static float Length(Vector3[] line, int from = 0, int to = -1)
+            {
+                if (to < 0) to = line.Length - 1;
+                var length = 0f;
+                for (var i = from + 1; i <= to; i++)
+                    length += Vector2.Distance(new Vector2(line[i - 1].x, line[i - 1].z), new Vector2(line[i].x, line[i].z));
+                return length;
+            }
+
+            private static Vector3 P(float x, float z) => new Vector3(x, WalkSurfaceY, z);
+        }
+
         public enum BlockMaterial { Sand, Building }
 
         // #153: one built cube, world center and size. Build() creates exactly these rows in list order;
