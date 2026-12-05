@@ -33,6 +33,7 @@ namespace DeepDive.Session
             }
         }
         private readonly Dictionary<PlayerId, bool> _ready = new Dictionary<PlayerId, bool>();
+        private readonly HashSet<PlayerId> _disconnectedCrew = new HashSet<PlayerId>();
 
         public SessionState State => _state;
         public IReadOnlyDictionary<PlayerId, bool> Roster => _ready;
@@ -43,6 +44,7 @@ namespace DeepDive.Session
             CampaignStarted = false;
             _state = SessionState.CreateLobby(sessionId, regionId);
             _ready.Clear();
+            _disconnectedCrew.Clear();
             RaiseStateChanged();
             RaiseRosterChanged();
         }
@@ -56,6 +58,7 @@ namespace DeepDive.Session
             if (_state.Phase != SessionPhase.Lobby) return SessionActionResult.WrongPhase;
             if (_ready.Count >= CampaignPartySize) return SessionActionResult.RoomFull;
 
+            _disconnectedCrew.Remove(player);
             _ready[player] = false;
             RaiseRosterChanged();
             return SessionActionResult.Ok;
@@ -67,8 +70,34 @@ namespace DeepDive.Session
             if (!_ready.Remove(player))
                 return SessionActionResult.PlayerInactive;
 
+            if (CampaignStarted) _disconnectedCrew.Add(player);
             RaiseRosterChanged();
             return SessionActionResult.Ok;
+        }
+
+        // Host-side roster primitive for the authenticated reconnect coordinator.
+        // A disconnected roster entry is NOT proof of identity: the caller must
+        // first validate the campaign ticket, exact seat and other state authorities.
+        // Never expose this method as a client command or a normal Join fallback.
+        public bool CanRestoreDisconnectedCrewMember(string campaignId, PlayerId previous, PlayerId replacement) =>
+            (Bridge == null || Bridge.IsAuthority) && CampaignStarted &&
+            !string.IsNullOrEmpty(campaignId) &&
+            string.Equals(campaignId, _state.SessionId, StringComparison.Ordinal) &&
+            !previous.Equals(replacement) && _disconnectedCrew.Contains(previous) &&
+            !_disconnectedCrew.Contains(replacement) &&
+            !_ready.ContainsKey(previous) && !_ready.ContainsKey(replacement) &&
+            _ready.Count < CampaignPartySize;
+
+        // Call on the host main thread after preflighting all other migration
+        // authorities. Preserve campaign, phase and revision. In a lobby the
+        // returning player must explicitly ready again, not inherit a stale vote.
+        public bool TryRestoreDisconnectedCrewMember(string campaignId, PlayerId previous, PlayerId replacement)
+        {
+            if (!CanRestoreDisconnectedCrewMember(campaignId, previous, replacement)) return false;
+            _ready.Add(replacement, false);
+            _disconnectedCrew.Remove(previous);
+            RaiseRosterChanged();
+            return true;
         }
 
         public SessionActionResult SetReady(PlayerId player, bool ready)

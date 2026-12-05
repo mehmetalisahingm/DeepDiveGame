@@ -134,6 +134,67 @@ namespace DeepDive.P1.Tests
             Assert.AreEqual(SessionActionResult.NotHost, session.Join(new PlayerId(1)));
             Assert.AreEqual(0, session.State.Revision);
         }
+        [Test] public void AuthenticatedCrewRestoreKeepsLiveDiveAndRejectsDuplicateOrForeignCampaign()
+        {
+            var original = new PlayerId(1);
+            var replacement = new PlayerId(9);
+            session.Join(original);
+            session.SetReady(new PlayerId(0), true);
+            session.SetReady(original, true);
+            Assert.AreEqual(SessionActionResult.Ok, session.BeginPrep());
+            Assert.AreEqual(SessionActionResult.Ok, session.BeginDive("dive"));
+            Assert.AreEqual(SessionActionResult.Ok, session.Leave(original));
+            var state = session.State;
+            Assert.AreEqual(SessionActionResult.WrongPhase, session.Join(replacement));
+            Assert.IsFalse(session.TryRestoreDisconnectedCrewMember("other", original, replacement));
+            Assert.IsFalse(session.TryRestoreDisconnectedCrewMember("room", original, new PlayerId(0)));
+            Assert.IsFalse(session.TryRestoreDisconnectedCrewMember("room", new PlayerId(7), replacement));
+            Assert.IsFalse(session.TryRestoreDisconnectedCrewMember("room", original, original));
+            bridge.IsAuthority = false;
+            Assert.IsFalse(session.TryRestoreDisconnectedCrewMember("room", original, replacement));
+            bridge.IsAuthority = true;
+            Assert.IsTrue(session.CanRestoreDisconnectedCrewMember("room", original, replacement));
+            var changes = 0;
+            session.OnRosterChanged += _ => changes++;
+            Assert.IsTrue(session.TryRestoreDisconnectedCrewMember("room", original, replacement));
+            Assert.IsFalse(session.Roster.ContainsKey(original));
+            Assert.IsFalse(session.Roster[replacement]);
+            Assert.AreEqual(state.Revision, session.State.Revision);
+            Assert.AreEqual(state.Phase, session.State.Phase);
+            Assert.AreEqual(state.DiveId, session.State.DiveId);
+            Assert.AreEqual(state.SessionId, session.State.SessionId);
+            Assert.IsTrue(session.CampaignStarted);
+            Assert.IsFalse(session.TryRestoreDisconnectedCrewMember("room", original, new PlayerId(10)));
+            Assert.AreEqual(1, changes);
+        }
+
+        [Test] public void CrewRestoreRequiresStartedCampaignAndCannotOverfillOrCrossReset()
+        {
+            var original = new PlayerId(1);
+            var replacement = new PlayerId(9);
+            session.Join(original);
+            session.Leave(original);
+            Assert.IsFalse(session.TryRestoreDisconnectedCrewMember("room", original, replacement));
+            session.Join(original);
+            session.SetReady(new PlayerId(0), true);
+            session.SetReady(original, true);
+            session.BeginPrep(); session.BeginDive("dive"); session.BeginReturn(); session.CompleteReturn();
+            session.Leave(original);
+            for (ulong id = 2; id <= 4; id++) session.Join(new PlayerId(id));
+            Assert.AreEqual(4, session.Roster.Count);
+            Assert.IsFalse(session.TryRestoreDisconnectedCrewMember("room", original, replacement));
+            session.Leave(new PlayerId(4));
+            Assert.IsTrue(session.TryRestoreDisconnectedCrewMember("room", original, replacement));
+            Assert.IsFalse(session.Roster[replacement]);
+            Assert.IsFalse(session.AllReady);
+            session.Leave(replacement);
+            session.Initialize("new-room", "DiveTestArea");
+            session.Join(new PlayerId(0));
+            session.SetReady(new PlayerId(0), true);
+            session.BeginPrep();
+            Assert.IsFalse(session.TryRestoreDisconnectedCrewMember("new-room", replacement, new PlayerId(10)));
+        }
+
         [Test] public void RemoteRosterReplacesDisconnectedPlayersAndRejectsOldRevision()
         {
             bridge.IsAuthority = false;
