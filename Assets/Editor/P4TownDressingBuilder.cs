@@ -50,7 +50,7 @@ namespace DeepDive.EditorTools
                 Fences(Group(root.transform, "Fences"));
                 Paving(Group(root.transform, "Paving"));
                 var props = Group(root.transform, "Props");
-                Lamp(props, "LampEastNear", new Vector2(2.9f, -17.5f), 180f);
+                Lamp(props, "LampEastNear", new Vector2(2.7f, -17.8f), 180f);
                 Lamp(props, "LampWestNear", new Vector2(-3.7f, -18.1f), 0f);
                 Lamp(props, "LampEastMid", new Vector2(3.9f, -23.8f), 180f);
                 Lamp(props, "LampWestMid", new Vector2(-3.9f, -23.8f), 0f);
@@ -59,11 +59,11 @@ namespace DeepDive.EditorTools
                 Lamp(props, "LampEastFar", new Vector2(11.9f, -26.5f), 180f);
                 Lamp(props, "LampApproachEast", new Vector2(2.1f, -40.3f), 180f);
                 Lamp(props, "LampApproachWest", new Vector2(-2.5f, -39.6f), 0f);
-                Bunting(props, new Vector3(-3.7f, G + 3.1f, -18.1f), new Vector3(2.9f, G + 3.1f, -17.5f));
+                Bunting(props, new Vector3(-3.7f, G + 3.1f, -18.1f), new Vector3(2.7f, G + 3.1f, -17.8f));
                 Bunting(props, new Vector3(-3.9f, G + 3.1f, -23.8f), new Vector3(3.9f, G + 3.1f, -23.8f));
                 Bunting(props, new Vector3(-2.5f, G + 3.1f, -39.6f), new Vector3(2.1f, G + 3.1f, -40.3f));
 
-                Palm(props, "shore-palm-1", new Vector2(10.4f, -17.1f), 20f);
+                Shore(props, "shore-palm-1", new Vector2(10.4f, -17.1f), 20f, 0.8f);   // 0.8: a full palm reaches the town line's beach leg
                 Shore(props, "shore-palm-2", new Vector2(-11.7f, -17.1f), 140f, 0.7f);   // smaller: a full palm's fronds reach route b at this corner
                 // #301: was (12.8, -34.2), in the mouth of the south lane; now by the fence between the two lanes.
                 Palm(props, "shore-palm-3", new Vector2(10.4f, -25.6f), 80f);

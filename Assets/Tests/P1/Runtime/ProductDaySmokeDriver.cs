@@ -42,7 +42,7 @@ namespace DeepDive.P1.Lab
             public int eastCourtLoops;
             public int townLineWalks, townLineMet;
             public float townLineSeconds, townLineMetres;
-            public List<string> townLineFrames = new List<string>();
+            public List<string> townLineFrames = new List<string>(), townLineTrace = new List<string>();
             public int westShoreWalks;
             public float westShoreHighestY;
             public int shoreRampWalks;
