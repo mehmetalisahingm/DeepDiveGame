@@ -68,22 +68,22 @@ namespace DeepDive.EditorTools
                 // #301: was (12.8, -34.2), in the mouth of the south lane; now by the fence between the two lanes.
                 Palm(props, "shore-palm-3", new Vector2(10.4f, -25.6f), 80f);
                 Palm(props, "shore-palm-2", new Vector2(-12.5f, -32.8f), 200f);
-                Palm(props, "shore-palm-1", new Vector2(11.2f, -24.3f), 60f);
+                Palm(props, "shore-palm-1", new Vector2(8.9f, -25.3f), 60f);
 
                 Cluster(props, "StallCrates", new Vector2(11.2f, -31.8f), 0f);
-                Cluster(props, "EastBarrels", new Vector2(9.9f, -19.6f), 90f);
+                Cluster(props, "EastBarrels", new Vector2(9.9f, -19.5f), 90f);
                 Cluster(props, "MidCrates", new Vector2(6.8f, -33.3f), 15f);
                 Cluster(props, "WestCrates", new Vector2(-6.8f, -33.3f), -20f);
                 Shore(props, "shore-prop-anchor", new Vector2(8.4f, -17.6f), 120f, 0.9f);
                 Shore(props, "shore-prop-chest", new Vector2(11.8f, -29.3f), -40f, 0.9f);
-                Shore(props, "shore-prop-bucket-fishes", new Vector2(7.1f, -22.8f), 30f, 0.9f);
+                Shore(props, "shore-prop-bucket-fishes", new Vector2(6.2f, -22.8f), 30f, 0.9f);
                 Shore(props, "shore-prop-barrel", new Vector2(7.2f, -25.2f), 0f, 0.9f);
                 Bench(props, "BenchEast", new Vector2(6.6f, -18.7f), 0f);
                 Bench(props, "BenchWest", new Vector2(-9.9f, -16.6f), 0f);
-                Bench(props, "BenchEastStall", new Vector2(8.0f, -23.2f), 90f);
+                Bench(props, "BenchEastStall", new Vector2(7.9f, -23.5f), 90f);
                 Planter(props, "PlanterEast", new Vector2(4.6f, -31.9f));
                 Planter(props, "PlanterWest", new Vector2(-4.4f, -31.9f));
-                Planter(props, "PlanterApproachEast", new Vector2(2.0f, -34.0f));
+                Planter(props, "PlanterApproachEast", new Vector2(2.0f, -33.7f));
                 // #296: light the store's corner where the side street turns, and point the way from the square.
                 Lamp(props, "LampStoreCorner", new Vector2(-1.5f, -22.1f), 180f);
                 Signpost(props, "SignStoreStreet", new Vector2(-4.0f, -25.6f), -90f);
@@ -93,7 +93,7 @@ namespace DeepDive.EditorTools
                 Lamp(props, "LampEastCourt", new Vector2(26.0f, -26.2f), 180f);
                 Bench(props, "BenchEastCourt", new Vector2(25.4f, -29.8f), 270f);
                 Palm(props, "shore-palm-3", new Vector2(25.9f, -34.9f), 150f);
-                Cluster(props, "EastCourtCrates", new Vector2(22.7f, -34.3f), 10f);
+                Cluster(props, "EastCourtCrates", new Vector2(23.1f, -34.4f), 10f);
                 // #354 town line (ContinuousTownLayout.PedestrianLine), within the 14-light budget: the east landmark, a mast
                 // rising out of the court's planter with a pennant by day and a lantern by night, the first thing a walker sees
                 // coming out of either lane into the court (the east building hides it from the square; the north lane also has
@@ -101,7 +101,7 @@ namespace DeepDive.EditorTools
                 // court; a lamp on the beach where the line leaves for the west walk (whose beacon is WestShoreWalk's). Checked
                 // against the line by P354TownLineTests on their drawn bounds.
                 LandmarkMast(props, "LandmarkEastCourt", new Vector2(24.0f, -28.0f));
-                Lamp(props, "LampSouthLane", new Vector2(18.5f, -35.1f), -90f);
+                Lamp(props, "LampSouthLane", new Vector2(18.4f, -33.1f), 90f);   // against the building, arm over the lane
                 Lamp(props, "LampWestLanding", new Vector2(-14.0f, -11.5f), -90f);   // clear of the hull part pickup (-12, -12.5)
 
                 var lighting = root.AddComponent<DressingLighting>();

@@ -141,18 +141,19 @@ namespace DeepDive.Composition
         {
             public static readonly Vector3 TerraceStop = new Vector3(-16.2f, WestShoreWalk.TerraceY, -1.2f);
 
-            // Every leg keeps at least 0.65 m off the town dressing's props (TownDressing, measured on their drawn bounds): through
-            // the gap between the square's crates and planter into the south lane, into the court from its south-west corner
-            // and round its planter on the west, out of the north lane between the palm and the barrels, past the store corner
-            // lamp on its north side, east of the palm at the beach's west end.
+            // Every leg keeps the town dressing's own placement rule (1.1 m + the prop's radius off a route) and 0.6 m off the
+            // props' drawn bounds: along the square's south edge (route e's line) into the south lane, into the court at its
+            // south-west corner and round its planter on the west, out of the north lane and along the main street north of
+            // the stalls, past the store corner lamp on its north side, from the store door the shopping route's leg (b)
+            // towards the beach and west past the bench to the fence opening.
             public static readonly Vector3[] Outbound =
             {
-                HomeRig.Door, P(0f, -36f), P(4f, -33.6f), P(5.4f, -32.85f), P(8.6f, -32.85f), P(13.4f, -34f),
-                P(17f, -32.8f), P(21.2f, -32.7f),   // the south lane, north of the court's crates
-                P(22.5f, -31.5f), P(22.5f, -28f), P(22.4f, -24f),   // the court's west side, round its planter
-                P(21f, -22.3f), P(16f, -22.2f), P(12.6f, -21.95f),   // the north lane and its mouth
+                HomeRig.Door, P(0f, -36f), P(3.2f, -35.4f), P(13.4f, -35.4f),
+                P(16f, -34.6f), P(19.5f, -34.6f),   // the south lane
+                P(22.1f, -32.4f), P(22.1f, -28f), P(22.1f, -23.8f),   // into the court and round its planter on the west
+                P(20.5f, -22.6f), P(16f, -22.6f), P(12.4f, -21.95f),   // the north lane and its mouth
                 P(5f, -21f), P(0f, -20.4f), P(-3.2f, -19.9f), EquipmentStoreDoorOutside,
-                P(-8.4f, -19.3f), P(-8.4f, -14.2f), P(-13f, -13.25f),
+                P(-6f, -16f), P(-9.6f, -14.2f), P(-13f, -13.25f),
                 WestShoreWalk.LandingPoint, WestShoreWalk.RampFoot, WestShoreWalk.RampTop, TerraceStop,
                 WestShoreWalk.RampTop, WestShoreWalk.RampFoot, WestShoreWalk.LandingPoint, P(-13f, -13.25f),
                 P(0.3f, -15.3f), P(7.6f, -15.0f),   // the beach south of the cradle, before and after the repair
