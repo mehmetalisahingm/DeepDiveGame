@@ -74,9 +74,9 @@ namespace DeepDive.P1.Lab
             // What to look at when standing on a landmark point, whichever way the line is walked.
             var looks = new Dictionary<Vector3, (string, Vector3)>
             {
-                [new Vector3(21.2f, ContinuousTownLayout.WalkSurfaceY, -32.7f)] = ("east-mast", new Vector3(24f, ContinuousTownLayout.WalkSurfaceY + 5.5f, -28f)),
+                [new Vector3(22.1f, ContinuousTownLayout.WalkSurfaceY, -32.4f)] = ("east-mast", new Vector3(24f, ContinuousTownLayout.WalkSurfaceY + 5.5f, -28f)),
                 [ContinuousTownLayout.EquipmentStoreDoorOutside] = ("store", new Vector3(-10f, ContinuousTownLayout.WalkSurfaceY + 2.2f, -22f)),
-                [new Vector3(-8.4f, ContinuousTownLayout.WalkSurfaceY, -14.2f)] = ("west-beacon", WestShoreWalk.BeaconBase + Vector3.up * 4.5f),
+                [new Vector3(-9.6f, ContinuousTownLayout.WalkSurfaceY, -14.2f)] = ("west-beacon", WestShoreWalk.BeaconBase + Vector3.up * 4.5f),
                 [ContinuousTownLayout.PedestrianLine.TerraceStop] = ("terrace", new Vector3(9f, ContinuousTownLayout.WalkSurfaceY + 1f, -4f)),
                 [new Vector3(9f, ContinuousTownLayout.WalkSurfaceY, -4f)] = ("pier", new Vector3(0f, ContinuousTownLayout.WalkSurfaceY + 3f, -26f)),
                 [ContinuousTownLayout.StorefrontPositions[1] + Vector3.forward * 1.7f] = ("fish", ContinuousTownLayout.StorefrontPositions[1] + Vector3.up * 1.2f)
