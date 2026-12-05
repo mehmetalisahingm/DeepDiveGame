@@ -3143,14 +3143,14 @@
                 },
                 {
                     "x": 0.30000001192092898,
-                    "y": -15.300000190734864
+                    "y": -15.899999618530274
                 },
                 {
-                    "x": 7.599999904632568,
-                    "y": -15.0
+                    "x": 7.800000190734863,
+                    "y": -15.899999618530274
                 },
                 {
-                    "x": 8.399999618530274,
+                    "x": 8.600000381469727,
                     "y": -12.600000381469727
                 },
                 {
@@ -3162,15 +3162,15 @@
                     "y": -4.0
                 }
             ],
-            "plannedLength": 160.91299438476563,
-            "drivenLength": 160.7779998779297,
-            "simSeconds": 40.2400016784668,
-            "secondsAtWalkSpeed": 40.19499969482422,
+            "plannedLength": 162.0489959716797,
+            "drivenLength": 161.89500427246095,
+            "simSeconds": 40.52000045776367,
+            "secondsAtWalkSpeed": 40.4739990234375,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 2012,
+            "frames": 2026,
             "blockedFrames": 0,
             "narrowestWidth": 1.5570000410079957,
             "narrowestMargin": 0.6970000267028809,
@@ -3187,7 +3187,7 @@
             "narrowestOutsideHomeBetween": "ground ends | ground ends",
             "endPosition": {
                 "x": 9.0,
-                "y": -4.008999824523926
+                "y": -4.039999961853027
             },
             "failures": []
         },
@@ -3206,12 +3206,12 @@
                     "y": -9.0
                 },
                 {
-                    "x": 8.399999618530274,
+                    "x": 8.600000381469727,
                     "y": -12.600000381469727
                 },
                 {
-                    "x": 7.599999904632568,
-                    "y": -15.0
+                    "x": 7.800000190734863,
+                    "y": -15.899999618530274
                 },
                 {
                     "x": 0.30000001192092898,
@@ -3258,15 +3258,15 @@
                     "y": -49.5
                 }
             ],
-            "plannedLength": 68.1780014038086,
-            "drivenLength": 68.13700103759766,
-            "simSeconds": 17.100000381469728,
-            "secondsAtWalkSpeed": 17.034000396728517,
+            "plannedLength": 69.08799743652344,
+            "drivenLength": 69.0199966430664,
+            "simSeconds": 17.31999969482422,
+            "secondsAtWalkSpeed": 17.2549991607666,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 855,
+            "frames": 866,
             "blockedFrames": 0,
             "narrowestWidth": 1.5570000410079957,
             "narrowestMargin": 0.6970000267028809,
