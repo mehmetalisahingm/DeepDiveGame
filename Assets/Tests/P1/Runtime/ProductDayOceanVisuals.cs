@@ -22,12 +22,14 @@ namespace DeepDive.P1.Lab
         // piece and saves the frame; then it swims back up clear of the slope. Same owner input and host movement.
         private bool TrailFrames=>Arg("-p356-trail-frames")=="1";
         private static int TrailStops=>BossTrailVisuals.PieceIds.Length*2;
-        // Each slot frames the piece from its own side (1.6 m apart) so the players never stand in each other's shot.
-        private static Vector3 TrailStop(int piece,bool close,int slot)
+        // Each slot frames the piece from its own side (1.6 m apart, centred on the piece) so the players never stand in
+        // each other's shot; with four players this is also the four-diver approach and retreat along the trail.
+        private float TrailLane=>(report.slot-(expected-1)*0.5f)*1.6f;
+        private Vector3 TrailStop(int piece,bool close)
         {
             var at=BossTrailVisuals.PositionOf(piece);
             var back=close?1.8f:4.5f;var up=close?1.2f:2f;
-            var x=at.x+(slot-0.5f)*1.6f;var z=at.z-back;
+            var x=at.x+TrailLane;var z=at.z-back;
             var y=Mathf.Max(at.y+up,DeepDive.World.SeabedProfile.FloorHeight(x,z)+1.2f);
             return new Vector3(x,y,z);
         }
@@ -68,9 +70,9 @@ namespace DeepDive.P1.Lab
                 if(TrailFrames)
                 {
                     WreckNightFixture(true);
-                    var stops=new System.Collections.Generic.List<Vector3>{P(9,-12.5f),P(-6.5f,-11.2f),new Vector3(-6.5f+report.slot,6.3f,-5)};
-                    for(var i=0;i<BossTrailVisuals.PieceIds.Length;i++){stops.Add(TrailStop(i,false,report.slot));stops.Add(TrailStop(i,true,report.slot));}
-                    stops.Add(new Vector3(-3,-14,45));stops.Add(new Vector3(-3,-4,30));stops.Add(new Vector3(-3,2,9));
+                    var stops=new System.Collections.Generic.List<Vector3>{BeachLane(report.slot),P(-6.5f,-11.2f),new Vector3(-6.5f+report.slot,6.3f,-5)};
+                    for(var i=0;i<BossTrailVisuals.PieceIds.Length;i++){stops.Add(TrailStop(i,false));stops.Add(TrailStop(i,true));}
+                    stops.Add(new Vector3(-3+TrailLane,-14,45));stops.Add(new Vector3(-3+TrailLane,-4,30));stops.Add(new Vector3(-3+TrailLane,2,9));
                     stops.Add(new Vector3(-6.5f+report.slot,6.3f,-5));
                     oceanRoute=stops.ToArray();
                 }

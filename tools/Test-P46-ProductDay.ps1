@@ -20,7 +20,7 @@ if ($ReefGateFrames -and (-not $OceanVideo -or $SeabedFrames)) { throw 'ReefGate
 if ($WreckNight -and -not ($WreckFrames -or $ReefGateFrames -or $TrailFrames)) { throw 'WreckNight is a labelled clock fixture for WreckFrames, ReefGateFrames or TrailFrames only.' }
 if ($TrailFrames -and (-not $OceanVideo -or $SeabedFrames -or $ReefGateFrames -or $WreckFrames)) { throw 'TrailFrames re-routes the ocean survey and requires OceanVideo alone.' }
 if ($WreckFrames -and (-not $OceanVideo -or $SeabedFrames -or $ReefGateFrames)) { throw 'WreckFrames re-routes the ocean survey and requires OceanVideo without SeabedFrames or ReefGateFrames.' }
-if ($OceanVideo -and ($Players -ne 2 -or $RepairOnly -or $HuntFirst -or $EquipmentVideo)) { throw 'OceanVideo requires the normal two-player product day without other visual probes.' }
+if ($OceanVideo -and (($Players -ne 2 -and -not ($TrailFrames -and $Players -eq 4)) -or $RepairOnly -or $HuntFirst -or $EquipmentVideo)) { throw 'OceanVideo requires the normal two-player product day (four with TrailFrames) without other visual probes.' }
 $productRoot=Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'P46-ProcessEvidence.ps1')
 if ($FaultSlot -ge $Players) { throw 'FaultSlot must identify a started player.' }
