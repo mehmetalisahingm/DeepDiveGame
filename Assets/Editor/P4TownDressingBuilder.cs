@@ -50,42 +50,42 @@ namespace DeepDive.EditorTools
                 Fences(Group(root.transform, "Fences"));
                 Paving(Group(root.transform, "Paving"));
                 var props = Group(root.transform, "Props");
-                Lamp(props, "LampEastNear", new Vector2(3.7f, -18.2f), 180f);
-                Lamp(props, "LampWestNear", new Vector2(-3.7f, -18.2f), 0f);
+                Lamp(props, "LampEastNear", new Vector2(2.9f, -17.5f), 180f);
+                Lamp(props, "LampWestNear", new Vector2(-3.7f, -18.1f), 0f);
                 Lamp(props, "LampEastMid", new Vector2(3.9f, -23.8f), 180f);
                 Lamp(props, "LampWestMid", new Vector2(-3.9f, -23.8f), 0f);
                 Lamp(props, "LampEastStall", new Vector2(7.2f, -27.0f), 180f);
                 Lamp(props, "LampWestStall", new Vector2(-5.2f, -33.0f), 0f);
-                Lamp(props, "LampEastFar", new Vector2(12.4f, -26.5f), 180f);
-                Lamp(props, "LampApproachEast", new Vector2(3.2f, -40.0f), 180f);
-                Lamp(props, "LampApproachWest", new Vector2(-3.0f, -39.2f), 0f);
-                Bunting(props, new Vector3(-3.7f, G + 3.1f, -18.2f), new Vector3(3.7f, G + 3.1f, -18.2f));
+                Lamp(props, "LampEastFar", new Vector2(11.9f, -26.5f), 180f);
+                Lamp(props, "LampApproachEast", new Vector2(1.7f, -40.0f), 180f);
+                Lamp(props, "LampApproachWest", new Vector2(-1.7f, -39.2f), 0f);
+                Bunting(props, new Vector3(-3.7f, G + 3.1f, -18.1f), new Vector3(2.9f, G + 3.1f, -17.5f));
                 Bunting(props, new Vector3(-3.9f, G + 3.1f, -23.8f), new Vector3(3.9f, G + 3.1f, -23.8f));
-                Bunting(props, new Vector3(-3.0f, G + 3.1f, -39.2f), new Vector3(3.2f, G + 3.1f, -40.0f));
+                Bunting(props, new Vector3(-1.7f, G + 3.1f, -39.2f), new Vector3(1.7f, G + 3.1f, -40.0f));
 
-                Palm(props, "shore-palm-1", new Vector2(12.7f, -17.0f), 20f);
-                Palm(props, "shore-palm-2", new Vector2(-11.7f, -17.0f), 140f);
+                Palm(props, "shore-palm-1", new Vector2(10.4f, -17.1f), 20f);
+                Shore(props, "shore-palm-2", new Vector2(-11.7f, -17.1f), 140f, 0.7f);   // smaller: a full palm's fronds reach route b at this corner
                 // #301: was (12.8, -34.2), in the mouth of the south lane; now by the fence between the two lanes.
-                Palm(props, "shore-palm-3", new Vector2(12.9f, -27.4f), 80f);
-                Palm(props, "shore-palm-2", new Vector2(-12.5f, -34.2f), 200f);
-                Palm(props, "shore-palm-1", new Vector2(13.0f, -24.8f), 60f);
+                Palm(props, "shore-palm-3", new Vector2(10.4f, -25.6f), 80f);
+                Palm(props, "shore-palm-2", new Vector2(-12.5f, -32.8f), 200f);
+                Palm(props, "shore-palm-1", new Vector2(11.2f, -24.3f), 60f);
 
-                Cluster(props, "StallCrates", new Vector2(12.6f, -31.8f), 0f);
-                Cluster(props, "EastBarrels", new Vector2(12.6f, -19.6f), 90f);
-                Cluster(props, "MidCrates", new Vector2(6.8f, -34.4f), 15f);
-                Cluster(props, "WestCrates", new Vector2(-6.6f, -34.4f), -20f);
+                Cluster(props, "StallCrates", new Vector2(11.2f, -31.8f), 0f);
+                Cluster(props, "EastBarrels", new Vector2(9.9f, -19.6f), 90f);
+                Cluster(props, "MidCrates", new Vector2(6.8f, -33.3f), 15f);
+                Cluster(props, "WestCrates", new Vector2(-6.8f, -33.3f), -20f);
                 Shore(props, "shore-prop-anchor", new Vector2(8.4f, -17.6f), 120f, 0.9f);
-                Shore(props, "shore-prop-chest", new Vector2(12.7f, -29.3f), -40f, 0.9f);
+                Shore(props, "shore-prop-chest", new Vector2(11.8f, -29.3f), -40f, 0.9f);
                 Shore(props, "shore-prop-bucket-fishes", new Vector2(7.1f, -22.8f), 30f, 0.9f);
                 Shore(props, "shore-prop-barrel", new Vector2(7.2f, -25.2f), 0f, 0.9f);
-                Bench(props, "BenchEast", new Vector2(6.4f, -18.4f), 0f);
-                Bench(props, "BenchWest", new Vector2(-6.4f, -18.4f), 0f);
+                Bench(props, "BenchEast", new Vector2(6.6f, -18.7f), 0f);
+                Bench(props, "BenchWest", new Vector2(-9.9f, -16.6f), 0f);
                 Bench(props, "BenchEastStall", new Vector2(8.0f, -23.2f), 90f);
                 Planter(props, "PlanterEast", new Vector2(4.6f, -31.9f));
                 Planter(props, "PlanterWest", new Vector2(-4.4f, -31.9f));
-                Planter(props, "PlanterApproachEast", new Vector2(3.0f, -37.4f));
+                Planter(props, "PlanterApproachEast", new Vector2(2.0f, -34.0f));
                 // #296: light the store's corner where the side street turns, and point the way from the square.
-                Lamp(props, "LampStoreCorner", new Vector2(-1.5f, -21.3f), 180f);
+                Lamp(props, "LampStoreCorner", new Vector2(-1.5f, -22.1f), 180f);
                 Signpost(props, "SignStoreStreet", new Vector2(-4.0f, -25.6f), -90f);
                 // #301 east court: a planter in the middle to walk round, a lamp and a bench against its east fence, a palm in
                 // the far corner and crates in the other.
@@ -115,7 +115,7 @@ namespace DeepDive.EditorTools
             var best = float.MaxValue;
             foreach (var route in evidence.routes)
                 for (var i = 0; i + 1 < route.waypoints.Length; i++)
-                    best = Mathf.Min(best, DistanceToSegment(p, new Vector2(route.waypoints[i].x, route.waypoints[i].z), new Vector2(route.waypoints[i + 1].x, route.waypoints[i + 1].z)));
+                    best = Mathf.Min(best, DistanceToSegment(p, new Vector2(route.waypoints[i].x, route.waypoints[i].y), new Vector2(route.waypoints[i + 1].x, route.waypoints[i + 1].y)));
             return best;
         }
 
