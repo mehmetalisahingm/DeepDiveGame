@@ -114,7 +114,21 @@ namespace DeepDive.Composition
             // walk, by day as a mast and a pennant, by night as a light. Collider-free, like the rest of the dressing.
             var top = BeaconBase.y + BeaconHeight;
             Decor(dressing, "WestWalk_BeaconMast", new Vector3(BeaconBase.x, (BeaconBase.y + top) / 2f, BeaconBase.z), new Vector3(0.22f, BeaconHeight, 0.22f), wood);
-            Decor(dressing, "WestWalk_BeaconCage", new Vector3(BeaconBase.x, top + 0.25f, BeaconBase.z), new Vector3(0.5f, 0.5f, 0.5f), stone);
+            // An open lantern: corner posts round a bulb that glows at night.
+            foreach (var (cx, cz) in new[] { (-0.22f, -0.22f), (0.22f, -0.22f), (-0.22f, 0.22f), (0.22f, 0.22f) })
+                Decor(dressing, "WestWalk_BeaconPost", new Vector3(BeaconBase.x + cx, top + 0.25f, BeaconBase.z + cz), new Vector3(0.05f, 0.5f, 0.05f), wood);
+            var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            bulb.name = "WestWalk_BeaconBulb";
+            bulb.transform.SetParent(dressing, false);
+            bulb.transform.SetPositionAndRotation(new Vector3(BeaconBase.x, top + 0.25f, BeaconBase.z), Quaternion.identity);
+            bulb.transform.localScale = Vector3.one * 0.32f;
+            Discard(bulb.GetComponent<Collider>());
+            var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var bulbOff = new Material(lit) { color = new Color(0.9f, 0.86f, 0.72f) };
+            var bulbOn = new Material(lit) { color = new Color(1f, 0.92f, 0.7f) };
+            bulbOn.EnableKeyword("_EMISSION");
+            bulbOn.SetColor("_EmissionColor", new Color(2.2f, 1.75f, 1.1f));
+            bulb.GetComponent<Renderer>().sharedMaterial = bulbOff;
             Decor(dressing, "WestWalk_BeaconCap", new Vector3(BeaconBase.x, top + 0.55f, BeaconBase.z), new Vector3(0.62f, 0.1f, 0.62f), wood);
             var pennant = GameObject.CreatePrimitive(PrimitiveType.Cube);
             pennant.name = "WestWalk_BeaconPennant";
@@ -132,7 +146,9 @@ namespace DeepDive.Composition
             beacon.range = 9f;
             beacon.shadows = LightShadows.None;
             beacon.enabled = false;
-            root.AddComponent<LanternDriver>().Lanterns = new[] { lantern, beacon };
+            var driver = root.AddComponent<LanternDriver>();
+            driver.Lanterns = new[] { lantern, beacon };
+            driver.Bulb = bulb.GetComponent<Renderer>(); driver.BulbOn = bulbOn; driver.BulbOff = bulbOff;
             Debug.Log("P302_WEST_WALK_READY slope=" + RampSlopeDegrees.ToString("0.0"));
         }
 
@@ -169,6 +185,8 @@ namespace DeepDive.Composition
         private sealed class LanternDriver : MonoBehaviour
         {
             public Light[] Lanterns;
+            public Renderer Bulb;
+            public Material BulbOn, BulbOff;
             private float next, current = -1f;
 
             private void Update()
@@ -184,6 +202,7 @@ namespace DeepDive.Composition
                     lantern.intensity = intensity;
                     lantern.enabled = intensity > 0.02f;
                 }
+                if (Bulb != null) Bulb.sharedMaterial = intensity > 0.02f ? BulbOn : BulbOff;
             }
         }
     }
