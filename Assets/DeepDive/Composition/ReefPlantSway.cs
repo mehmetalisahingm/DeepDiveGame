@@ -13,6 +13,10 @@ namespace DeepDive.Composition
         private Quaternion[] rest;
         private float phase;
         private Vector3 phasePosition;
+        private float nextFarUpdate;
+        private float currentStrength = 1f;
+        private static int cameraFrame = -1;
+        private static Camera cachedCamera;
 
         // Habitat prefabs may be instantiated at the origin and positioned
         // after Awake. Recalculate only when placed/moved so distinct clumps
@@ -25,6 +29,27 @@ namespace DeepDive.Composition
         {
             var w = 2f * Mathf.PI / Mathf.Max(.1f, period);
             return new Vector2(Mathf.Sin(time * w + phase), Mathf.Sin(time * w * .83f + phase * 1.7f + 1.1f)) * amplitude;
+        }
+
+        // Only far clumps use the cheaper cadence. Missing camera information
+        // keeps full-rate motion, including editor and unusual capture setups.
+        public static float UpdateInterval(float squaredDistance)
+        {
+            if (float.IsNaN(squaredDistance) || float.IsInfinity(squaredDistance)) return 0f;
+            return squaredDistance >= 900f ? .1f : squaredDistance >= 324f ? .05f : 0f;
+        }
+
+        public static float WindStrength(float wind) =>
+            Mathf.Lerp(.7f, 1f, float.IsNaN(wind) ? 0f : Mathf.Clamp01(wind));
+
+        private static Camera MainCameraOncePerFrame()
+        {
+            if (cameraFrame != Time.frameCount)
+            {
+                cameraFrame = Time.frameCount;
+                cachedCamera = Camera.main;
+            }
+            return cachedCamera;
         }
 
         private void Awake()
@@ -45,11 +70,19 @@ namespace DeepDive.Composition
                 phasePosition = transform.position;
                 phase = PhaseForPosition(phasePosition);
             }
+            var ocean = OceanPresentation.Active;
+            var target = ocean != null && ocean.IsReady ? WindStrength(ocean.Wind) : 1f;
+            currentStrength = Mathf.MoveTowards(currentStrength, target, Time.deltaTime * .6f);
+            var camera = MainCameraOncePerFrame();
+            var interval = camera != null ? UpdateInterval((camera.transform.position - transform.position).sqrMagnitude) : 0f;
+            var now = Time.time;
+            if (interval > 0f && now < nextFarUpdate) return;
+            nextFarUpdate = now + interval;
             for (var i = 0; i < clumps.Length; i++)
             {
                 if (!renderers[i].isVisible) continue;
-                var lean = Lean(Time.time, PeriodSeconds * (1f + i * 0.06f),
-                    AmplitudeDegrees, phase + i * 1.9f);
+                var lean = Lean(now, PeriodSeconds * (1f + i * 0.06f),
+                    AmplitudeDegrees * currentStrength, phase + i * 1.9f);
                 clumps[i].localRotation = rest[i] * Quaternion.Euler(lean.x, 0f, lean.y);
             }
         }

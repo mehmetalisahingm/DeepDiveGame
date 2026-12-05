@@ -144,6 +144,18 @@ namespace DeepDive.P4.Tests
         }
 
         [Test]
+        public void ReefPlantMotionBudgetPreservesNearMotionAndBoundsWindStrength()
+        {
+            Assert.AreEqual(0f, ReefPlantSway.UpdateInterval(17f * 17f));
+            Assert.AreEqual(.05f, ReefPlantSway.UpdateInterval(18f * 18f));
+            Assert.AreEqual(.1f, ReefPlantSway.UpdateInterval(30f * 30f));
+            Assert.AreEqual(0f, ReefPlantSway.UpdateInterval(float.NaN));
+            Assert.AreEqual(.7f, ReefPlantSway.WindStrength(-1f), .0001f);
+            Assert.AreEqual(1f, ReefPlantSway.WindStrength(2f), .0001f);
+            Assert.That(ReefPlantSway.WindStrength(.25f), Is.InRange(.7f, .8f));
+        }
+
+        [Test]
         public void ReefPlantsUseActualWorldPositionForNaturalStaggeredMovement()
         {
             var atOrigin = ReefPlantSway.PhaseForPosition(Vector3.zero);
