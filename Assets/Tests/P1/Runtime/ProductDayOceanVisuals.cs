@@ -53,7 +53,8 @@ namespace DeepDive.P1.Lab
             // its E ray instead of standing over it until the host finishes repairing.
             if(!Host)
             {
-                var parking=P(-8,-15.5f);var delta=parking-local.transform.position;delta.y=0;
+                // With four players (TrailFrames) each observer parks on its own spot along the main street's north edge.
+                var parking=expected>2?P(-8f-(report.slot-1)*1.2f,-16.5f):P(-8,-15.5f);var delta=parking-local.transform.position;delta.y=0;
                 if(delta.magnitude>.25f){MoveToward(Around(parking));return false;}
                 Stop();
             }
