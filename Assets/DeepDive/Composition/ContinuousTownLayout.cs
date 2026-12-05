@@ -167,8 +167,8 @@ namespace DeepDive.Composition
                 P(-6f, -16f), P(-9.6f, -14.2f), P(-13f, -13.25f),
                 WestShoreWalk.LandingPoint, WestShoreWalk.RampFoot, WestShoreWalk.RampTop, TerraceStop,
                 WestShoreWalk.RampTop, WestShoreWalk.RampFoot, WestShoreWalk.LandingPoint, P(-13f, -13.25f),
-                P(0.3f, -15.3f), P(7.6f, -15.0f),   // the beach south of the cradle, before and after the repair
-                P(8.4f, -12.6f), P(9f, -9f), P(9f, -4f)
+                P(0.3f, -15.9f), P(7.8f, -15.9f),   // the beach 1.15 m south of the unrepaired hull on the cradle
+                P(8.6f, -12.6f), P(9f, -9f), P(9f, -4f)
             };
 
             // Index of the store door in Outbound: home -> store -> pier is the walk Mehmet's 130-150 m / 35-40 s target reads.
@@ -177,7 +177,7 @@ namespace DeepDive.Composition
 
             public static readonly Vector3[] Return =
             {
-                P(9f, -4f), P(9f, -9f), P(8.4f, -12.6f), P(7.6f, -15.0f), P(0.3f, -16.5f), P(0f, -24.5f), P(-2.6f, -26.6f),
+                P(9f, -4f), P(9f, -9f), P(8.6f, -12.6f), P(7.8f, -15.9f), P(0.3f, -16.5f), P(0f, -24.5f), P(-2.6f, -26.6f),
                 StorefrontPositions[1] + Vector3.forward * 1.7f,   // the fish buyer's customer point
                 StorefrontPositions[2] + Vector3.forward * 1.7f,   // the recording buyer's
                 P(0.5f, -30f), P(0f, -36f), HomeRig.Door
