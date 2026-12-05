@@ -40,6 +40,9 @@ namespace DeepDive.P1.Lab
             public bool repairRace, repairDisconnect, repairRejoin, repairMidnight;
             public int storeStreetWalks;
             public int eastCourtLoops;
+            public int townLineWalks, townLineMet;
+            public float townLineSeconds, townLineMetres;
+            public List<string> townLineFrames = new List<string>();
             public int westShoreWalks;
             public float westShoreHighestY;
             public int shoreRampWalks;
@@ -372,6 +375,7 @@ namespace DeepDive.P1.Lab
         private void Tick()
         {
             if (ShoreRampWalk) ShoreRampMaybeRestore();
+            if (TownLineWalk && townLineDone) TownLineMaybeRestore();
             if ((step == 1 || step == 2 || step == 3 || step == 5 || step == 6 || step == 8 || step == 9 || step == 13) && Time.realtimeSinceStartup < moveAfter)
             { Stop(); return; }
             switch (step)
@@ -398,6 +402,7 @@ namespace DeepDive.P1.Lab
                     if (WaitForRepairHomeExitLane()) return;
                     if (StoreStreetWalk && substep == 0 && !StoreStreetTick()) return;
                     if (EastCourtWalk && substep == 0 && !EastCourtTick()) return;
+                    if (TownLineWalk && substep == 0 && !TownLineTick()) return;
                     if (WestShoreWalkOn && substep == 0 && !WestShoreTick()) return;
                     if (ShoreRampWalk && !ShoreRampAfterRepair && substep == 0 && !ShoreRampTick()) return;
                     if (substep == 0 && !(RepairPurchase && purchaseHomeExited))
@@ -1338,6 +1343,12 @@ namespace DeepDive.P1.Lab
                 if(!oceanOk && report.errors.Count==0)
                 {report.failure=$"Ocean proof missing: ready={report.oceanReady}, reflection={report.oceanReflection}, motion={report.oceanAnimated}, eye={report.oceanSurfaceEye}, bands={report.oceanBands}";report.errors.Add(report.failure);}
                 report.passed &= oceanOk;
+            }
+            // #354: the whole town line walked once, home again at the door, before the day went on.
+            if(TownLineWalk && !report.reload && report.townLineWalks!=1)
+            {
+                if(report.errors.Count==0){report.failure=$"Town line not walked: walks={report.townLineWalks}";report.errors.Add(report.failure);}
+                report.passed=false;
             }
             if(EquipmentVideo && !report.reload)
             {
