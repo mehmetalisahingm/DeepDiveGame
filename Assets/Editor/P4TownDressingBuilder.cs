@@ -115,7 +115,7 @@ namespace DeepDive.EditorTools
             var best = float.MaxValue;
             foreach (var route in evidence.routes)
                 for (var i = 0; i + 1 < route.waypoints.Length; i++)
-                    best = Mathf.Min(best, DistanceToSegment(p, new Vector2(route.waypoints[i].x, route.waypoints[i].z), new Vector2(route.waypoints[i + 1].x, route.waypoints[i + 1].z)));
+                    best = Mathf.Min(best, DistanceToSegment(p, new Vector2(route.waypoints[i].x, route.waypoints[i].y), new Vector2(route.waypoints[i + 1].x, route.waypoints[i + 1].y)));
             return best;
         }
 
