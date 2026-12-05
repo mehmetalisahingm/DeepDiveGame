@@ -56,6 +56,12 @@ namespace DeepDive.World
         private Animator[] swimAnimators;
         private bool[] clipEnabled, animatorEnabled;
         private bool? swimPresentation;
+        private Vector3 lastVisualPosition;
+        private float lastVisualSample;
+        private float visualPlaybackRate = 1f;
+        private bool hasVisualSample;
+        private bool[] cosmeticClips;
+        private float[] authoredClipSpeeds;
 
         // Cosmetic only: every peer reads replicated health, not its local host-only
         // FishHealth instance. Preserve authored disabled components over scene reuse.
@@ -67,16 +73,38 @@ namespace DeepDive.World
                 swimAnimators = GetComponentsInChildren<Animator>(true);
                 clipEnabled = Array.ConvertAll(swimClips, a => a.enabled);
                 animatorEnabled = Array.ConvertAll(swimAnimators, a => a.enabled);
+                cosmeticClips = new bool[swimClips.Length];
+                authoredClipSpeeds = new float[swimClips.Length];
+                for (var i = 0; i < swimClips.Length; i++)
+                {
+                    var clip = swimClips[i];
+                    // Never cull or retime an animation on the authoritative root,
+                    // a collider hierarchy or a nested network object.
+                    cosmeticClips[i] = clip.transform != transform &&
+                        clip.GetComponentInChildren<Collider>(true) == null &&
+                        clip.GetComponentInChildren<NetworkObject>(true) == null &&
+                        clip.GetComponentInChildren<Renderer>(true) != null;
+                    var state = clip.clip != null ? clip[clip.clip.name] : null;
+                    authoredClipSpeeds[i] = state != null ? state.speed : 1f;
+                    if (cosmeticClips[i]) clip.cullingType = AnimationCullingType.BasedOnRenderers;
+                }
             }
             if (swimPresentation == alive) return;
             swimPresentation = alive;
+            hasVisualSample = false;
+            visualPlaybackRate = 1f;
             for (var i = 0; i < swimClips.Length; i++)
             {
                 var clip = swimClips[i];
                 if (clip == null) continue;
                 if (!alive) clip.Stop();
                 clip.enabled = alive && clipEnabled[i];
-                if (clip.enabled && clip.playAutomatically && clip.clip != null) clip.Play();
+                if (clip.enabled && clip.playAutomatically && clip.clip != null)
+                {
+                    var playback = clip[clip.clip.name];
+                    if (cosmeticClips[i] && playback != null) playback.speed = authoredClipSpeeds[i];
+                    clip.Play();
+                }
             }
             for (var i = 0; i < swimAnimators.Length; i++)
                 if (swimAnimators[i] != null) swimAnimators[i].enabled = alive && animatorEnabled[i];
@@ -275,10 +303,50 @@ namespace DeepDive.World
                 transform.rotation = Quaternion.LookRotation(heading.normalized, Vector3.up);
         }
 
+        // Presentation only: estimate speed from the replicated transform so
+        // the same visual rule works for host and guest, with no new network field.
+        public static float VisualSwimPlaybackRate(float speed, float cruiseSpeed)
+        {
+            if (float.IsNaN(speed) || float.IsInfinity(speed) || speed < 0f ||
+                float.IsNaN(cruiseSpeed) || float.IsInfinity(cruiseSpeed) || cruiseSpeed <= 0f) return 1f;
+            return Mathf.Clamp(.55f + .45f * speed / cruiseSpeed, .55f, 1.8f);
+        }
+
+        private void UpdateVisualSwimRate()
+        {
+            if (species == null || swimClips == null || swimClips.Length == 0) return;
+            var now = Time.unscaledTime;
+            if (!hasVisualSample)
+            {
+                lastVisualPosition = transform.position;
+                lastVisualSample = now;
+                hasVisualSample = true;
+                return;
+            }
+            var elapsed = now - lastVisualSample;
+            if (elapsed < .15f) return;
+            var distance = Vector3.Distance(transform.position, lastVisualPosition);
+            lastVisualPosition = transform.position;
+            lastVisualSample = now;
+            var swim = species.Swim;
+            // A long frame or placement correction must not cause a tail burst.
+            var target = elapsed > .6f || distance > Mathf.Max(2f, swim.FleeSpeed * elapsed * 2f)
+                ? 1f : VisualSwimPlaybackRate(distance / elapsed, swim.SwimSpeed);
+            visualPlaybackRate = Mathf.MoveTowards(visualPlaybackRate, target, elapsed * 2f);
+            for (var i = 0; i < swimClips.Length; i++)
+            {
+                var clip = swimClips[i];
+                if (!cosmeticClips[i] || clip == null || !clip.enabled || clip.clip == null) continue;
+                var playback = clip[clip.clip.name];
+                if (playback != null) playback.speed = authoredClipSpeeds[i] * visualPlaybackRate;
+            }
+        }
+
         private void LateUpdate()
         {
             var alive = IsSpawned && health.Value > 0f;
             SetSwimPresentation(alive);
+            if (alive) UpdateVisualSwimRate();
             if (nightGlow != null) nightGlow.enabled = alive && nightActive.Value;
         }
 
