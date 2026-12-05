@@ -35,18 +35,27 @@ Shader "Hidden/DeepDive/Ocean Underwater"
                 float3 water=scene*trans+float3(.018,.16,.205)*sunlight*(1-trans);
                 float3 normal=normalize(cross(ddy(position),ddx(position)));
                 float floorDepth=max(0,_OceanSurfaceY-position.y);
-                float caustic=OceanCaustic(position.xz*1.15);
                 float floorMask=saturate(normal.y)*exp(-floorDepth*.10)*step(.2,floorDepth)*step(distanceToScene,80);
-                water+=caustic*floorMask*float3(.09,.16,.12)*sunlight;
-                float rays=0;
-                [unroll]for(int i=0;i<4;i++)
+                // The 3x3 cellular search is expensive. Evaluate only where it
+                // contributes, tapering the last sub-percent of the mask smoothly.
+                [branch]if(wet>0 && floorMask>.002)
                 {
-                    float3 samplePoint=_WorldSpaceCameraPos+ray*(path*(i+.5)/4);
-                    float d=max(0,_OceanSurfaceY-samplePoint.y);
-                    float2 top=samplePoint.xz-_OceanSunDirection.xz*d/max(.2,_OceanSunDirection.y);
-                    rays+=smoothstep(.48,.8,OceanNoise(top*.4+_OceanTime*.035))*exp(-d*.09);
+                    float caustic=OceanCaustic(position.xz*1.15);
+                    water+=caustic*floorMask*smoothstep(.002,.008,floorMask)*float3(.09,.16,.12)*sunlight;
                 }
-                water+=rays*.008*sunlight*saturate(path*.1)*float3(.45,.85,1);
+                // No light-shaft samples for dry pixels or zero-length water paths.
+                [branch]if(wet>0 && path>0)
+                {
+                    float rays=0;
+                    [unroll]for(int i=0;i<4;i++)
+                    {
+                        float3 samplePoint=_WorldSpaceCameraPos+ray*(path*(i+.5)/4);
+                        float d=max(0,_OceanSurfaceY-samplePoint.y);
+                        float2 top=samplePoint.xz-_OceanSunDirection.xz*d/max(.2,_OceanSunDirection.y);
+                        rays+=smoothstep(.48,.8,OceanNoise(top*.4+_OceanTime*.035))*exp(-d*.09);
+                    }
+                    water+=rays*.008*sunlight*saturate(path*.1)*float3(.45,.85,1);
+                }
                 float rim=1-smoothstep(.002,.022,abs(boundary));
                 float3 result=lerp(scene,water,wet);
                 result=lerp(result,result*.65+float3(.06,.13,.14),rim*.35);

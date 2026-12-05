@@ -47,6 +47,11 @@ float3 OceanSky(float3 direction)
     float3 horizon=float3(.40,.64,.83),zenith=float3(.015,.25,.59);
     float3 day=lerp(horizon,zenith,pow(y,.42));
     float sun=saturate(dot(d,normalize(_OceanSunDirection.xyz)));
+    // Warm horizon near sunrise/sunset, shared by skybox and analytic reflection.
+    // Reuse the existing solar dot and height rather than adding noise or textures.
+    float dusk=(1-smoothstep(.06,.48,abs(_OceanSunDirection.y)))*smoothstep(.08,.35,_OceanDaylight);
+    float horizonGlow=dusk*(1-smoothstep(.02,.48,y))*(.22+.78*sun*sun);
+    day=lerp(day,float3(.86,.39,.18),horizonGlow*.65);
     day+=float3(1,.68,.35)*pow(sun,24)*.18;
     day+=float3(1,.91,.68)*smoothstep(.99991,.99998,sun)*3;
     float2 cloudUV=d.xz/max(.035,d.y)*1.3+float2(_OceanTime*.008,_OceanTime*.003);
