@@ -294,7 +294,10 @@ namespace DeepDive.EditorTools
             var wood = Kit("MI_WoodTrim");
             var iron = Kit("MI_MetalOrnaments");
             P410EquipmentStoreBuilder.Prim(mast, PrimitiveType.Cylinder, "Mast", new Vector3(0f, 3.0f, 0f), new Vector3(0.16f, 3.0f, 0.16f), wood);
-            Cube(mast, "Cage", new Vector3(0f, 6.2f, 0f), new Vector3(0.45f, 0.45f, 0.45f), iron);
+            // An open lantern: four thin corner posts round the bulb, so the light shows from every side.
+            foreach (var (cx, cz) in new[] { (-0.2f, -0.2f), (0.2f, -0.2f), (-0.2f, 0.2f), (0.2f, 0.2f) })
+                Cube(mast, "CagePost", new Vector3(cx, 6.2f, cz), new Vector3(0.04f, 0.5f, 0.04f), iron);
+            Cube(mast, "CageBase", new Vector3(0f, 5.94f, 0f), new Vector3(0.5f, 0.05f, 0.5f), iron);
             Cube(mast, "Cap", new Vector3(0f, 6.5f, 0f), new Vector3(0.6f, 0.08f, 0.6f), iron);
             Cube(mast, "Pennant", new Vector3(0.5f, 5.5f, 0f), new Vector3(0.85f, 0.42f, 0.03f), P4SharedHouseBuilder.Mat("LandmarkPennant", new Color(0.12f, 0.32f, 0.42f), 0.1f));
             var bulb = P410EquipmentStoreBuilder.Prim(mast, PrimitiveType.Sphere, "Bulb", new Vector3(0f, 6.2f, 0f), new Vector3(0.3f, 0.3f, 0.3f), P4SharedHouseBuilder.Mat("BulbOff", new Color(0.9f, 0.86f, 0.72f), 0.5f));
