@@ -1,4 +1,4 @@
-param([ValidateSet(1,2,4)][int]$Players=1, [int]$Port=24777, [string]$BuildPath='', [switch]$RepairOnly, [switch]$RepairInterruptions, [switch]$RepairPurchase, [switch]$RepairVideo, [switch]$HuntFirst, [switch]$Mute, [switch]$AllowConcurrent, [ValidateRange(-1,3)][int]$FaultSlot=-1, [switch]$EquipmentVideo, [switch]$OceanVideo, [switch]$ActionVideo, [switch]$SeabedFrames, [switch]$HabitatHunt, [switch]$Render, [switch]$CameraAutoLimit, [switch]$GuestCameraLimit, [switch]$SharedHunt, [switch]$ReefGateFrames, [switch]$EastCourt, [switch]$EastCourtNight, [switch]$WreckFrames, [switch]$WreckNight, [switch]$WestShore, [switch]$WestShoreNight, [switch]$StoreStreet, [switch]$StoreStreetNight, [switch]$Perf, [switch]$PerfProfile, [switch]$FishCloseUps, [switch]$ShoreRamp, [switch]$TripNight, [switch]$ShoreRampNight, [switch]$ShoreRampAfterRepair)
+param([ValidateSet(1,2,4)][int]$Players=1, [int]$Port=24777, [string]$BuildPath='', [switch]$RepairOnly, [switch]$RepairInterruptions, [switch]$RepairPurchase, [switch]$RepairVideo, [switch]$HuntFirst, [switch]$Mute, [switch]$AllowConcurrent, [ValidateRange(-1,3)][int]$FaultSlot=-1, [switch]$EquipmentVideo, [switch]$OceanVideo, [switch]$ActionVideo, [switch]$SeabedFrames, [switch]$HabitatHunt, [switch]$Render, [switch]$CameraAutoLimit, [switch]$GuestCameraLimit, [switch]$SharedHunt, [switch]$ReefGateFrames, [switch]$EastCourt, [switch]$EastCourtNight, [switch]$WreckFrames, [switch]$WreckNight, [switch]$WestShore, [switch]$WestShoreNight, [switch]$StoreStreet, [switch]$StoreStreetNight, [switch]$Perf, [switch]$PerfProfile, [switch]$FishCloseUps, [switch]$ShoreRamp, [switch]$TripNight, [switch]$ShoreRampNight, [switch]$ShoreRampAfterRepair, [switch]$TrailFrames)
 $ErrorActionPreference='Stop'
 if ($ActionVideo -and ($RepairOnly -or $HuntFirst -or $EquipmentVideo -or $OceanVideo)) { throw 'ActionVideo requires the normal product day without other visual probes.' }
 if ($RepairInterruptions -and (-not $RepairOnly -or $Players -ne 4)) { throw 'RepairInterruptions requires RepairOnly and four processes.' }
@@ -17,9 +17,10 @@ if ($SharedHunt) { $Render = $true } # The guest captures an actual clip; a null
 if ($HabitatHunt -and ($RepairOnly -or $HuntFirst -or $OceanVideo -or $EquipmentVideo -or $ActionVideo)) { throw 'HabitatHunt is its own short session without other probes.' }
 if ($SeabedFrames -and -not $OceanVideo) { throw 'SeabedFrames measures the ocean survey and requires OceanVideo.' }
 if ($ReefGateFrames -and (-not $OceanVideo -or $SeabedFrames)) { throw 'ReefGateFrames re-routes the ocean survey and requires OceanVideo without SeabedFrames.' }
-if ($WreckNight -and -not ($WreckFrames -or $ReefGateFrames)) { throw 'WreckNight is a labelled clock fixture for WreckFrames or ReefGateFrames only.' }
+if ($WreckNight -and -not ($WreckFrames -or $ReefGateFrames -or $TrailFrames)) { throw 'WreckNight is a labelled clock fixture for WreckFrames, ReefGateFrames or TrailFrames only.' }
+if ($TrailFrames -and (-not $OceanVideo -or $SeabedFrames -or $ReefGateFrames -or $WreckFrames)) { throw 'TrailFrames re-routes the ocean survey and requires OceanVideo alone.' }
 if ($WreckFrames -and (-not $OceanVideo -or $SeabedFrames -or $ReefGateFrames)) { throw 'WreckFrames re-routes the ocean survey and requires OceanVideo without SeabedFrames or ReefGateFrames.' }
-if ($OceanVideo -and ($Players -ne 2 -or $RepairOnly -or $HuntFirst -or $EquipmentVideo)) { throw 'OceanVideo requires the normal two-player product day without other visual probes.' }
+if ($OceanVideo -and (($Players -ne 2 -and -not ($TrailFrames -and $Players -eq 4)) -or $RepairOnly -or $HuntFirst -or $EquipmentVideo)) { throw 'OceanVideo requires the normal two-player product day (four with TrailFrames) without other visual probes.' }
 $productRoot=Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'P46-ProcessEvidence.ps1')
 if ($FaultSlot -ge $Players) { throw 'FaultSlot must identify a started player.' }
@@ -65,6 +66,7 @@ try {
         if ($WestShoreNight) { $productArgs+=@('-p302-night','1') }
         if ($ReefGateFrames) { $productArgs+=@('-p298-reef-gate-frames','1') }
         if ($WreckFrames) { $productArgs+=@('-p303-wreck-frames','1') }
+        if ($TrailFrames) { $productArgs+=@('-p356-trail-frames','1') }
         if ($WreckNight) { $productArgs+=@('-p303-wreck-night','1') }
         if ($HabitatHunt) { $productArgs+=@('-p219-habitat-hunt','1') }
         if ($FishCloseUps) { $productArgs+=@('-p310-closeups','1') }

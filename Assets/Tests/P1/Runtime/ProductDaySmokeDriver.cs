@@ -86,6 +86,7 @@ namespace DeepDive.P1.Lab
             public string oceanGpu="";
             public List<MotionSample> motionSamples=new List<MotionSample>();
             public List<string> trace = new List<string>(), tripPhases = new List<string>();
+            public List<string> trailFrames = new List<string>();
             // #326: boat boarding/disembarking as this process saw it, and its own sky at those moments.
             public int tripBoardings, tripDisembarks, tripSeatedTogether;
             public float tripNightAtBoard, tripNightAtDisembark;
@@ -1334,7 +1335,7 @@ namespace DeepDive.P1.Lab
             if(OceanVideo && !SeabedFrames && !report.reload)
             {
                 var oceanOk=report.oceanReady && report.oceanReflection && report.oceanAnimated &&
-                    report.oceanSurfaceEye && report.oceanBands==3 && report.oceanVideoFrames>=30;
+                    report.oceanSurfaceEye && report.oceanBands==(TrailFrames?TrailStops:3) && report.oceanVideoFrames>=30;
                 if(!oceanOk && report.errors.Count==0)
                 {report.failure=$"Ocean proof missing: ready={report.oceanReady}, reflection={report.oceanReflection}, motion={report.oceanAnimated}, eye={report.oceanSurfaceEye}, bands={report.oceanBands}";report.errors.Add(report.failure);}
                 report.passed &= oceanOk;
