@@ -94,6 +94,15 @@ namespace DeepDive.EditorTools
                 Bench(props, "BenchEastCourt", new Vector2(25.4f, -29.8f), 270f);
                 Palm(props, "shore-palm-3", new Vector2(25.9f, -34.9f), 150f);
                 Cluster(props, "EastCourtCrates", new Vector2(22.7f, -34.3f), 10f);
+                // #354 town line (ContinuousTownLayout.PedestrianLine), within the 14-light budget: the east landmark, a mast
+                // rising out of the court's planter with a pennant by day and a lantern by night, the first thing a walker sees
+                // coming out of either lane into the court (the east building hides it from the square; the north lane also has
+                // the court lamp); a lamp in the south lane, the line's darkest stretch between the square and the
+                // court; a lamp on the beach where the line leaves for the west walk (whose beacon is WestShoreWalk's). Checked
+                // against the line by P354TownLineTests on their drawn bounds.
+                LandmarkMast(props, "LandmarkEastCourt", new Vector2(24.0f, -28.0f));
+                Lamp(props, "LampSouthLane", new Vector2(18.5f, -35.1f), -90f);
+                Lamp(props, "LampWestLanding", new Vector2(-14.0f, -11.5f), -90f);   // clear of the hull part pickup (-12, -12.5)
 
                 var lighting = root.AddComponent<DressingLighting>();
                 lighting.Lamps = Lamps.ToArray(); lighting.Bulbs = Bulbs.ToArray();
@@ -270,6 +279,32 @@ namespace DeepDive.EditorTools
             light.type = LightType.Point;
             light.color = new Color(1f, 0.78f, 0.45f);
             light.range = 9f;
+            light.intensity = 0f;
+            light.shadows = LightShadows.None;
+            light.enabled = false;
+            Lamps.Add(light);
+        }
+
+        // #354: a landmark mast (6 m) with a pennant and a lantern cage on top whose light the night switches on like a lamp's.
+        private static void LandmarkMast(Transform parent, string name, Vector2 xz)
+        {
+            if (!Place(name, xz, 0.3f)) return;
+            var mast = Group(parent, name);
+            mast.position = new Vector3(xz.x, G, xz.y);
+            var wood = Kit("MI_WoodTrim");
+            var iron = Kit("MI_MetalOrnaments");
+            P410EquipmentStoreBuilder.Prim(mast, PrimitiveType.Cylinder, "Mast", new Vector3(0f, 3.0f, 0f), new Vector3(0.16f, 3.0f, 0.16f), wood);
+            Cube(mast, "Cage", new Vector3(0f, 6.2f, 0f), new Vector3(0.45f, 0.45f, 0.45f), iron);
+            Cube(mast, "Cap", new Vector3(0f, 6.5f, 0f), new Vector3(0.6f, 0.08f, 0.6f), iron);
+            Cube(mast, "Pennant", new Vector3(0.5f, 5.5f, 0f), new Vector3(0.85f, 0.42f, 0.03f), P4SharedHouseBuilder.Mat("LandmarkPennant", new Color(0.12f, 0.32f, 0.42f), 0.1f));
+            var bulb = P410EquipmentStoreBuilder.Prim(mast, PrimitiveType.Sphere, "Bulb", new Vector3(0f, 6.2f, 0f), new Vector3(0.3f, 0.3f, 0.3f), P4SharedHouseBuilder.Mat("BulbOff", new Color(0.9f, 0.86f, 0.72f), 0.5f));
+            Bulbs.Add(bulb.GetComponent<Renderer>());
+            var light = new GameObject("LampLight").AddComponent<Light>();
+            light.transform.SetParent(mast, false);
+            light.transform.localPosition = new Vector3(0f, 6.0f, 0f);
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.78f, 0.45f);
+            light.range = 12f;
             light.intensity = 0f;
             light.shadows = LightShadows.None;
             light.enabled = false;
