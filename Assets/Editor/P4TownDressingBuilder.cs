@@ -86,7 +86,7 @@ namespace DeepDive.EditorTools
                 Lamp(props, "LampEastCourt", new Vector2(26.0f, -26.2f), 180f);
                 Bench(props, "BenchEastCourt", new Vector2(25.4f, -29.8f), 270f);
                 Palm(props, "shore-palm-3", new Vector2(25.9f, -34.9f), 150f);
-                Cluster(props, "EastCourtCrates", new Vector2(22.7f, -34.3f), 10f);
+                Cluster(props, "EastCourtCrates", new Vector2(23.1f, -34.4f), 10f);
                 // #354 town line (ContinuousTownLayout.PedestrianLine), within the 14-light budget: the east landmark, a mast
                 // rising out of the court's planter with a pennant by day and a lantern by night, the first thing a walker sees
                 // coming out of either lane into the court (the east building hides it from the square; the north lane also has
@@ -94,7 +94,7 @@ namespace DeepDive.EditorTools
                 // court; a lamp on the beach where the line leaves for the west walk (whose beacon is WestShoreWalk's). Checked
                 // against the line by P354TownLineTests on their drawn bounds.
                 LandmarkMast(props, "LandmarkEastCourt", new Vector2(24.0f, -28.0f));
-                Lamp(props, "LampSouthLane", new Vector2(18.5f, -35.1f), -90f);
+                Lamp(props, "LampSouthLane", new Vector2(18.4f, -33.1f), 90f);   // against the building, arm over the lane
                 Lamp(props, "LampWestLanding", new Vector2(-14.0f, -11.5f), -90f);   // clear of the hull part pickup (-12, -12.5)
 
                 var lighting = root.AddComponent<DressingLighting>();
