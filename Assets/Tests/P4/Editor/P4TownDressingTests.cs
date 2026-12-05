@@ -104,7 +104,7 @@ namespace DeepDive.P4.Tests
                     foreach (var route in evidence.routes)
                         for (var i = 0; i + 1 < route.waypoints.Length; i++)
                         {
-                            var d = RectDistance(rect, new Vector2(route.waypoints[i].x, route.waypoints[i].z), new Vector2(route.waypoints[i + 1].x, route.waypoints[i + 1].z));
+                            var d = RectDistance(rect, new Vector2(route.waypoints[i].x, route.waypoints[i].y), new Vector2(route.waypoints[i + 1].x, route.waypoints[i + 1].y));
                             Assert.GreaterOrEqual(d, 0.6f, $"{prop.name} (x {bounds.min.x:0.0}..{bounds.max.x:0.0}, z {bounds.min.z:0.0}..{bounds.max.z:0.0}) is {d:0.00} m from route {route.id}");
                         }
                 }
