@@ -1178,6 +1178,20 @@
             }
         },
         {
+            "name": "Shore_RampApron",
+            "kind": "solid",
+            "min": {
+                "x": 4.800000190734863,
+                "y": 7.03000020980835,
+                "z": -11.246999740600586
+            },
+            "max": {
+                "x": 7.0,
+                "y": 8.413999557495118,
+                "z": -9.487000465393067
+            }
+        },
+        {
             "name": "Shore_Ramp_Fill",
             "kind": "solid",
             "min": {
@@ -2836,7 +2850,7 @@
             "blockedFrames": 0,
             "narrowestWidth": 1.5570000410079957,
             "narrowestMargin": 0.6970000267028809,
-            "narrowestOutsideHomeWidth": 3.950000047683716,
+            "narrowestOutsideHomeWidth": 3.4000000953674318,
             "narrowestAt": {
                 "x": -3.759999990463257,
                 "y": -42.779998779296878
@@ -2846,7 +2860,7 @@
                 "y": -9.0
             },
             "narrowestBetween": "P4_HomeInteractionRig/HomeBed_0 | P46_ContinuousTown/Edge_ApproachWest",
-            "narrowestOutsideHomeBetween": "ground ends | step",
+            "narrowestOutsideHomeBetween": "ground ends | Shore_RampApron",
             "endPosition": {
                 "x": -1.5,
                 "y": -49.5
@@ -3000,6 +3014,278 @@
                 "y": -12.5
             },
             "failures": []
+        },
+        {
+            "id": "f",
+            "label": "#354 town line out: home -> east court -> store street -> store -> west terrace -> pier",
+            "start": "(-1.5, -49.5)",
+            "end": "(9, -4)",
+            "waypoints": [
+                {
+                    "x": -1.5,
+                    "y": -49.5
+                },
+                {
+                    "x": -4.699999809265137,
+                    "y": -49.5
+                },
+                {
+                    "x": -4.699999809265137,
+                    "y": -42.974998474121097
+                },
+                {
+                    "x": 0.0,
+                    "y": -42.0
+                },
+                {
+                    "x": 0.0,
+                    "y": -36.0
+                },
+                {
+                    "x": 3.200000047683716,
+                    "y": -35.400001525878909
+                },
+                {
+                    "x": 13.399999618530274,
+                    "y": -35.400001525878909
+                },
+                {
+                    "x": 16.0,
+                    "y": -34.599998474121097
+                },
+                {
+                    "x": 19.5,
+                    "y": -34.599998474121097
+                },
+                {
+                    "x": 22.100000381469728,
+                    "y": -32.400001525878909
+                },
+                {
+                    "x": 22.100000381469728,
+                    "y": -28.0
+                },
+                {
+                    "x": 22.100000381469728,
+                    "y": -23.799999237060548
+                },
+                {
+                    "x": 20.5,
+                    "y": -22.600000381469728
+                },
+                {
+                    "x": 16.0,
+                    "y": -22.600000381469728
+                },
+                {
+                    "x": 12.399999618530274,
+                    "y": -21.950000762939454
+                },
+                {
+                    "x": 5.0,
+                    "y": -21.0
+                },
+                {
+                    "x": 0.0,
+                    "y": -20.399999618530275
+                },
+                {
+                    "x": -3.200000047683716,
+                    "y": -19.899999618530275
+                },
+                {
+                    "x": -10.0,
+                    "y": -19.600000381469728
+                },
+                {
+                    "x": -6.0,
+                    "y": -16.0
+                },
+                {
+                    "x": -9.600000381469727,
+                    "y": -14.199999809265137
+                },
+                {
+                    "x": -13.0,
+                    "y": -13.25
+                },
+                {
+                    "x": -16.5,
+                    "y": -13.25
+                },
+                {
+                    "x": -16.5,
+                    "y": -11.399999618530274
+                },
+                {
+                    "x": -16.5,
+                    "y": -4.599999904632568
+                },
+                {
+                    "x": -16.200000762939454,
+                    "y": -1.2000000476837159
+                },
+                {
+                    "x": -16.5,
+                    "y": -4.599999904632568
+                },
+                {
+                    "x": -16.5,
+                    "y": -11.399999618530274
+                },
+                {
+                    "x": -16.5,
+                    "y": -13.25
+                },
+                {
+                    "x": -13.0,
+                    "y": -13.25
+                },
+                {
+                    "x": 0.30000001192092898,
+                    "y": -15.899999618530274
+                },
+                {
+                    "x": 7.800000190734863,
+                    "y": -15.899999618530274
+                },
+                {
+                    "x": 8.600000381469727,
+                    "y": -12.600000381469727
+                },
+                {
+                    "x": 9.0,
+                    "y": -9.0
+                },
+                {
+                    "x": 9.0,
+                    "y": -4.0
+                }
+            ],
+            "plannedLength": 162.0489959716797,
+            "drivenLength": 161.89500427246095,
+            "simSeconds": 40.52000045776367,
+            "secondsAtWalkSpeed": 40.4739990234375,
+            "expectsSea": false,
+            "reachedSea": false,
+            "fell": false,
+            "stuck": false,
+            "frames": 2026,
+            "blockedFrames": 0,
+            "narrowestWidth": 1.5570000410079957,
+            "narrowestMargin": 0.6970000267028809,
+            "narrowestOutsideHomeWidth": 2.0,
+            "narrowestAt": {
+                "x": -3.994999885559082,
+                "y": -42.82899856567383
+            },
+            "narrowestOutsideHomeAt": {
+                "x": 9.0,
+                "y": -6.75
+            },
+            "narrowestBetween": "P46_ContinuousTown/Edge_PlotNorthWest | P4_HomeInteractionRig/HomeBed_0",
+            "narrowestOutsideHomeBetween": "ground ends | ground ends",
+            "endPosition": {
+                "x": 9.0,
+                "y": -4.039999961853027
+            },
+            "failures": []
+        },
+        {
+            "id": "g",
+            "label": "#354 town line home: pier -> fish -> recording -> home",
+            "start": "(9, -4)",
+            "end": "(-1.5, -49.5)",
+            "waypoints": [
+                {
+                    "x": 9.0,
+                    "y": -4.0
+                },
+                {
+                    "x": 9.0,
+                    "y": -9.0
+                },
+                {
+                    "x": 8.600000381469727,
+                    "y": -12.600000381469727
+                },
+                {
+                    "x": 7.800000190734863,
+                    "y": -15.899999618530274
+                },
+                {
+                    "x": 0.30000001192092898,
+                    "y": -16.5
+                },
+                {
+                    "x": 0.0,
+                    "y": -24.5
+                },
+                {
+                    "x": -2.5999999046325685,
+                    "y": -26.600000381469728
+                },
+                {
+                    "x": -3.299999952316284,
+                    "y": -27.299999237060548
+                },
+                {
+                    "x": 3.4000000953674318,
+                    "y": -27.299999237060548
+                },
+                {
+                    "x": 0.5,
+                    "y": -30.0
+                },
+                {
+                    "x": 0.0,
+                    "y": -36.0
+                },
+                {
+                    "x": 0.0,
+                    "y": -42.0
+                },
+                {
+                    "x": -4.699999809265137,
+                    "y": -42.974998474121097
+                },
+                {
+                    "x": -4.699999809265137,
+                    "y": -49.5
+                },
+                {
+                    "x": -1.5,
+                    "y": -49.5
+                }
+            ],
+            "plannedLength": 69.08799743652344,
+            "drivenLength": 69.0199966430664,
+            "simSeconds": 17.31999969482422,
+            "secondsAtWalkSpeed": 17.2549991607666,
+            "expectsSea": false,
+            "reachedSea": false,
+            "fell": false,
+            "stuck": false,
+            "frames": 866,
+            "blockedFrames": 0,
+            "narrowestWidth": 1.5570000410079957,
+            "narrowestMargin": 0.6970000267028809,
+            "narrowestOutsideHomeWidth": 2.0,
+            "narrowestAt": {
+                "x": -3.759999990463257,
+                "y": -42.779998779296878
+            },
+            "narrowestOutsideHomeAt": {
+                "x": 9.0,
+                "y": -4.0
+            },
+            "narrowestBetween": "P4_HomeInteractionRig/HomeBed_0 | P46_ContinuousTown/Edge_ApproachWest",
+            "narrowestOutsideHomeBetween": "ground ends | ground ends",
+            "endPosition": {
+                "x": -1.5,
+                "y": -49.5
+            },
+            "failures": []
         }
     ],
     "pinches": [
@@ -3087,14 +3373,14 @@
             },
             "targetPoint": {
                 "x": -10.0,
-                "y": 14.621999740600586,
+                "y": 14.545999526977539,
                 "z": -25.930999755859376
             },
             "headingYaw": 0.0,
             "distance": 18.672000885009767,
             "horizontalAngle": -32.38199996948242,
-            "verticalAngle": 14.04699993133545,
-            "projectedHeightPx1080": 605.6300048828125,
+            "verticalAngle": 13.82699966430664,
+            "projectedHeightPx1080": 613.614013671875,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""
@@ -3285,14 +3571,14 @@
             },
             "targetPoint": {
                 "x": -10.0,
-                "y": 14.621999740600586,
+                "y": 14.545999526977539,
                 "z": -25.930999755859376
             },
             "headingYaw": 0.0,
             "distance": 10.460000038146973,
             "horizontalAngle": -72.94100189208985,
-            "verticalAngle": 24.06599998474121,
-            "projectedHeightPx1080": 1017.541015625,
+            "verticalAngle": 23.716999053955079,
+            "projectedHeightPx1080": 1032.7530517578125,
             "lineOfSight": true,
             "inViewAtHeading": false,
             "blocker": ""
@@ -3505,14 +3791,14 @@
             },
             "targetPoint": {
                 "x": -10.0,
-                "y": 14.621999740600586,
+                "y": 14.545999526977539,
                 "z": -25.930999755859376
             },
             "headingYaw": 180.0,
             "distance": 16.7450008392334,
             "horizontalAngle": 36.66899871826172,
-            "verticalAngle": 15.588000297546387,
-            "projectedHeightPx1080": 670.5339965820313,
+            "verticalAngle": 15.345999717712403,
+            "projectedHeightPx1080": 679.52001953125,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""
@@ -3725,14 +4011,14 @@
             },
             "targetPoint": {
                 "x": -10.0,
-                "y": 14.621999740600586,
+                "y": 14.545999526977539,
                 "z": -25.930999755859376
             },
             "headingYaw": 180.0,
             "distance": 28.641000747680665,
             "horizontalAngle": 41.558998107910159,
-            "verticalAngle": 9.263999938964844,
-            "projectedHeightPx1080": 401.6960144042969,
+            "verticalAngle": 9.116000175476075,
+            "projectedHeightPx1080": 406.77398681640627,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""

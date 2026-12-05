@@ -131,6 +131,59 @@ namespace DeepDive.Composition
             public static readonly Vector3[] Loop = { NorthMouth, NorthLane, CourtNorth, CourtMiddle, CourtSouth, SouthLane, SouthMouth };
         }
 
+        // #354 (option A, Mehmet 4 Dec): one walkable town line through the pieces that already exist, with no new
+        // coordinates for the scene, the home or the service anchors. Out of the house, round the east neighbourhood
+        // (#301) back into the main street, along it into the store side street (#296) to the equipment store door, out of
+        // the beach's west fence onto the west walk (#302) and up to its terrace for the view over the harbour, back down
+        // and across the beach south of the repair cradle onto the pier. Home again the short way past the fish and the
+        // recording buyers. It is a line to walk, not a gate: every short way stays open. Walkers and tests follow it.
+        public static class PedestrianLine
+        {
+            public static readonly Vector3 TerraceStop = new Vector3(-16.2f, WestShoreWalk.TerraceY, -1.2f);
+
+            // Every leg keeps the town dressing's own placement rule (1.1 m + the prop's radius off a route) and 0.6 m off the
+            // props' drawn bounds: along the square's south edge (route e's line) into the south lane, into the court at its
+            // south-west corner and round its planter on the west, out of the north lane and along the main street north of
+            // the stalls, past the store corner lamp on its north side, from the store door the shopping route's leg (b)
+            // towards the beach and west past the bench to the fence opening.
+            public static readonly Vector3[] Outbound =
+            {
+                HomeRig.Door, P(0f, -36f), P(3.2f, -35.4f), P(13.4f, -35.4f),
+                P(16f, -34.6f), P(19.5f, -34.6f),   // the south lane
+                P(22.1f, -32.4f), P(22.1f, -28f), P(22.1f, -23.8f),   // into the court and round its planter on the west
+                P(20.5f, -22.6f), P(16f, -22.6f), P(12.4f, -21.95f),   // the north lane and its mouth
+                P(5f, -21f), P(0f, -20.4f), P(-3.2f, -19.9f), EquipmentStoreDoorOutside,
+                P(-6f, -16f), P(-9.6f, -14.2f), P(-13f, -13.25f),
+                WestShoreWalk.LandingPoint, WestShoreWalk.RampFoot, WestShoreWalk.RampTop, TerraceStop,
+                WestShoreWalk.RampTop, WestShoreWalk.RampFoot, WestShoreWalk.LandingPoint, P(-13f, -13.25f),
+                P(0.3f, -15.9f), P(7.8f, -15.9f),   // the beach 1.15 m south of the unrepaired hull on the cradle
+                P(8.6f, -12.6f), P(9f, -9f), P(9f, -4f)
+            };
+
+            // Index of the store door in Outbound: home -> store -> pier is the walk Mehmet's 130-150 m / 35-40 s target reads.
+            public static int StoreIndex => System.Array.IndexOf(Outbound, EquipmentStoreDoorOutside);
+            public static int TerraceIndex => System.Array.IndexOf(Outbound, TerraceStop);
+
+            public static readonly Vector3[] Return =
+            {
+                P(9f, -4f), P(9f, -9f), P(8.6f, -12.6f), P(7.8f, -15.9f), P(0.3f, -16.5f), P(0f, -24.5f), P(-2.6f, -26.6f),
+                StorefrontPositions[1] + Vector3.forward * 1.7f,   // the fish buyer's customer point
+                StorefrontPositions[2] + Vector3.forward * 1.7f,   // the recording buyer's
+                P(0.5f, -30f), P(0f, -36f), HomeRig.Door
+            };
+
+            public static float Length(Vector3[] line, int from = 0, int to = -1)
+            {
+                if (to < 0) to = line.Length - 1;
+                var length = 0f;
+                for (var i = from + 1; i <= to; i++)
+                    length += Vector2.Distance(new Vector2(line[i - 1].x, line[i - 1].z), new Vector2(line[i].x, line[i].z));
+                return length;
+            }
+
+            private static Vector3 P(float x, float z) => new Vector3(x, WalkSurfaceY, z);
+        }
+
         public enum BlockMaterial { Sand, Building }
 
         // #153: one built cube, world center and size. Build() creates exactly these rows in list order;
