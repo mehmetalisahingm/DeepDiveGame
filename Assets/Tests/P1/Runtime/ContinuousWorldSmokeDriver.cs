@@ -435,7 +435,7 @@ namespace DeepDive.P1.Lab
         private static Vector3 H(float x, float z) => ContinuousTownLayout.HomeOrigin + new Vector3(x, 0f, z);
         private IEnumerable<Vector3> Outward()
         {
-            yield return H(-4.7f, -2f); yield return H(-4.7f, 5f); yield return ContinuousTownLayout.HomeRig.Door;
+            yield return H(-4.7f, -2f); yield return H(-4.7f, 5f); yield return HomeEntrance.InsideLanding;
             yield return P(0f, -36f); yield return P(0f, -24f);
             // Stop in front of the real equipment store and send the same F request as keyboard input.
             // Separate standing spots let arrivals and departures pass each other at the counter.
@@ -461,7 +461,7 @@ namespace DeepDive.P1.Lab
             yield return P(-6.5f, -8.7f); yield return P(-6.5f, -11.2f);
             // Return west of the cradle; do not cut through its collision hull at x=0, z=-12.5.
             yield return P(0f, -16f); yield return P(0f, -24f); yield return P(0f, -36f);
-            yield return ContinuousTownLayout.HomeRig.Door; yield return H(4.95f, 5f);
+            yield return HomeEntrance.InsideLanding; yield return H(4.95f, 5f);
             if (expected == 4)
             {
                 // #207: host reached its final home stop but a peer remained

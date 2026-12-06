@@ -47,6 +47,7 @@ Görevler oyuncuyu sırayla bilgilendirir; kıyı avını, serbest keşfi veya d
 
 - Başlangıçta ortak bir kıyı evi, dört yatak, ortak ekipman dolabı/depo, gün/iş panosu vardır. P4.2'de kullanılabilir PC/arşiv/kanal açılır. Evin ilk kullanımı satın alma istemez.
 - Oyuncular eve yürüyerek gelir; yatağa yatma, kalkma, PC'ye oturma ve depodan eşya alma arkadaşları tarafından görülür. Menü kısayolu fiziksel eve dönüş şartını atlamaz.
+- Ortak evin ön cephesinde iki duvar kanadı, pencereler ve ortada çift kanatlı bir giriş bulunur. Kapı içeriden ve dışarıdan yaklaşan oyunculara açılır ve son oyuncu geçtikten sonra kapanır.
 - Ortak para/ekipman/ev/kanal/tekne kampanyaya aittir; kişisel oksijen ve eldeki çanta oyuncudadır. Tekil eşya aynı anda iki çantada veya depoda olamaz.
 - Güvenli av kasabadaki depoya bırakılabilir. Balıkçıya satmak için seçilen av yeniden çantaya alınır; taşıma kapasitesi geçerlidir. İlk sürümde balığın gün geçince bozulması eklenmez.
 - Fotoğraf/trofe duvarı ansiklopedi, ilk yayın ve boss başarısıyla dolar. İki ev iyileştirmesi daha düzenli arşiv/sergi/depo görünümü verir; büyük oda inşa editörü kurulmaz.

@@ -283,7 +283,8 @@ namespace DeepDive.Editor
         private static IEnumerable<Route> WalkRoutes(Ctx ctx, Point[] anchors)
         {
             Vector2 A(string id) => XZ(anchors.First(a => a.id == id).position);
-            var door = XZ(ContinuousTownLayout.HomeRig.Door);
+            var inside = XZ(HomeEntrance.InsideLanding);
+            var outside = XZ(HomeEntrance.OutsideLanding);
             var origin = XZ(ContinuousTownLayout.HomeOrigin);
             var approach = XZ(ContinuousTownLayout.TownSquareCenter) + new Vector2(0f, -7f);
             var street = new Vector2(0f, -16f);
@@ -299,7 +300,7 @@ namespace DeepDive.Editor
             List<Vector2> Leave(Vector2 from)
             {
                 var sign = from.x < origin.x ? -1f : 1f;
-                return new List<Vector2> { from, Corridor(sign, from.y), Corridor(sign, bedNorth), door, approach };
+                return new List<Vector2> { from, Corridor(sign, from.y), Corridor(sign, bedNorth), inside, approach };
             }
 
             // a) direct: each home spawn -> side corridor -> door -> approach -> street -> beach -> ledge -> dock
@@ -328,7 +329,7 @@ namespace DeepDive.Editor
             var fishCustomer = Customer("buyer-fish");
             var recCustomer = Customer("buyer-recording");
             var c = new List<Vector2> { dock, exit, ledgeTurn, fishCustomer, recCustomer,
-                new Vector2(0.5f, recCustomer.y), approach, door, Corridor(1f, bedNorth), Corridor(1f, pcStand.y), pcStand, bed3 };
+                new Vector2(0.5f, recCustomer.y), approach, inside, Corridor(1f, bedNorth), Corridor(1f, pcStand.y), pcStand, bed3 };
             yield return Drive(ctx, "c", "selling: pier/DiveExit -> fish -> recording -> home PC -> bed", c, false);
 
             // d) water in and out
@@ -336,7 +337,7 @@ namespace DeepDive.Editor
             d1.AddRange(new[] { street, beach, new Vector2(-6.5f, -11.2f), new Vector2(-6.5f, -5f) });
             yield return Drive(ctx, "d1", "water in: home -> wade -> sea", d1, true);
             var rampWater = A("Shore_Ramp:waterline");
-            var d2 = new List<Vector2> { rampWater, exit, ledgeTurn, street, approach, door, Corridor(-1f, bedNorth),
+            var d2 = new List<Vector2> { rampWater, exit, ledgeTurn, street, approach, inside, Corridor(-1f, bedNorth),
                 Corridor(-1f, A(WorldAnchorIds.HomeSpawn(0)).y), A(WorldAnchorIds.HomeSpawn(0)) };
             yield return Drive(ctx, "d2", "water out: ramp waterline -> DiveExit -> home", d2, false);
 
@@ -347,9 +348,9 @@ namespace DeepDive.Editor
                 // then along the south edge to the west corner and back.
                 beach, new Vector2(-13.8f, -13.8f), new Vector2(-13.4f, -15.2f), new Vector2(-13.4f, -20.6f), new Vector2(0f, -20.6f),
                 new Vector2(0f, -35.4f), new Vector2(-13.4f, -35.4f),
-                new Vector2(-3.2f, -35.4f), new Vector2(-3.2f, -42.6f), Corridor(-1f, -43f), Corridor(-1f, -50.5f),
+                new Vector2(-3.2f, -35.4f), outside, inside, Corridor(-1f, inside.y), Corridor(-1f, -50.5f),
                 new Vector2(-2.5f, -50.5f), new Vector2(-2.5f, -53f), new Vector2(2.5f, -53f), new Vector2(2.5f, -50.5f),
-                Corridor(1f, -50.5f), Corridor(1f, -43f), new Vector2(3.2f, -42.6f), new Vector2(3.2f, -35.4f),
+                Corridor(1f, -50.5f), Corridor(1f, inside.y), inside, outside, new Vector2(3.2f, -35.4f),
                 new Vector2(13.4f, -35.4f), new Vector2(13.4f, -15.2f), new Vector2(13.8f, -13.8f), ledgeTurn, exit, dock,
                 exit, ledgeTurn, beach
             };
@@ -539,7 +540,7 @@ namespace DeepDive.Editor
             foreach (var (label, z, y) in new[]
                      {
                          ("bed row", bedZ, bedY),
-                         ("door line (0.2m inside the facade)", ContinuousTownLayout.HomeRig.Door.z - 0.2f, WalkY + 1.0f)
+                         ("door line", ContinuousTownLayout.HomeRig.Door.z, WalkY + 1.0f)
                      })
             {
                 string previous = null;
@@ -609,7 +610,8 @@ namespace DeepDive.Editor
                 var b = r != null ? r.bounds : new Bounds(part.WorldPosition, Vector3.one * 0.6f);
                 targets.Add(("boat part " + part.PartId, b, part.GetComponentsInChildren<Collider>(true)));
             }
-            targets.Add(("home door", new Bounds(ContinuousTownLayout.HomeRig.Door + Vector3.up * 1.5f, new Vector3(11.65f, 3f, 0.1f)), new Collider[0]));
+            targets.Add(("home door", new Bounds(ContinuousTownLayout.HomeRig.Door + Vector3.up * (HomeEntrance.OpeningHeight * .5f),
+                new Vector3(HomeEntrance.HalfOpening * 2f, HomeEntrance.OpeningHeight, 0.1f)), new Collider[0]));
 
             foreach (var (from, feet, yaw) in views)
             {

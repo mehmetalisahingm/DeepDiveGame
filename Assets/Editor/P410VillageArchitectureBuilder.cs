@@ -30,6 +30,7 @@ namespace DeepDive.EditorTools
                 AddAwning(root.transform, "FishMarketAwning", 1, cloth, new Color(.22f, .42f, .46f));
                 AddAwning(root.transform, "MediaAwning", 2, cloth, new Color(.62f, .45f, .26f));
                 AddAwning(root.transform, "BoatVendorAwning", 3, cloth, new Color(.54f, .26f, .22f));
+                CoastalRoute(root.transform);
                 var path = P410EquipmentStoreBuilder.Folder + "/VillageArchitecture.prefab";
                 PrefabUtility.SaveAsPrefabAsset(root, path);
                 Debug.Log("P410_VILLAGE_ARCHITECTURE_BUILT " + path);
@@ -119,6 +120,62 @@ namespace DeepDive.EditorTools
                 Cube(root, "Diagonal", new Vector3(x, -.21f, -.31f), new Vector3(.05f, .05f, .87f),
                     timber, new Vector3(-24f, 0f, 0f));
             }
+        }
+
+        private static void CoastalRoute(Transform parent)
+        {
+            var route = P410EquipmentStoreBuilder.Empty(parent, "CoastalRoute", Vector3.zero);
+            const float ground = ContinuousTownLayout.WalkSurfaceY;
+            var stone = Kit("MI_RockTrim");
+            var wood = Kit("MI_WoodTrim");
+
+            // Thin visual paving on the existing east street slab. The old
+            // street paving sits 3 cm high, so it stays on top where they meet.
+            for (var x = 5f; x <= 9f; x += 2f)
+                for (var z = -21f; z <= -17f; z += 2f)
+                    P4SharedHouseBuilder.Fit(route, "Floor_UnevenBrick", new Vector3(x, ground + .007f, z),
+                        new Vector3(1.985f, .014f, 1.985f));
+            foreach (var side in new[] { -1f, 1f })
+                Cube(route, "HomeLaneStoneEdge", new Vector3(side * 3.04f, ground + .014f, -39f),
+                    new Vector3(.24f, .025f, 5.7f), stone);
+
+            // Desert sand gives way to a weathered board path across the dry
+            // beach. Both pieces follow existing surfaces and leave the repair
+            // area and the sloped ramp clear.
+            var boardwalk = P410EquipmentStoreBuilder.Empty(route, "BeachBoardwalk", new Vector3(-.15f, ground, -14.1f));
+            Deck(boardwalk, new Vector2(2.92f, 4.45f), "BeachBoardwalkSlats", wood);
+            var pier = P410EquipmentStoreBuilder.Empty(route, "PierDeck", new Vector3(9f, ground, -5.25f));
+            Deck(pier, new Vector2(1.94f, 3.45f), "PierDeckSlats", wood);
+            var terrace = P410EquipmentStoreBuilder.Empty(route, "TerraceInset",
+                new Vector3(-17.02f, WestShoreWalk.TerraceY, -.86f));
+            Deck(terrace, new Vector2(2.24f, 4.6f), "TerraceDeckSlats", wood);
+
+            // Weathered stone at the sides of the beach, beyond the approach,
+            // ramp and boat-repair corridors.
+            ShoreRock(route, "shore-rock-2", new Vector3(-12.5f, ground - .10f, -15.05f), .57f, 34f);
+            ShoreRock(route, "shore-rock-4", new Vector3(-13.75f, ground - .13f, -15.1f), .65f, 117f);
+            ShoreRock(route, "shore-rock-3", new Vector3(12.6f, ground - .12f, -12.65f), .62f, 64f);
+            ShoreRock(route, "shore-rock-1", new Vector3(13.7f, ground - .11f, -13.2f), .55f, 166f);
+        }
+
+        private static void Deck(Transform parent, Vector2 size, string name, Material wood)
+        {
+            var slats = P410VillageMeshes.DeckSlats(name, size.x, size.y);
+            P410VillageMeshes.Place(parent, "WeatheredPlanks", new Vector3(0f, .027f, 0f), slats, wood);
+            foreach (var side in new[] { -1f, 1f })
+                Cube(parent, "EdgeTrim", new Vector3(side * (size.x * .5f - .047f), .023f, 0f),
+                    new Vector3(.094f, .027f, size.y), wood);
+        }
+
+        private static void ShoreRock(Transform parent, string id, Vector3 position, float scale, float yaw)
+        {
+            var path = "Assets/DeepDive/Art/Resources/ShoreKit/" + id + ".prefab";
+            var resource = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            var rock = (GameObject)PrefabUtility.InstantiatePrefab(resource, parent);
+            rock.transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            rock.transform.localScale = Vector3.one * scale;
+            foreach (var collider in rock.GetComponentsInChildren<Collider>(true))
+                Object.DestroyImmediate(collider);
         }
 
         private static Material Kit(string name) => P410EquipmentStoreBuilder.Kit(name);

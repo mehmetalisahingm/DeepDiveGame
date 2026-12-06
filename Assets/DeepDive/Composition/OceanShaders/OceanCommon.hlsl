@@ -44,8 +44,8 @@ float3 OceanNormal(float2 p)
 float3 OceanSky(float3 direction)
 {
     float3 d=normalize(direction);float y=saturate(d.y);
-    float3 horizon=float3(.40,.64,.83),zenith=float3(.015,.25,.59);
-    float3 day=lerp(horizon,zenith,pow(y,.42));
+    float3 horizon=float3(.49,.69,.82),zenith=float3(.027,.22,.49);
+    float3 day=lerp(horizon,zenith,pow(y,.43));
     float sun=saturate(dot(d,normalize(_OceanSunDirection.xyz)));
     // Warm horizon near sunrise/sunset, shared by skybox and analytic reflection.
     // Reuse the existing solar dot and height rather than adding noise or textures.
@@ -56,8 +56,12 @@ float3 OceanSky(float3 direction)
     day+=float3(1,.91,.68)*smoothstep(.99991,.99998,sun)*3;
     float2 cloudUV=d.xz/max(.035,d.y)*1.3+float2(_OceanTime*.008,_OceanTime*.003);
     float cloud=OceanNoise(cloudUV)*.48+OceanNoise(cloudUV*2.03)*.28+OceanNoise(cloudUV*4.1)*.15+OceanNoise(cloudUV*8.3)*.09;
-    cloud=smoothstep(lerp(.62,.48,_OceanWind),.78,cloud)*smoothstep(.08,.25,y);
-    day=lerp(day,float3(.89,.91,.9),cloud*.72);
+    float cloudEdge=lerp(.60,.45,_OceanWind);
+    float cloudCover=smoothstep(cloudEdge,cloudEdge+.13,cloud)*smoothstep(.03,.24,y);
+    float cloudCore=smoothstep(cloudEdge+.05,cloudEdge+.27,cloud);
+    float3 cloudBase=lerp(float3(.69,.76,.83),float3(.43,.49,.57),_OceanWind*.46);
+    float3 cloudLight=lerp(float3(.91,.95,.96),float3(1,.67,.42),dusk*.72);
+    day=lerp(day,lerp(cloudBase,cloudLight,cloudCore),cloudCover*.82);
     float3 night=lerp(float3(.025,.05,.085),float3(.006,.015,.04),pow(y,.4));
     float2 starUV=float2(atan2(d.z,d.x)*.1591549,asin(clamp(d.y,-1,1))*.3183099)*float2(1800,900);
     float stars=step(.996,OceanHash(floor(starUV)))*pow(saturate(1-length(frac(starUV)-.5)*3),2)*smoothstep(.08,.2,y);

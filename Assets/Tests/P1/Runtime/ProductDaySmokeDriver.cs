@@ -934,7 +934,7 @@ namespace DeepDive.P1.Lab
         {
             // #323: the after-repair shore walk already ends in the square (0, -24), single file; go home from there.
             if (route == null) SetRoute(new[] { P(9f, -9f), P(9f, -12.5f), P(0f, -12.5f), P(0f, -16f),
-                P(0f, -24f), P(0f, -36f), ContinuousTownLayout.HomeRig.Door, H(4.95f, 5f),
+                P(0f, -24f), P(0f, -36f), HomeEntrance.InsideLanding, H(4.95f, 5f),
                 H(4.95f, -2.5f), H(2f + report.slot * 0.8f, -2.4f) }.Skip(ShoreRampWalk && ShoreRampAfterRepair ? 5 : 0));
             if (!Follow()) return;
             Stop();
@@ -1166,7 +1166,7 @@ namespace DeepDive.P1.Lab
         private static Vector3 H(float x, float z) => ContinuousTownLayout.HomeOrigin + new Vector3(x, 0f, z);
         private IEnumerable<Vector3> Outward()
         {
-            yield return H(-4.7f, -2f); yield return H(-4.7f, 5f); yield return ContinuousTownLayout.HomeRig.Door;
+            yield return H(-4.7f, -2f); yield return H(-4.7f, 5f); yield return HomeEntrance.InsideLanding;
             yield return P(0f, -36f); yield return P(0f, -24f);
             // #188: with the broken boat on the beach cradle (x 1.1..6.1, z -11.4..-13.8) the crew fans out west of it.
             var cradle = BoatRepairNetworkBinding.Instance;

@@ -115,6 +115,37 @@ namespace DeepDive.EditorTools
             });
         }
 
+        internal static Mesh DeckSlats(string name, float width, float length)
+        {
+            var count = Mathf.CeilToInt(length / .25f);
+            var spacing = length / count;
+            var vertices = new Vector3[count * 4];
+            var uv = new Vector2[vertices.Length];
+            var triangles = new int[count * 6];
+            var triangle = 0;
+            for (var i = 0; i < count; i++)
+            {
+                var near = -length * .5f + i * spacing + .008f;
+                var far = near + spacing - .016f;
+                var vertex = i * 4;
+                vertices[vertex] = new Vector3(-width * .5f, 0f, far);
+                vertices[vertex + 1] = new Vector3(width * .5f, 0f, far);
+                vertices[vertex + 2] = new Vector3(-width * .5f, 0f, near);
+                vertices[vertex + 3] = new Vector3(width * .5f, 0f, near);
+                var section = ((i * 7) % 11) / 11f;
+                uv[vertex] = new Vector2(0f, section);
+                uv[vertex + 1] = new Vector2(1f, section);
+                uv[vertex + 2] = new Vector2(0f, section + .07f);
+                uv[vertex + 3] = new Vector2(1f, section + .07f);
+                WriteQuad(triangles, ref triangle, vertex, 2);
+            }
+            var mesh = new Mesh { name = name, vertices = vertices, uv = uv, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            mesh.RecalculateTangents();
+            return Save(mesh);
+        }
+
         private static void WriteQuad(int[] indices, ref int next, int index, int stride)
         {
             indices[next++] = index;

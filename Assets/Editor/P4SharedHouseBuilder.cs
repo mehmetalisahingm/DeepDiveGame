@@ -178,7 +178,9 @@ namespace DeepDive.EditorTools
             var slopeAt = RoofTop + (apex - RoofTop) * (1f - 3.2f / 6.7f);
             Fit(roof, "Prop_Chimney", new Vector3(3.2f, slopeAt - 0.35f, -2.8f), new Vector3(1.0f, 2.0f, 1.0f));
 
-            // Porch: fascia, posts, a sign and two lanterns on the open front
+            FrontFacade(Group(ex, "FrontFacade"));
+
+            // Porch: fascia, posts, a sign and two lanterns over the doorway.
             var porch = Group(ex, "Porch");
             Cube(porch, "Fascia", new Vector3(0f, 2.98f, 6.02f), new Vector3(12.7f, 0.3f, 0.22f), wood);
             foreach (var x in new[] { -6.3f, 6.3f }) Cube(porch, "PorchPost", new Vector3(x, 1.6f, 6.3f), new Vector3(0.3f, 3.2f, 0.3f), wood);
@@ -206,6 +208,66 @@ namespace DeepDive.EditorTools
             Shore(props, "shore-prop-bucket-fishes", new Vector3(-6.9f, 0f, -2.2f), 70f);
             Shore(props, "shore-prop-chest", new Vector3(6.95f, 0f, -3.4f), -10f);
             Shore(props, "shore-prop-anchor", new Vector3(6.9f, 0f, 3.4f), 120f, 0.8f);
+        }
+
+        private static void FrontFacade(Transform facade)
+        {
+            facade.localPosition = new Vector3(0f, 0f, FrontZ);
+            const float half = HomeEntrance.HalfOpening;
+            const float width = HomeEntrance.HalfFacade - half;
+            const float height = HomeEntrance.FacadeHeight;
+            const float clearance = HomeEntrance.OpeningHeight;
+            var timber = Kit("MI_WoodTrim");
+            var lime = Kit("MI_Plaster");
+            var stone = Kit("MI_RockTrim");
+            var doorPaint = Mat("DoorPaint", new Color(.16f, .34f, .35f), .30f);
+            var panels = Mat("DoorPanels", new Color(.23f, .42f, .41f), .28f);
+            var brass = Mat("Brass", new Color(.44f, .31f, .16f), .36f);
+            Cube(facade, "PlasteredLintel", new Vector3(0f, (height + clearance) * .5f, 0f),
+                new Vector3(half * 2f, height - clearance, HomeEntrance.Thickness), lime);
+            Cube(facade, "DoorHeader", new Vector3(0f, clearance + .09f, .12f),
+                new Vector3(half * 2f + .21f, .19f, .19f), timber);
+
+            foreach (var side in new[] { -1f, 1f })
+            {
+                var wing = side * (half + width * .5f);
+                Cube(facade, "PlasteredWall", new Vector3(wing, height * .5f, 0f),
+                    new Vector3(width, height, HomeEntrance.Thickness), lime);
+                Cube(facade, "StoneBase", new Vector3(wing, .34f, .13f), new Vector3(width, .68f, .10f), stone);
+                Cube(facade, "InteriorFootboard", new Vector3(wing, .13f, -.14f),
+                    new Vector3(width, .24f, .05f), timber);
+                Cube(facade, "DoorJamb", new Vector3(side * (half + .074f), clearance * .5f, .025f),
+                    new Vector3(.15f, clearance, .29f), timber);
+                OutsideWindow(facade, new Vector3(wing, 1.68f, .175f), 0f);
+                InsideWindow(facade, new Vector3(wing, 1.68f, -.155f), 180f);
+
+                var hinge = Group(facade, side < 0f ? "LeftHinge" : "RightHinge");
+                hinge.localPosition = new Vector3(side * half, 0f, .035f);
+                var center = -side * half * .5f;
+                Cube(hinge, "PaintedLeaf", new Vector3(center, clearance * .5f, 0f),
+                    new Vector3(half - .039f, clearance - .056f, .098f), doorPaint);
+                for (var panel = 0; panel < 3; panel++)
+                {
+                    var x = center + (panel - 1) * .665f;
+                    foreach (var face in new[] { -1f, 1f })
+                        Cube(hinge, "RaisedPanel", new Vector3(x, .77f, face * .054f),
+                            new Vector3(.60f, 1.1f, .022f), panels);
+                    Cube(hinge, "UpperWoodFrame", new Vector3(x, 1.84f, 0f),
+                        new Vector3(.60f, .67f, .115f), timber);
+                    foreach (var face in new[] { -1f, 1f })
+                    {
+                        var pane = Cube(hinge, "DoorGlass", new Vector3(x, 1.84f, face * .063f),
+                            new Vector3(.49f, .54f, .020f), WindowGlass());
+                        Panes.Add(pane.GetComponent<Renderer>());
+                    }
+                }
+                foreach (var face in new[] { -1f, 1f })
+                    Prim(hinge, PrimitiveType.Sphere, "BrassHandle", new Vector3(-side * (half - .17f), 1.34f, face * .10f),
+                        new Vector3(.075f, .068f, .112f), brass);
+                foreach (var y in new[] { .46f, 1.22f, 2.13f })
+                    Prim(hinge, PrimitiveType.Cylinder, "HingeKnuckle", new Vector3(-side * .025f, y, .025f),
+                        new Vector3(.07f, .09f, .07f), brass);
+            }
         }
 
         private static void PorchRoof(Transform porch)

@@ -404,6 +404,8 @@ Bu teslim fiziksel taşıma/keser/çivi sistemini uygulamaz; mevcut found-part y
 
 Network katmanı world assembly'sine bağımlı olmaz: oturumun `SpawnPoseProvider` bağını Composition sağlar. Dünya içinde dört `WorldAnchorIds.HomeSpawn` anchor'ı kullanılır; eksik/çift anchor deniz başlangıcına düşmez. Network lab bağ yokken yazılı `PlayerSpawnPoint` kullanır. Sabah yerleşimi client id sırasına değil `AdmissionPolicy` slotuna göre yapılır; bütün hedefler çözülmeden kısmi yerleşim yapılmaz. Evdeki iki kuzey spawn'ın z'si `0.5 → -0.25` alınır; yataktan kalkış ile kapsül çakışması engellenir. Ağ uyumluluk token'ı `DeepDive-P4-1` olur; aynı oturumdaki build'ler eşleşmelidir.
 
+6 Aralık P4.10 ev girişi: `HomeSceneSetup` ön cephe fizik parçalarını mevcut `HomeDoor` noktasında kurar. Ortadaki 4,60 m açıklığın kapısı, yaşayan oturumdaki oyuncu konumlarından yaklaşmayı takip eder. Kapalı kapı merkezi geçişi fiziksel olarak kapatır. Yaklaşma açılmayı başlatınca geçiş kullanılabilir. Son oyuncudan sonra kapanır. İstemciler aynı yayımlanmış oyuncu konumlarını kullanır; kapı durumu için RPC ve kayıt alanı yoktur.
+
 `ContinuousWorldSmokeDriver` ve `tools/Test-P46-ContinuousWorld.ps1` yalnız development build'de açık komutla kurulur. Ürün spawn sağlayıcısı değiştirilmez, test oyuncusu teleport edilmez; hareket RPC'si, F hizmet isteği, fiziksel H/yatak isteği ve gerçek erken-uyku özeti kullanılır. Eski P1/P3 alt sistem smoke'ları deniz fixture yerleşimini açıkça loglar ve dünya turu kanıtı sayılmaz. Bu teslim yeni sanat, beş tür, fiziksel keser/çivi tamiri veya ayrı bilgisayar/üç gün kabulü değildir.
 
 ## Ortak red sonuçları

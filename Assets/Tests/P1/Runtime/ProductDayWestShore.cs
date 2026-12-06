@@ -33,7 +33,7 @@ namespace DeepDive.P1.Lab
                 var spot = new Vector2(WestShoreWalk.TerraceMiddle.x + (report.slot % 2) * 1.1f, WestShoreWalk.TerraceMiddle.z + 0.9f - (report.slot / 2) * 1.6f);
                 var points = new List<Vector3>
                 {
-                    H(-4.7f, -2f), H(-4.7f, 5f), ContinuousTownLayout.HomeRig.Door, P(0f, -36f), P(0f, -24f), P(-1.8f, -16f),
+                    H(-4.7f, -2f), H(-4.7f, 5f), HomeEntrance.InsideLanding, P(0f, -36f), P(0f, -24f), P(-1.8f, -16f),
                     P(-9f, -13.6f + lane), P(-13.5f, -13.25f + lane),
                     P(WestShoreWalk.LandingPoint.x + lane, WestShoreWalk.LandingPoint.z + lane),
                     P(rampX + lane, WestShoreWalk.RampFoot.z)

@@ -81,7 +81,9 @@ namespace DeepDive.P4.Tests
             Bounds Box(float x0, float x1, float z0, float z1) => new Bounds(new Vector3((x0 + x1) / 2f, 1.0f, (z0 + z1) / 2f), new Vector3(x1 - x0, 1.78f, z1 - z0));
             yield return ("middle of the room", Box(-3.0f, 3.0f, -3.0f, 2.2f));
             yield return ("strip behind storage and PC", Box(-3.1f, 3.1f, -4.4f, -3.0f));
-            yield return ("aisle behind the beds and the door line", Box(-4.9f, 4.9f, 4.55f, 6.0f));
+            yield return ("aisle behind the beds", Box(-4.9f, 4.9f, 4.55f, 5.47f));
+            yield return ("open door passage", Box(-HomeEntrance.HalfOpening + .16f,
+                HomeEntrance.HalfOpening - .16f, 5.47f, 6.04f));
             var xs = ContinuousTownLayout.HomeRig.BedXs;
             for (var i = 0; i < xs.Length - 1; i++) yield return ("gap between beds " + i + "/" + (i + 1), Box(xs[i] + 0.65f, xs[i + 1] - 0.65f, 2.3f, 4.6f));
             yield return ("east corridor", Box(xs[3] + 0.625f, 5.55f, 2.3f, 4.6f));
@@ -94,8 +96,12 @@ namespace DeepDive.P4.Tests
         public void NothingStandsInAWalkingLane()
         {
             var house = Object.Instantiate(Load());
+            var rig = new GameObject("HomeEntranceTestRig");
             try
             {
+                var entrance = HomeEntrance.Install(rig.transform, house.transform, new Vector3(0f, 0f, ContinuousTownLayout.HomeRig.DoorLocal.z));
+                Assert.IsNotNull(entrance);
+                entrance.Advance(true, .5f);
                 foreach (var (laneName, lane) in Lanes())
                     foreach (var r in house.GetComponentsInChildren<Renderer>(true))
                     {
@@ -104,7 +110,11 @@ namespace DeepDive.P4.Tests
                         Assert.IsFalse(b.Intersects(lane), $"{r.transform.parent?.name}/{r.name} (x {b.min.x:0.00}..{b.max.x:0.00}, z {b.min.z:0.00}..{b.max.z:0.00}) stands in the {laneName}");
                     }
             }
-            finally { Object.DestroyImmediate(house); }
+            finally
+            {
+                Object.DestroyImmediate(rig);
+                Object.DestroyImmediate(house);
+            }
         }
 
         [Test]

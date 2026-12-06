@@ -27,7 +27,7 @@ namespace DeepDive.P1.Lab
                 StoreStreetClock(true);
                 storeStreetStartAt = Time.realtimeSinceStartup + report.slot * 1.2f;
                 var street = ContinuousTownLayout.StoreStreet;
-                var points = new List<Vector3> { H(-4.7f, -2f), H(-4.7f, 5f), ContinuousTownLayout.HomeRig.Door, P(0f, -36f) };
+                var points = new List<Vector3> { H(-4.7f, -2f), H(-4.7f, 5f), HomeEntrance.InsideLanding, P(0f, -36f) };
                 // Out on the right of the street, a spot of one's own at the door, back on the other side.
                 var outward = Shift(street, 0.55f);
                 points.AddRange(outward);
