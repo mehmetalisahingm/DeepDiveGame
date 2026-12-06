@@ -57,7 +57,8 @@ Shader "DeepDive/Ocean Surface"
                 Light sun=GetMainLight(TransformWorldToShadowCoord(input.positionWS));
                 float daylight=lerp(.14,1,_OceanDaylight);
                 float3 transmission=exp(-_Absorption.rgb*thickness);
-                float3 scatter=_DeepColor.rgb*daylight;
+                float shallows=1-smoothstep(.2,7,thickness);
+                float3 scatter=lerp(_DeepColor.rgb,OceanShallowsTint(),shallows)*daylight;
                 float3 water=scene*transmission+scatter*(1-transmission);
                 if(!above)water=scene;
                 float nv=saturate(dot(n,view));
@@ -78,10 +79,21 @@ Shader "DeepDive/Ocean Surface"
                 float3 h=normalize(view+sun.direction);
                 float sparkle=pow(saturate(dot(n,h)),lerp(320,100,_OceanWind))*2.8;
                 color+=sparkle*sun.color*sun.shadowAttenuation;
-                float noise=OceanNoise(input.positionWS.xz*3+_OceanTime*float2(.11,-.07));
-                float contact=1-smoothstep(.05,.55,thickness);
-                float wash=(1-smoothstep(.3,2.6,thickness))*pow(saturate(sin(thickness*3-_OceanTime*1.4+noise)*.5+.5),8);
-                float foam=saturate(contact*.75+wash*.8+OceanWake(input.positionWS.xz))*smoothstep(.28,.7,noise);
+                float2 xz=input.positionWS.xz;
+                float foamGrain=OceanNoise(xz*4.6+_OceanTime*float2(.11,-.07));
+                float foamTexture=smoothstep(.24,.72,foamGrain);
+                float contact=1-smoothstep(.05,.48,thickness);
+                float wash=0;
+                [branch] if(thickness<2.6)
+                {
+                    // Let separate swashes break and recede along the shore.
+                    float patch=OceanNoise(xz*.36+_OceanTime*float2(.041,.023));
+                    float pulse=sin(thickness*4.3+patch*3.6-_OceanTime*1.55);
+                    float envelope=(1-smoothstep(.22,2.6,thickness))*smoothstep(.19,.65,patch);
+                    wash=envelope*smoothstep(.45,.91,pulse);
+                }
+                float foam=saturate(contact*lerp(.18,.73,foamTexture)+wash*.82*foamTexture+
+                    OceanWake(xz)*foamTexture);
                 if(!above)foam*=.18;
                 color=lerp(color,float3(.87,.94,.92)*daylight,foam);
                 return half4(MixFog(color,input.fog),1);

@@ -65,17 +65,27 @@ float3 OceanSky(float3 direction)
     night+=pow(saturate(dot(d,moonDir)),3000)*float3(.65,.75,.9)+stars*.35;
     return lerp(night,day,_OceanDaylight);
 }
-float OceanCaustic(float2 p)
+float3 OceanShallowsTint()
 {
-    p+=float2(sin(p.y*.73+_OceanTime*.4),sin(p.x*.61-_OceanTime*.3))*.25;
-    float2 cell=floor(p),f=frac(p);float first=8,second=8;
-    [unroll]for(int y=-1;y<=1;y++)[unroll]for(int x=-1;x<=1;x++)
-    {
-        float2 g=float2(x,y);float2 h=float2(OceanHash(cell+g),OceanHash(cell+g+71.7));
-        float2 at=g+.5+.33*sin(h*6.283+_OceanTime*float2(.51,.39))-f;float dist=dot(at,at);
-        if(dist<first){second=first;first=dist;}else second=min(second,dist);
-    }
-    return 1-smoothstep(.015,.09,second-first);
+    return float3(.025, .22, .186);
+}
+
+float OceanCaustic(float2 surfacePoint, float footprint)
+{
+    // The determinant of the horizontal wave mapping approaches zero along
+    // folding light paths. Use crossing waves so the paths curve and merge.
+    float2 p = surfacePoint + .42 * sin(float2(
+        dot(surfacePoint, float2(.88, .46)) - _OceanTime * .48,
+        dot(surfacePoint, float2(-.46, .88)) + _OceanTime * .37));
+    float a = cos(dot(p, float2(4.4, 1.4)) - _OceanTime * 1.64);
+    float b = cos(dot(p, float2(-2.2, 4.3)) - _OceanTime * 2.01);
+    float c = cos(dot(p, float2(2.2, 3.4)) + _OceanTime * 1.15);
+    float xx = 1 + .95 * a + .26 * b + .40 * c;
+    float yy = 1 + .10 * a + .99 * b + .96 * c;
+    float xy = .30 * a - .51 * b + .62 * c;
+    float fold = abs(xx * yy - xy * xy);
+    float spread = min(.20, footprint * .7);
+    return 1 - smoothstep(.025, .23 + spread, fold);
 }
 float OceanWake(float2 p)
 {
