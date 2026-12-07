@@ -9,6 +9,8 @@ using DeepDive.Core.Contracts;
 using DeepDive.Economy;
 using DeepDive.Network;
 using DeepDive.Session;
+using DeepDive.Trip;
+using DeepDive.World;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -24,6 +26,9 @@ namespace DeepDive.P1.Lab
         [Serializable] private sealed class Report
         {
             public bool passed, homeSpawn, shopOpened, dockReached, swam, pcOpened, slept, morningHome, earlySleepSummary, reloadClean;
+            public bool manualBoat, helmAboard, helmDrove, helmReturned, helmMap, helmLanded, helmStopped, helmDisconnected, helmRecovered;
+            public Vector3 helmBerth;
+            public List<Vector3> helmStops = new List<Vector3>();
             public int players, worldLoads, completedStep, firstDay, morningDay;
             // #326: which pier-end stop this player took (0/1 far row, 2/3 near row), when it got there and how.
             public int dockIndex = -1;
@@ -71,6 +76,11 @@ namespace DeepDive.P1.Lab
         private float dockStepStart;
         private bool sawWorldOwner;
         private List<Vector3> route;
+        private bool manualHelm, helmDisconnect;
+        private float nextHelmCheck, coastCheckUntil, coastDistanceLimit;
+        private Vector3 coastCheckPose;
+        private float helmBerthYaw;
+        private int helmLeg;
 
         private static string Arg(string key, string fallback = "")
         {
@@ -92,6 +102,8 @@ namespace DeepDive.P1.Lab
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = 60;
             output = Arg("-p1-report"); expected = int.Parse(Arg("-p46-world-count", "2"));
+            manualHelm = Arg("-p411-helm-check") == "1";
+            helmDisconnect = manualHelm && Arg("-p411-helm-disconnect") == "1";
             slot = int.Parse(Arg("-p46-world-slot", "0"));
             deadline = Time.realtimeSinceStartup + 230f;
             SceneManager.sceneLoaded += SceneLoaded;
@@ -163,7 +175,8 @@ namespace DeepDive.P1.Lab
             // #207: once all players have entered the continuous world, a missing
             // peer is an immediate regression failure. Do not misreport the next
             // AllAt phase barrier as a dock / waypoint collision timeout.
-            if (adapter.IsAuthority && RequiredParticipantDisconnected(step, expected, manager.ConnectedClientsIds.Count))
+            if (adapter.IsAuthority && RequiredParticipantDisconnected(step, expected, manager.ConnectedClientsIds.Count) &&
+                !(helmDisconnect && report.helmAboard && manager.ConnectedClientsIds.Count == expected - 1))
             {
                 Fail($"Required player disconnected at step {step} waypoint {waypoint}: connected={manager.ConnectedClientsIds.Count}/{expected} ids={string.Join(",", manager.ConnectedClientsIds)}");
                 return;
@@ -192,7 +205,7 @@ namespace DeepDive.P1.Lab
                 waitUntil = Time.realtimeSinceStartup + slot * 2f;
                 SetRoute(Outward()); SetStep(1);
             }
-            Track(sync);
+            if (!manualHelm || step < 2) Track(sync);
             if (finished) return;
             if (Time.realtimeSinceStartup >= nextTrace)
             {
@@ -231,6 +244,7 @@ namespace DeepDive.P1.Lab
                     if (adapter.IsAuthority && AllAt(2) && state.Phase == SessionPhase.Prep) adapter.AdvancePhase();
                     if (state.Phase == SessionPhase.Dive)
                     {
+                        if (manualHelm) { CheckManualHelm(); break; }
                         // #326: with stops taken on the pier, the stop (not the slot) orders both the departure and the
                         // spot in the water, so the first to leave takes the eastern spot and nobody squeezes between two.
                         var row = report.dockIndex >= 0 ? report.dockIndex : slot;
@@ -422,7 +436,8 @@ namespace DeepDive.P1.Lab
         // The test must still write a truthful per-process FAIL report.
         public static bool OwnerLostDuringWorld(int step, bool ownerSeen, bool sceneLoading, bool ownerPresent) =>
             step > 0 && step < 9 && ownerSeen && !sceneLoading && !ownerPresent;
-        private bool AllAt(int value) => manager.ConnectedClientsIds.Count == expected &&
+        private bool AllAt(int value) => manager.ConnectedClientsIds.Count ==
+            (value == 9 && helmDisconnect ? expected - 1 : expected) &&
             manager.ConnectedClientsIds.All(id => progress.TryGetValue(id, out var p) && p >= value);
         private void SetStep(int value)
         {
@@ -642,6 +657,193 @@ namespace DeepDive.P1.Lab
             return false;
         }
         private void Stop() => local.SubmitLocalInput(Vector3.zero, 0f, 0f);
+
+        // The check walks the product dock route first and then uses the same
+        // boarding, phase and throttle calls as the keyboard.
+        private void CheckManualHelm()
+        {
+            var trip = local.GetComponent<BoatTripPlayerSync>();
+            if (trip == null || !trip.BoatVisible.Value) return;
+            if (!trip.ManualMode.Value)
+            {
+                Fail("An ordinary campaign did not enable the manual helm");
+                return;
+            }
+            report.manualBoat = true;
+            if (Time.realtimeSinceStartup < nextHelmCheck) return;
+            nextHelmCheck = Time.realtimeSinceStartup + .05f;
+            var pose = trip.BoatWorldPosition.Value;
+            var phase = (BoatTripPhase)trip.Phase.Value;
+            var speed = trip.BoatPlanarVelocity.Value.magnitude;
+            var atRest = speed < .04f;
+
+            if (!report.helmAboard)
+            {
+                if (!trip.IsSeated)
+                {
+                    if (helmDisconnect && trip.SeatedCount.Value < slot) return;
+                    trip.RequestBoardNearestLocal();
+                    nextHelmCheck += .5f;
+                    return;
+                }
+                if (trip.SeatedCount.Value != expected) return;
+                report.helmAboard = true;
+                report.helmBerth = pose;
+                helmBerthYaw = trip.BoatYaw.Value;
+            }
+
+            var forward = Quaternion.Euler(0f, helmBerthYaw, 0f) * Vector3.forward;
+            var right = Vector3.Cross(Vector3.up, forward);
+            var relative = pose - report.helmBerth;
+            if (phase == BoatTripPhase.Docked && !report.helmDrove)
+            {
+                if (trip.IsAtHelm)
+                {
+                    trip.RequestManualPhaseLocal(BoatTripPhase.Outbound);
+                    nextHelmCheck += .5f;
+                }
+                return;
+            }
+            if (phase != BoatTripPhase.Docked && Vector3.Dot(relative, forward) > 8f)
+                report.helmDrove = true;
+            if (helmDisconnect && CheckHelmDisconnect(trip, pose, speed, phase)) return;
+            if (phase == BoatTripPhase.Inbound) report.helmReturned = true;
+            if (phase == BoatTripPhase.Docked && report.helmReturned)
+            {
+                if (trip.IsSeated)
+                {
+                    trip.RequestDisembarkLocal();
+                    nextHelmCheck += .5f;
+                    return;
+                }
+                report.helmLanded = !local.Swimming.Value && local.transform.position.y > 8.25f;
+                report.helmMap = HelmMapMatches(pose);
+                if (report.helmLanded && report.helmMap) SetStep(9);
+                return;
+            }
+
+            if (!trip.IsAtHelm)
+            {
+                trip.SubmitHelmInputLocal(-1f, 1f);
+                return;
+            }
+
+            if (!helmDisconnect && phase == BoatTripPhase.Outbound && helmLeg == 1 && !report.helmStopped &&
+                (coastCheckUntil > 0f || (Vector3.Dot(relative, forward) > 6f && speed > .3f)))
+            {
+                // Stop sending while throttle is held. The host lease must brake
+                // independently of a client's neutral sample.
+                if (coastCheckUntil == 0f)
+                {
+                    coastCheckUntil = Time.realtimeSinceStartup + .85f;
+                    coastCheckPose = pose;
+                    BoatManualMotion.TryGetProfile((BoatHullKind)trip.HullKind.Value, out var maxSpeed, out _, out _, out _);
+                    // A final valid command may remain active for its entire
+                    // lease; allow one mirror interval before measuring from it.
+                    coastDistanceLimit = maxSpeed * ((float)BoatTripManager.HelmInputTimeoutSeconds + .1f) + .05f;
+                }
+                if (Time.realtimeSinceStartup < coastCheckUntil) return;
+                var drift = Vector3.Distance(pose, coastCheckPose);
+                if (!atRest || drift > coastDistanceLimit)
+                {
+                    Fail($"The helm did not stop safely when input expired. Speed={speed:F3} drift={drift:F3}/{coastDistanceLimit:F3}");
+                    return;
+                }
+                report.helmStopped = true;
+            }
+            if (phase == BoatTripPhase.Outbound)
+            {
+                var target = report.helmBerth + (helmLeg == 0 ? forward * 4.5f :
+                    helmLeg == 1 ? forward * 9f + right * 2.2f : forward * 13f + right * 2.2f);
+                if (helmLeg < 3 && PilotToward(trip, pose, target, false, .55f))
+                {
+                    report.helmStops.Add(pose);
+                    helmLeg++;
+                }
+                if (helmLeg == 3 && atRest)
+                {
+                    trip.RequestManualPhaseLocal(BoatTripPhase.Inbound);
+                    nextHelmCheck += .5f;
+                }
+                return;
+            }
+            if (phase != BoatTripPhase.Inbound) return;
+
+            var reverseTarget = report.helmBerth + (helmLeg == 3 ? forward * 9f + right * 2f :
+                helmLeg == 4 ? forward * 4f : Vector3.zero);
+            if (PilotToward(trip, pose, reverseTarget, true, helmLeg >= 5 ? .15f : .4f))
+            {
+                if (helmLeg < 5) helmLeg++;
+                else if (atRest)
+                {
+                    Debug.Log($"P411_HELM_DOCK pose={pose:F3} berth={report.helmBerth:F3} yaw={trip.BoatYaw.Value:F2} " +
+                        $"berthYaw={helmBerthYaw:F2} last={trip.LastReasonCode.Value}");
+                    trip.RequestManualPhaseLocal(BoatTripPhase.Docked);
+                    nextHelmCheck += .5f;
+                }
+            }
+        }
+
+        private static bool PilotToward(BoatTripPlayerSync trip, Vector3 pose, Vector3 target, bool reverse, float tolerance)
+        {
+            var heading = Vector3.ProjectOnPlane(target - pose, Vector3.up);
+            var distance = heading.magnitude;
+            if (distance <= tolerance)
+            {
+                trip.SubmitHelmInputLocal(0f, 0f);
+                return true;
+            }
+            var headingYaw = Mathf.Atan2(heading.x, heading.z) * Mathf.Rad2Deg + (reverse ? 180f : 0f);
+            var error = Mathf.DeltaAngle(trip.BoatYaw.Value, headingYaw);
+            var sign = reverse ? -1f : 1f;
+            var throttle = Mathf.Clamp(distance * .3f, .08f, Mathf.Abs(error) > 35f ? .35f : .85f);
+            trip.SubmitHelmInputLocal(sign * throttle, sign * Mathf.Clamp(error / 25f, -1f, 1f));
+            return false;
+        }
+
+        private bool CheckHelmDisconnect(BoatTripPlayerSync trip, Vector3 pose, float speed, BoatTripPhase phase)
+        {
+            if (phase != BoatTripPhase.Outbound) return false;
+            if (trip.SeatedCount.Value == expected)
+            {
+                if (!trip.IsAtHelm || !report.helmDrove || speed <= .3f) return false;
+                if (slot == 0) { Fail("The guest did not take the helm for the disconnect check"); return true; }
+                report.helmDisconnected = true;
+                leaving = true;
+                adapter.LeaveRoom();
+                return true;
+            }
+            if (trip.SeatedCount.Value != expected - 1) return true;
+            if (coastCheckUntil == 0f)
+            {
+                coastCheckUntil = Time.realtimeSinceStartup + .85f;
+                coastCheckPose = pose;
+            }
+            if (Time.realtimeSinceStartup < coastCheckUntil) return true;
+            if (speed >= .04f || Vector3.Distance(pose, coastCheckPose) > .45f)
+            { Fail("The boat continued moving after the driver disconnected"); return true; }
+            report.helmStopped = true;
+            if (adapter.IsAuthority && !trip.IsAtHelm)
+            {
+                trip.RequestHelmSeatLocal();
+                nextHelmCheck += .5f;
+                return true;
+            }
+            report.helmRecovered = FindObjectsByType<BoatTripPlayerSync>(FindObjectsSortMode.None)
+                .Any(peer => peer.IsSpawned && peer.OwnerClientId == NetworkManager.ServerClientId && peer.IsAtHelm);
+            if (report.helmRecovered) SetStep(9);
+            return true;
+        }
+
+        private static bool HelmMapMatches(Vector3 pose)
+        {
+            if (!DiveRegionField.TryFind(out var region) || !region.TryWorldToMap(pose, out var map)) return false;
+            var icons = BoatMapView.LastIcons;
+            return icons.Any(icon => icon.IconId == BoatMapPresenter.DockIconId) &&
+                DiveRouteAnchors.AnchorPoints.All(id => icons.Any(icon => icon.IconId == id)) &&
+                icons.Any(icon => icon.IconId == BoatTripIds.BoatId &&
+                    Vector2.Distance(map, new Vector2(icon.MapX, icon.MapZ)) < .002f);
+        }
         private bool SameAisleOccupied()
         {
             return FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None).Any(p => p != local && p.IsSpawned &&
@@ -675,6 +877,15 @@ namespace DeepDive.P1.Lab
                 report.distance > 120f && report.errors.Count == 0;
             if (Arg("-p46-world-reload-day").Length > 0)
                 report.passed = report.reloadClean && report.homeSpawn && report.players == 1 && report.worldLoads == 1 && report.errors.Count == 0;
+            if (manualHelm)
+                report.passed = step == 9 && report.players == expected && report.worldLoads == 1 && report.homeSpawn &&
+                    report.dockReached && report.manualBoat && report.helmAboard && report.helmDrove && report.helmReturned &&
+                    report.helmLanded && report.helmMap && report.errors.Count == 0 &&
+                    (report.helmStops.Count == 0 || (report.helmStops.Count == 3 && report.helmStopped));
+            if (helmDisconnect)
+                report.passed = report.players == expected && report.worldLoads == 1 && report.homeSpawn && report.dockReached &&
+                    report.manualBoat && report.helmAboard && report.errors.Count == 0 &&
+                    (report.helmDisconnected || (step == 9 && report.helmStopped && report.helmRecovered));
             File.WriteAllText(output, JsonUtility.ToJson(report, true));
             Debug.Log("P46_WORLD_RESULT passed=" + report.passed);
             Application.Quit(report.passed ? 0 : 1);

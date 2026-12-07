@@ -258,10 +258,9 @@ namespace DeepDive.Composition
             boatController.SetRoutePathSource(this);
             bound = true;
             ApplyActiveVehiclePhysicalProfile();
-            // Candidate is explicitly enabled only on a Development host. Existing
-            // production fixed-route controls and automated historic routes are unchanged.
-            if (Debug.isDebugBuild && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),
-                "-p411-manual-helm") >= 0)
+            // Historical fixed-route scenarios are opt-in development evidence.
+            // Ordinary hosts in both build types use the same manual controller.
+            if (!UsesHistoricalRoutes(Debug.isDebugBuild, System.Environment.GetCommandLineArgs()))
             {
                 manualMode = boatController.ConfigureManualHelm(tripManager.TryReadHelmInput, CanOccupyManualHull)
                     && tripManager.EnableManualTrips(ManualTransitionClearance);
@@ -269,6 +268,9 @@ namespace DeepDive.Composition
             }
             PublishStateAndPose();
         }
+
+        public static bool UsesHistoricalRoutes(bool developmentBuild, string[] arguments) =>
+            developmentBuild && System.Array.IndexOf(arguments, "-p3-fixed-route-regression") >= 0;
 
         private void Unbind()
         {

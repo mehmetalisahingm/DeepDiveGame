@@ -92,12 +92,13 @@ namespace DeepDive.Composition
             }
 
             LastHadRegion = true;
-            if (!TryAnchor(DiveRouteAnchors.Dock, region, out var dock)) return;
+            var anchors = FindObjectsByType<RouteAnchor>(FindObjectsSortMode.None);
+            if (!TryAnchor(DiveRouteAnchors.Dock, region, anchors, out var dock)) return;
             // Read the selected route from the host-replicated trip, not the default
             // near-water anchorage. Motorboat/Research trips have DIFFERENT world anchors.
             var activeRouteId = localSync.RouteId.Value.ToString();
             var activeAnchorId = ResolveAnchorForRoute(activeRouteId);
-            var hasAnchor = TryAnchor(activeAnchorId, region, out var anchor);
+            var hasAnchor = TryAnchor(activeAnchorId, region, anchors, out var anchor);
 
             (float X, float Z)? live = null;
             if (localSync.BoatVisible.Value && region.TryWorldToMap(localSync.BoatWorldPosition.Value, out var boatMap))
@@ -116,8 +117,13 @@ namespace DeepDive.Composition
             LastPhase = (BoatTripPhase)localSync.Phase.Value;
             var icons = new List<MapIcon>(BoatMapPresenter.BuildIcons(
                 LastPhase, ActiveVehicle.BoatId, dock,
-                localSync.ManualMode.Value ? live : (hasAnchor ? anchor : ((float, float)?)null),
-                live, party, localSync.IsSeated));
+                hasAnchor ? anchor : ((float, float)?)null,
+                live, party, localSync.IsSeated, localSync.ManualMode.Value));
+
+            if (localSync.ManualMode.Value)
+                foreach (var anchorId in DiveRouteAnchors.AnchorPoints)
+                    if (TryAnchor(anchorId, region, anchors, out var site))
+                        icons.Add(new MapIcon(anchorId, site.X, site.Z));
 
             var pings = P4MapPositionFeed.SnapshotTeamPings();
             for (var i = 0; i < pings.Count; i++)
@@ -169,10 +175,10 @@ namespace DeepDive.Composition
                 ? definition.AnchorPointAnchor : string.Empty;
         }
 
-        private static bool TryAnchor(string anchorId, DiveRegionField region, out (float X, float Z) map)
+        private static bool TryAnchor(string anchorId, DiveRegionField region, RouteAnchor[] anchors,
+            out (float X, float Z) map)
         {
             map = default;
-            var anchors = FindObjectsByType<RouteAnchor>(FindObjectsSortMode.None);
             for (var i = 0; i < anchors.Length; i++)
             {
                 if (anchors[i].AnchorId != anchorId) continue;
@@ -272,6 +278,15 @@ namespace DeepDive.Composition
             { color = new Color(0.95f, 0.8f, 0.3f); label = "iskele"; size = 10f; }
             else if (icon.IconId == BoatMapPresenter.ReturnMarkerIconId)
             { color = new Color(0.4f, 1f, 0.5f, 0.45f); label = "DON"; size = 18f; }
+            else if (icon.IconId == DiveRouteAnchors.AnchorPoint ||
+                     icon.IconId == DiveRouteAnchors.ReefAnchorPoint ||
+                     icon.IconId == DiveRouteAnchors.DeepAnchorPoint)
+            {
+                color = new Color(.32f, .83f, .89f);
+                label = icon.IconId == DiveRouteAnchors.AnchorPoint ? "sığlık" :
+                    icon.IconId == DiveRouteAnchors.ReefAnchorPoint ? "resif" : "derin";
+                size = 6f;
+            }
             else if (icon.IconId.StartsWith(BoatMapPresenter.PlayerIconPrefix, System.StringComparison.Ordinal))
             {
                 if (selfIconId == null || selfIconFor != localId)

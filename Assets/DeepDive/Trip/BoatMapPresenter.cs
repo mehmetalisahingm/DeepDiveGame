@@ -42,11 +42,12 @@ namespace DeepDive.Trip
             (float X, float Z)? anchor,
             (float X, float Z)? liveBoat,
             IReadOnlyList<(PlayerId Player, float X, float Z)> players,
-            bool localPlayerAboard)
+            bool localPlayerAboard,
+            bool manualBoat = false)
         {
             var icons = new List<MapIcon>(4) { new MapIcon(DockIconId, dock.X, dock.Z) };
 
-            var boat = BoatPosition(phase, dock, anchor, liveBoat);
+            var boat = manualBoat ? liveBoat : BoatPosition(phase, dock, anchor, liveBoat);
             if (boat.HasValue) icons.Add(new MapIcon(boatId, boat.Value.X, boat.Value.Z));
 
             // Only while the boat waits at the anchorage does a diver have somewhere to swim back

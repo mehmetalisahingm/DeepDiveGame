@@ -47,6 +47,7 @@ try {
         $productArgs=@(if (-not $Perf) { '-batchmode' }) + @('-p46-day-role',$(if ($productSlot -eq 0) {'host'} else {'client'}),
             '-p46-day-count',$Players,'-p46-day-slot',$productSlot,'-p46-day-port',$Port,
             '-p1-report',('"{0}"' -f $productReport),'-logFile',('"{0}"' -f $productLog))
+        $productArgs += '-p3-fixed-route-regression'
         if ($RepairOnly) { $productArgs+=@('-p187-repair-only','1') }
         if ($RepairInterruptions) { $productArgs+=@('-p187-interruptions','1') }
         if ($RepairPurchase) { $productArgs+=@('-p187-purchase','1') }

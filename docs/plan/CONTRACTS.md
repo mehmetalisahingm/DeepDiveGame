@@ -3,6 +3,7 @@
 ## 2 Aralık 2026 — serbest tekne, çapa ve kafa kamerası ürün sınırları
 
 - #360/#361: Ön sürücü koltuğundaki bağlı oyuncunun kontrol girdisini host doğrular. Hareket, çapa ve dört koltuk aynı aktif tekneye bağlıdır. Tekne güvenli suda durunca seçilen konumda çapa açılır ve güverteden dalış/yeniden binme kullanılır. Su ekibi dışarıdayken seyir bekler. Çapa kaldırıldıktan sonra limana elle dönülür. Sürücü kopunca kontrol durur. Liman ve dalış işaretlerinin harita işlevi korunur.
+- #360: Normal açılışta host elle sürüşü kurar ve otomatik sefer isteklerini reddeder. Yalnız geliştirme derlemesinde `-p3-fixed-route-regression` eski rota testlerini açar. Limanda binme erişimi kuru iskeledeki inme noktasından ölçülür. Seyirde ve rıhtımda harita teknenin host konumunu gösterir. Ağ eşleşmesi `DeepDive-P4-11-Helm1` kullanır.
 - #362: Kafa kamerası satın alınabilen ve tahsis edilen ayrı takılı ekipmandır. Eller zıpkın kullanmaya devam eder. Host gerçek klip başlangıcında ve devamında sahipliği, takılı cihazı ve mevcut süre/kotayı doğrular. Elde kamerada eski tutuş koşulu sürer. Gerçek klip, PC oynatma ve tek yayın hakkı kullanılır.
 - #363: Ürün kampanyasında başlangıç koşulu dört gerçek oyuncudur. Geçici kopma ve aynı kayıt sahibine dönüş ayrı akıştır. 1/2 süreçli geliştirme regresyonları devam eder. Eski kayıtlar ve #207/#164 kabul sınırları korunur.
 
