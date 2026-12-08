@@ -881,7 +881,7 @@ namespace DeepDive.P1.Lab
             {
                 landfall, aroundHull, new Vector3(0f, 8.4f, -16f),
                 new Vector3(0f, 8.4f, -24f), new Vector3(0f, 8.4f, -36f),
-                ContinuousTownLayout.HomeRig.Door, origin + new Vector3(4.95f, 0f, 5f),
+                HomeEntrance.InsideLanding, origin + new Vector3(4.95f, 0f, 5f),
                 origin + new Vector3(4.95f, 0f, -2.5f), origin + new Vector3(2f + rank * 0.8f, 0f, -2.4f)
             };
             if (homeTransferStep >= waypoints.Length)

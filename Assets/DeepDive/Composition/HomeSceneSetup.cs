@@ -70,7 +70,9 @@ namespace DeepDive.Composition
             Storage(root, poses.Storage.position, poses.Storage.rotation);
             HomePcAnchor.EnsurePc(scene, poses.Pc);
             SuppliedTownArt.Home(root);
-            HomeDressing.Place(scene);   // #259: the baked, collider-free house art over the rig
+            var dressing = HomeDressing.Place(scene);
+            if (dressing != null)
+                HomeEntrance.Install(root, dressing.transform, ContinuousTownLayout.HomeRig.Door);
         }
 
         private static void EnsureLegacyRig(Scene scene)
