@@ -78,7 +78,7 @@ namespace DeepDive.P1.Lab
                 {
                     points = new List<Vector3>
                     {
-                        H(-4.7f, -2f), H(-4.7f, 5f), ContinuousTownLayout.HomeRig.Door, P(0f, -36f), P(0f, -24f), P(-1.8f, -16f)
+                        H(-4.7f, -2f), H(-4.7f, 5f), HomeEntrance.InsideLanding, P(0f, -36f), P(0f, -24f), P(-1.8f, -16f)
                     };
                     // #297 moved cradle: through the town gate and single file along the corridor between the hull's north
                     // rim and the platform edge, each to its own apron column; back the same way once everyone is up.
@@ -106,7 +106,7 @@ namespace DeepDive.P1.Lab
                     var footSpot = P(6.6f + report.slot * 0.9f, -14.9f);
                     points = new List<Vector3>
                     {
-                        H(-4.7f, -2f), H(-4.7f, 5f), ContinuousTownLayout.HomeRig.Door, P(0f, -36f), P(0f, -24f), P(-1.8f, -16f),
+                        H(-4.7f, -2f), H(-4.7f, 5f), HomeEntrance.InsideLanding, P(0f, -36f), P(0f, -24f), P(-1.8f, -16f),
                         P(0.3f, -15.1f), footSpot
                     };
                     foot = points.Count - 1;

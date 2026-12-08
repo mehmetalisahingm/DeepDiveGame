@@ -332,6 +332,7 @@ namespace DeepDive.P4.Tests
             ContinuousTownScene.With(scene =>
             {
                 var door = Door();
+                var landing = new Vector2(HomeEntrance.InsideLanding.x, HomeEntrance.InsideLanding.z);
                 Vector2[] route;
                 switch (target)
                 {
@@ -341,7 +342,7 @@ namespace DeepDive.P4.Tests
                         var bed = target == "bed0-west" ? 0 : 3;
                         var side = bed == 0 ? -1f : 1f;
                         var exit = BedExit(bed);
-                        route = new[] { door, HomeXZ(side * SideCorridorX, 5.2f), new Vector2(HomeXZ(side * SideCorridorX, 0f).x, exit.y), exit };
+                        route = new[] { door, landing, HomeXZ(side * SideCorridorX, 5.2f), new Vector2(HomeXZ(side * SideCorridorX, 0f).x, exit.y), exit };
                         AssertBedInRange(bed);
                         break;
                     }
@@ -350,7 +351,7 @@ namespace DeepDive.P4.Tests
                     {
                         var stand = target == "storage" ? StorageStand : PcStand;
                         var side = Mathf.Sign(stand.x);
-                        route = new[] { door, HomeXZ(side * SideCorridorX, 5.2f), HomeXZ(side * SideCorridorX, -1.5f), stand };
+                        route = new[] { door, landing, HomeXZ(side * SideCorridorX, 5.2f), HomeXZ(side * SideCorridorX, -1.5f), stand };
                         var anchorId = target == "storage" ? WorldAnchorIds.HomeStorage : WorldAnchorIds.HomePc;
                         Assert.IsTrue(WorldAnchors.TryGetPose(anchorId, out var pose));
                         Assert.LessOrEqual(Vector3.Distance(new Vector3(stand.x, ContinuousTownLayout.HomeOrigin.y, stand.y), pose.position),

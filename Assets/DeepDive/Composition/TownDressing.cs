@@ -11,6 +11,7 @@ namespace DeepDive.Composition
     {
         public const string Resource = "CityKit/TownDressing";
         public const string Name = "TownDressing";
+        public const string ArchitectureName = "VillageArchitecture";
         public const string FenceMaterial = "CityKit/Materials/Home_FencePlanks";
         public const string MissingCode = "P171_TOWN_DRESSING_MISSING";
 
@@ -31,6 +32,19 @@ namespace DeepDive.Composition
             if (planks != null)
                 foreach (Transform child in townRoot)
                     if (child.name.StartsWith("Edge_") && child.TryGetComponent<Renderer>(out var renderer)) renderer.sharedMaterial = planks;
+            var architecture = Resources.Load<GameObject>("CityKit/" + ArchitectureName);
+            if (architecture != null)
+            {
+                var village = Object.Instantiate(architecture, dressing.transform, false);
+                village.name = ArchitectureName;
+                var oldHouse = townRoot.Find("MainBuilding_East/Supplied_TownBuilding");
+                if (oldHouse != null) oldHouse.gameObject.SetActive(false);
+                if (TownStorefront.FishInteriorRequested(System.Environment.GetCommandLineArgs(), Debug.isDebugBuild))
+                {
+                    var fishAwning = village.transform.Find("FishMarketAwning");
+                    if (fishAwning != null) fishAwning.gameObject.SetActive(false);
+                }
+            }
             return dressing;
         }
     }

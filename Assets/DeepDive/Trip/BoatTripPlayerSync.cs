@@ -103,6 +103,8 @@ namespace DeepDive.Trip
         private BoatHullKind? soundHull;
 
         public bool IsSeated => MySeatId.Value.Length > 0;
+        public bool IsAtHelm => MySeatId.Value.Equals(HelmSeat);
+        private static readonly FixedString32Bytes HelmSeat = new FixedString32Bytes(BoatTripManager.HelmSeatId);
 
         public override void OnNetworkSpawn()
         {
@@ -137,25 +139,19 @@ namespace DeepDive.Trip
 
             EnsureBoatVisual();
             UpdateBoatVisual();
+            // Programmatic controllers own their input stream while keyboard
+            // polling is disabled. A live keyboard still sends neutral when
+            // focus or cursor capture is lost.
+            if (passengerPlayer == null || !passengerPlayer.ReadKeyboard) return;
 
-            if (ManualMode.Value)
+            var active = ManualBoatInputRules.CanUseKeyboard(true, Application.isFocused,
+                Cursor.lockState == CursorLockMode.Locked, passengerPlayer.Passive.Value, passengerPlayer.RepairHandsBusy);
+            if (active)
             {
-                var active = passengerPlayer != null &&
-                    ManualBoatInputRules.CanUseKeyboard(passengerPlayer.ReadKeyboard, Application.isFocused,
-                        Cursor.lockState == CursorLockMode.Locked, passengerPlayer.Passive.Value,
-                        passengerPlayer.RepairHandsBusy);
-                if (active)
-                {
-                    if (Input.GetKeyDown(KeyCode.B)) RequestBoardNearestLocal();
-                    if (Input.GetKeyDown(KeyCode.G)) RequestDisembarkLocal();
-                }
-                UpdateManualControls(active);
-                return;
+                if (Input.GetKeyDown(KeyCode.B)) RequestBoardNearestLocal();
+                if (Input.GetKeyDown(KeyCode.G)) RequestDisembarkLocal();
             }
-            if (Input.GetKeyDown(KeyCode.B)) RequestBoardNearestLocal();
-            if (Input.GetKeyDown(KeyCode.G)) RequestDisembarkLocal();
-            if (Input.GetKeyDown(KeyCode.O)) RequestStartRouteLocal(BoatTripIds.NearRouteId);
-            if (Input.GetKeyDown(KeyCode.R)) RequestReturnLocal();
+            if (ManualMode.Value) UpdateManualControls(active);
         }
 
         private void LateUpdate()
@@ -283,15 +279,15 @@ namespace DeepDive.Trip
         {
             var phase = (BoatTripPhase)Phase.Value;
             if (active && IsSeated && Input.GetKeyDown(KeyCode.U))
-                RequestHelmSeatServerRpc(HelmRevision.Value, ++localRequestId);
-            if (MySeatId.Value.ToString() != BoatTripManager.HelmSeatId) return;
+                RequestHelmSeatLocal();
+            if (!IsAtHelm) return;
             if (active)
             {
                 if (Input.GetKeyDown(KeyCode.O) && phase == BoatTripPhase.Docked)
                     RequestManualPhaseLocal(BoatTripPhase.Outbound);
                 if (Input.GetKeyDown(KeyCode.K) && (phase == BoatTripPhase.Outbound || phase == BoatTripPhase.Inbound))
                     RequestManualPhaseLocal(BoatTripPhase.Anchored);
-                if (Input.GetKeyDown(KeyCode.R) && (phase == BoatTripPhase.Outbound || phase == BoatTripPhase.Anchored))
+                if (Input.GetKeyDown(KeyCode.N) && (phase == BoatTripPhase.Outbound || phase == BoatTripPhase.Anchored))
                     RequestManualPhaseLocal(BoatTripPhase.Inbound);
                 if (Input.GetKeyDown(KeyCode.L) && phase == BoatTripPhase.Inbound)
                     RequestManualPhaseLocal(BoatTripPhase.Docked);
@@ -305,6 +301,12 @@ namespace DeepDive.Trip
             var throttle = ManualBoatInputRules.Axis(active, Input.GetKey(KeyCode.W), Input.GetKey(KeyCode.S));
             var steering = ManualBoatInputRules.Axis(active, Input.GetKey(KeyCode.D), Input.GetKey(KeyCode.A));
             SubmitHelmInputLocal(throttle, steering);
+        }
+
+        public void RequestHelmSeatLocal()
+        {
+            if (!IsSpawned || !IsOwner || !ManualMode.Value || !IsSeated || IsAtHelm) return;
+            RequestHelmSeatServerRpc(HelmRevision.Value, ++localRequestId);
         }
 
         [ServerRpc(RequireOwnership = true)]
@@ -395,13 +397,9 @@ namespace DeepDive.Trip
             RequestReturnServerRpc(++localRequestId);
         }
 
-        // Explicit entry point for the upcoming manual movement controller.
-        // The legacy route UI does not call it; there is no second moving authority.
         public void SubmitHelmInputLocal(float throttle, float steering)
         {
-            if (!IsSpawned || !IsOwner ||
-                MySeatId.Value.ToString() != BoatTripManager.HelmSeatId)
-                return;
+            if (!IsSpawned || !IsOwner || !ManualMode.Value || !IsAtHelm) return;
             SubmitHelmInputServerRpc(HelmRevision.Value, ++localHelmSequence, throttle, steering);
         }
 
@@ -412,18 +410,15 @@ namespace DeepDive.Trip
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId) return;
             var manager = FindFirstObjectByType<BoatTripManager>();
             if (manager == null) return;
-            // Time and player identity come from the host, never from the packet.
+            // Use the same host clock as the physics tick. Unity's unscaled
+            // frame time can be ahead of that tick and invalidate fresh input.
             manager.TrySubmitHelmInput(new PlayerId(OwnerClientId), revision, sequence,
-                throttle, steering, Time.unscaledTimeAsDouble);
+                throttle, steering, Time.realtimeSinceStartupAsDouble);
         }
 
-        // Explicit action entry point; the manual helm UI will call this only after
-        // Composition enables the matching physical lifecycle.
         public void RequestManualPhaseLocal(BoatTripPhase target)
         {
-            if (!IsSpawned || !IsOwner ||
-                MySeatId.Value.ToString() != BoatTripManager.HelmSeatId)
-                return;
+            if (!IsSpawned || !IsOwner || !ManualMode.Value || !IsAtHelm) return;
             RequestManualPhaseServerRpc((byte)target, HelmRevision.Value, ++localRequestId);
         }
 
@@ -579,12 +574,22 @@ namespace DeepDive.Trip
                 }
                 GUI.Box(new Rect(20, 334, 300, 24), seatLine);
             }
-            if (ManualMode.Value)
+            if (ManualMode.Value && IsAtHelm)
             {
-                GUI.Box(new Rect(20, 362, 440, 24), "B: bin | G: in | U: dumen koltugu | O: kalkis");
-                GUI.Box(new Rect(20, 446, 440, 24), "W/S: gaz/geri | A/D: dumen | K: capa | R: don | L: yanas");
+                var controls = phase switch
+                {
+                    BoatTripPhase.Docked => "Dümen  ·  O Kalkış  ·  G Karaya in",
+                    BoatTripPhase.Anchored => "Dümen  ·  N Çapayı kaldır ve seyre dön",
+                    BoatTripPhase.Inbound => "Dümen  ·  L İskeleye yanaş  ·  K Çapa",
+                    _ => "Dümen  ·  N Dönüşe geç  ·  K Çapa"
+                };
+                GUI.Box(new Rect(20, 362, 440, 24), controls);
+                if (phase == BoatTripPhase.Outbound || phase == BoatTripPhase.Inbound)
+                    GUI.Box(new Rect(20, 446, 440, 24), "W / S  İleri ve geri  ·  A / D  Dümen");
             }
-            else GUI.Box(new Rect(20, 362, 300, 24), "B: bin | G: in | O: rotaya cik | R: donus");
+            else
+                GUI.Box(new Rect(20, 362, 330, 24), !IsSeated ? "B Tekneye bin" :
+                    ManualMode.Value ? "G İn  ·  U Boş dümen koltuğuna geç" : "G İn");
             if (LastRequestId.Value > 0 && !LastAccepted.Value)
             {
                 if (refusedLine == null || refusedShown != LastReasonCode.Value)

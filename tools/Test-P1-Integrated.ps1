@@ -25,6 +25,7 @@ function Start-P1Integrated([string]$Name, [string]$Mode, [string]$Reason = '') 
         $p1Args = @('-batchmode', '-p1-integrated', $Mode, '-p1-count', $Players,
             '-p1-port', $Port, '-p1-report', ('"{0}"' -f $p1Report), '-logFile', ('"{0}"' -f $p1Log))
     }
+    if ($Trip -or $Unified) { $p1Args += '-p3-fixed-route-regression' }
     if ($Acceptance -and $Name -eq 'host' -and -not $Capture) {
         # Real clip capture needs a real graphics device (`-nographics` disables it): the acceptance host renders, like Test-P4-MediaProduct.ps1.
         $p1Args += @('-screen-width', '960', '-screen-height', '540', '-screen-fullscreen', '0')

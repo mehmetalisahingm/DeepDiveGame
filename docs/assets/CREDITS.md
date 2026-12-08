@@ -75,3 +75,11 @@ Dosyalar `Assets/DeepDive/Player/Character/` altında kaynaklarıyla depodadır.
 ## Ekipman mağazası prefabı (#249) — 7 Kasım 2026
 
 `Assets/DeepDive/Art/Resources/CityKit/EquipmentStore.prefab` yeni bir dış kaynak içermez. Duvar, zemin, çatı, pencere ve sandık modülleri ile `MI_*` malzemeleri depodaki Quaternius Medieval Village MegaKit'ten (yukarıdaki MegaKit bölümünde kayıtlı, CC0 1.0); raflar, tezgâh, masa, kasa, tabela, ışık gövdeleri ve sekiz ekipman ürününün yer tutucu modelleri Unity ilkel geometrisinden `Assets/Editor/P410EquipmentStoreBuilder.cs` ile üretilir (dış kaynak, indirme veya lisans yok). Yeni materyaller `CityKit/Materials/Store_*.mat` altındadır. Yeniden üretmek için: **DeepDive / P4.10 / Build equipment store prefab**.
+
+## Köy ve ortak ev görselleri (#171) — 6 Aralık 2026
+
+Cephe, çatı ve ahşap için depodaki Quaternius Medieval Village MegaKit (CC0 1.0) kullanılır. Perde, yatak tekstili, seramik, sarkıt lamba ve tente ağları Unity'de bu proje için üretildi. Art paketini **DeepDive / P4.10 / Build village and shared home** komutu hazırlar.
+
+[CoastalKilim.png](../../Assets/DeepDive/Art/Resources/CityKit/Textures/CoastalKilim.png) proje için yerleşik OpenAI ImageGen ile özgün olarak üretildi.
+
+> Use case: stylized-concept. Asset type: base-color texture for a single large rectangular handwoven rug in a stylized believable Mediterranean fishing village in Unity. Generate an original, horizontal 3:2 interior rug albedo. True straight top-down orthographic, flat and edge-to-edge like a UV texture, perfectly axis-aligned, every edge flush to its canvas edge. Rug has a balanced Aegean kilim-inspired geometric border and medallion with small repeated woven diamonds and faded bands, textured woven yarn and a touch of wear, dyed terracotta, deep muted petrol teal, sand, tobacco and warm ivory. Cohesive restrained palette and clear broad graphic forms at game distance. Diffuse flat lighting, evenly exposed, no shadow, no wrinkles or perspective, no fringe beyond image, no visible ground, no text, no symbols resembling characters, no label or watermark. It should fill every pixel in a precise rectangular texture usable directly as an albedo.

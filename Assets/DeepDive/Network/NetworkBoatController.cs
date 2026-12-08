@@ -137,16 +137,16 @@ namespace DeepDive.Network
         // Hull proximity must not depend on which seats are occupied: two aft passengers
         // cannot prevent the next divers on the same dock from using the free fore seats.
         public static int ResolveBoardingSeat(Vector3 player, IReadOnlyList<Vector3> seats,
-            IReadOnlyList<bool> occupied, float range)
+            IReadOnlyList<bool> occupied, float range, Vector3? dockAccess = null)
         {
             if (seats == null || occupied == null || seats.Count != occupied.Count || range <= 0f) return -1;
-            var nearHull = false;
+            var nearHull = dockAccess.HasValue && Vector3.Distance(player, dockAccess.Value) <= range;
             var best = -1;
             var bestDistance = float.PositiveInfinity;
             for (var i = 0; i < seats.Count; i++)
             {
                 var distance = Vector3.Distance(player, seats[i]);
-                nearHull |= distance <= range;
+                if (!dockAccess.HasValue) nearHull |= distance <= range;
                 if (occupied[i] || distance >= bestDistance) continue;
                 best = i;
                 bestDistance = distance;
@@ -345,7 +345,12 @@ namespace DeepDive.Network
                 positions[i] = transform.TransformPoint(localOffset);
                 occupied[i] = IsSeatOccupied(seatId);
             }
-            var bestIndex = BoatSeatLayoutRules.ResolveBoardingSeat(networkPlayer.transform.position, positions, occupied, boardingRange);
+            Vector3? dockAccess = null;
+            if (manualHelmReader != null && state.Phase == BoatTripPhase.Docked &&
+                BoatHullSeatRules.TryGetDimensions(hullKind, out var dimensions))
+                dockAccess = transform.TransformPoint(DockAccess(dimensions));
+            var bestIndex = BoatSeatLayoutRules.ResolveBoardingSeat(networkPlayer.transform.position,
+                positions, occupied, boardingRange, dockAccess);
             if (bestIndex < 0) return TransactionResult.Reject(requestId, "OutOfRange", state.Revision);
             return BoatBoarding.TryBoard(player, activeBoatId, BoatSeatLayoutRules.SeatIds[bestIndex], requestId);
         }
@@ -395,7 +400,7 @@ namespace DeepDive.Network
 
         private void AdvanceManualHelm(float deltaTime)
         {
-            var inputValid = manualHelmReader(Time.unscaledTimeAsDouble, out var throttle, out var steering);
+            var inputValid = manualHelmReader(Time.realtimeSinceStartupAsDouble, out var throttle, out var steering);
             if (BoatManualMotion.TryStep(hullKind, transform.position, transform.eulerAngles.y, manualSpeed,
                 inputValid, throttle, steering, deltaTime, manualWaterCheck,
                 out var position, out var yaw, out var velocity))
@@ -543,20 +548,29 @@ namespace DeepDive.Network
 
         private void ReleasePlayer(PlayerId playerId)
         {
-            if (!boundSeats.Remove(playerId)) return;
+            if (!boundSeats.Remove(playerId, out var seatId)) return;
             if (!TryGetPlayer(playerId, out var player)) return;
             player.SetSeatedServer(false);
 
             BoatHullSeatRules.TryGetDimensions(hullKind, out var dimensions);
             var localExit = state.Phase == BoatTripPhase.Docked
-                ? new Vector3(0f, Mathf.Max(0.4f, dimensions.SeatHeight), -Mathf.Max(3.3f, dimensions.Length * 0.66f))
+                ? DockAccess(dimensions)
                 // Step off just outside the hull, not a hull-width fraction away from its centre.
                 // On the research vessel the old 0.85 * width offset put the diver beyond the
                 // 2.75 m boarding radius, making a legitimate anchor re-board impossible.
                 : new Vector3(dimensions.Width * 0.5f + 0.55f, 0f, dimensions.Length * 0.1f);
+            if (manualHelmReader != null && state.Phase == BoatTripPhase.Docked &&
+                BoatHullSeatRules.TryResolveLocalOffset(hullKind, seatId, out var seat))
+            {
+                localExit.x = Mathf.Sign(seat.x) * .48f;
+                if (seat.z > 0f) localExit.z -= .85f;
+            }
             var exitPosition = transform.TransformPoint(localExit);
             player.Teleport(new Pose(exitPosition, transform.rotation));
         }
+
+        private static Vector3 DockAccess(BoatHullDimensions hull) =>
+            new Vector3(0f, Mathf.Max(.4f, hull.SeatHeight), -Mathf.Max(3.3f, hull.Length * .66f));
 
         private void ReleaseAllPlayers()
         {

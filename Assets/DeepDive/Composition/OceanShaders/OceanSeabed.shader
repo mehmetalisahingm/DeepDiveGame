@@ -39,21 +39,47 @@ Shader "DeepDive/Ocean Seabed"
                 float noise=coarse+mid*.35;
                 float rippleFade=1-smoothstep(.08,.28,footprint);
                 float ripple=0;
+                float3 surfaceNormal=n;
                 [branch]if(sand>0 && rippleFade>0)
-                    ripple=sin(i.world.x*11+OceanNoise(i.world.xz*.25)*6)*.035*rippleFade*sand;
+                {
+                    float2 bed=i.world.xz;
+                    float2 acrossRipples=float2(.91,.414);
+                    float meander=OceanNoise(bed*.44);
+                    float phase=dot(bed,acrossRipples)*12+meander*4.8;
+                    float crest=sin(phase);
+                    float mask=rippleFade*sand*smoothstep(.17,.72,coarse);
+                    ripple=(crest*.028+(crest*crest-.5)*.014)*mask;
+                    float slope=(cos(phase)+.38*sin(phase*2))*.20*mask;
+                    surfaceNormal=normalize(n-float3(acrossRipples.x,0,acrossRipples.y)*slope);
+                }
                 float fineFade=1-smoothstep(.006,.03,footprint);
                 float fine=0;
                 [branch]if(fineFade>0)
                     fine=(TriplanarGrain(i.world*65,weights)-.5)*.05*fineFade/(1+footprint*40);
-                // Reuse coarse grain to distinguish warmer sediment pockets from
-                // cool rock strata; no new sampling, material or geometry cost.
-                float3 rock=lerp(float3(.15,.20,.19),float3(.22,.25,.23),coarse);
-                float3 sediment=lerp(float3(.45,.39,.28),float3(.53,.47,.34),coarse);
+                // Worn rock is cool, with warm sand gathering in the flatter pockets.
+                float3 rock=lerp(float3(.12,.17,.17),float3(.24,.27,.24),coarse);
+                float cliffDetail=(1-smoothstep(.27,.68,abs(n.y)))*(1-smoothstep(.18,.62,footprint));
+                [branch]if(cliffDetail>.001)
+                {
+                    // Break the broad cliff faces into weathered rock and irregular seams.
+                    float3 acrossFace=normalize(cross(float3(0,1,0),n));
+                    float3 upFace=cross(n,acrossFace);
+                    float horizontal=dot(i.world,acrossFace);
+                    float3 stone=OceanNoiseGradient(float2(horizontal*.66,i.world.y*.88));
+                    float3 layers=OceanNoiseGradient(float2(horizontal*.23,i.world.y*.47));
+                    float wornStone=lerp(stone.x,layers.x,.58);
+                    float seam=abs(stone.x+(layers.x-.5)*.32-.49);
+                    float fissure=(1-smoothstep(.020,.092,seam))*smoothstep(.33,.75,layers.x);
+                    rock*=lerp(1,.73+wornStone*.52-fissure*.21,cliffDetail);
+                    float2 relief=stone.yz*.15+layers.yz*.24;
+                    surfaceNormal=normalize(surfaceNormal-cliffDetail*(acrossFace*relief.x+upFace*relief.y));
+                }
+                float3 sediment=lerp(float3(.38,.32,.22),float3(.61,.52,.36),coarse);
                 float3 albedo=lerp(rock,sediment,sand)*(.75+noise*.25)+ripple+fine;
                 Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
                 float waterDepth=max(0,_OceanSurfaceY-i.world.y);
                 float3 directTransmission=exp(-float3(.12,.065,.04)*waterDepth);
-                float3 lit=albedo*(sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation*directTransmission+
+                float3 lit=albedo*(sun.color*saturate(dot(surfaceNormal,sun.direction))*sun.shadowAttenuation*directTransmission+
                     float3(.16,.20,.23)*lerp(.2,1,_OceanDaylight)*exp(-waterDepth*.045));
                 return half4(MixFog(lit,i.fog),1);
             }

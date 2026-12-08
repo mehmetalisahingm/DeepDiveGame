@@ -35,7 +35,7 @@ namespace DeepDive.P1.Lab
                 var points = new List<Vector3> { new Vector3(9f, 0f, loop[0].z) };
                 points.AddRange(loop);
                 points.Add(new Vector3(9f, 0f, loop[loop.Count - 1].z));
-                eastCourtRoute = new List<Vector3> { H(-4.7f, -2f), H(-4.7f, 5f), ContinuousTownLayout.HomeRig.Door, P(0f, -36f) };
+                eastCourtRoute = new List<Vector3> { H(-4.7f, -2f), H(-4.7f, 5f), HomeEntrance.InsideLanding, P(0f, -36f) };
                 var first = eastCourtRoute.Count + 1;
                 for (var i = 0; i < points.Count; i++)
                 {
