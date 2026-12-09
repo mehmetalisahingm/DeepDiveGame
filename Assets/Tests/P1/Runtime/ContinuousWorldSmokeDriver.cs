@@ -20,7 +20,7 @@ namespace DeepDive.P1.Lab
 {
     // Development-build, command-line opt-in. Uses the product spawn provider, input RPCs,
     // service interaction and physical bed request. Never moves a transform or calls Teleport.
-    public sealed class ContinuousWorldSmokeDriver : MonoBehaviour
+    public sealed partial class ContinuousWorldSmokeDriver : MonoBehaviour
     {
         private const string ProgressMessage = "test/p46/world-progress";
         [Serializable] private sealed class Report
@@ -29,6 +29,11 @@ namespace DeepDive.P1.Lab
             public bool manualBoat, helmAboard, helmDrove, helmReturned, helmMap, helmLanded, helmStopped, helmDisconnected, helmRecovered;
             public Vector3 helmBerth;
             public List<Vector3> helmStops = new List<Vector3>();
+            // #361 anchor, dive from the boat and back aboard the same boat (-p361-anchor-dive).
+            public int anchorSites, anchorDives, anchorReboards;
+            public bool anchorRejectSeen, anchorLanded;
+            public float anchorMaxDrift, anchorDeepest;
+            public List<string> anchorLog = new List<string>();
             public int players, worldLoads, completedStep, firstDay, morningDay;
             // #326: which pier-end stop this player took (0/1 far row, 2/3 near row), when it got there and how.
             public int dockIndex = -1;
@@ -102,10 +107,12 @@ namespace DeepDive.P1.Lab
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = 60;
             output = Arg("-p1-report"); expected = int.Parse(Arg("-p46-world-count", "2"));
-            manualHelm = Arg("-p411-helm-check") == "1";
+            anchorDive = Arg("-p361-anchor-dive") == "1";
+            manualHelm = Arg("-p411-helm-check") == "1" || anchorDive;
             helmDisconnect = manualHelm && Arg("-p411-helm-disconnect") == "1";
             slot = int.Parse(Arg("-p46-world-slot", "0"));
-            deadline = Time.realtimeSinceStartup + 230f;
+            // #361: two anchored dives and the sail home need longer than one helm loop; this mode only.
+            deadline = Time.realtimeSinceStartup + (anchorDive ? 480f : 230f);
             SceneManager.sceneLoaded += SceneLoaded;
             Application.logMessageReceived += Log;
             yield return null; yield return null;
@@ -244,6 +251,7 @@ namespace DeepDive.P1.Lab
                     if (adapter.IsAuthority && AllAt(2) && state.Phase == SessionPhase.Prep) adapter.AdvancePhase();
                     if (state.Phase == SessionPhase.Dive)
                     {
+                        if (anchorDive) { AnchorDiveTick(); break; }
                         if (manualHelm) { CheckManualHelm(); break; }
                         // #326: with stops taken on the pier, the stop (not the slot) orders both the departure and the
                         // spot in the water, so the first to leave takes the eastern spot and nobody squeezes between two.
@@ -882,6 +890,11 @@ namespace DeepDive.P1.Lab
                     report.dockReached && report.manualBoat && report.helmAboard && report.helmDrove && report.helmReturned &&
                     report.helmLanded && report.helmMap && report.errors.Count == 0 &&
                     (report.helmStops.Count == 0 || (report.helmStops.Count == 3 && report.helmStopped));
+            if (anchorDive)
+                report.passed = step == 9 && report.players == expected && report.worldLoads == 1 && report.homeSpawn &&
+                    report.dockReached && report.manualBoat && report.anchorSites == AnchorSites.Length &&
+                    report.anchorDives == AnchorSites.Length && report.anchorReboards == AnchorSites.Length &&
+                    report.anchorMaxDrift <= AnchorDriftLimit && report.anchorLanded && report.errors.Count == 0;
             if (helmDisconnect)
                 report.passed = report.players == expected && report.worldLoads == 1 && report.homeSpawn && report.dockReached &&
                     report.manualBoat && report.helmAboard && report.errors.Count == 0 &&
