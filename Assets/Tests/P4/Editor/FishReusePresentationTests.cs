@@ -8,6 +8,17 @@ namespace DeepDive.P4.Tests
     public sealed class FishReusePresentationTests
     {
         [Test]
+        public void VisualSwimRateIsBoundedAndFollowsMotionWithoutChangingAuthority()
+        {
+            Assert.AreEqual(.55f, FishActor.VisualSwimPlaybackRate(0f, 2f), .0001f);
+            Assert.AreEqual(1f, FishActor.VisualSwimPlaybackRate(2f, 2f), .0001f);
+            Assert.Greater(FishActor.VisualSwimPlaybackRate(4f, 2f), 1f);
+            Assert.AreEqual(1.8f, FishActor.VisualSwimPlaybackRate(100f, 2f), .0001f);
+            Assert.AreEqual(1f, FishActor.VisualSwimPlaybackRate(float.NaN, 2f));
+            Assert.AreEqual(1f, FishActor.VisualSwimPlaybackRate(2f, 0f));
+        }
+
+        [Test]
         public void LivingNightFishReusesOneDisabledLightAcrossImmediateDiveRespawns()
         {
             var root = new GameObject("living-fish-reuse");

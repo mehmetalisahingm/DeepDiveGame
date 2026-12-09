@@ -60,8 +60,10 @@ namespace DeepDive.Network
         private float equipmentLowering;
         private float waterLift;
         private bool boatSeated;
-        public void Present(PlayerPresentationState value, float normalizedSpeed,float lowering=0,float surfaceLift=0,bool sittingInBoat=false)
-        { state = value; speed = Mathf.Clamp01(normalizedSpeed);equipmentLowering=Mathf.Clamp01(lowering);waterLift=surfaceLift;boatSeated=sittingInBoat; }
+        private LandAirPhase airPhase;
+        private float airBlend, riseBlend;
+        public void Present(PlayerPresentationState value, float normalizedSpeed,float lowering=0,float surfaceLift=0,bool sittingInBoat=false, LandAirPhase air=LandAirPhase.Grounded)
+        { state = value; speed = Mathf.Clamp01(normalizedSpeed);equipmentLowering=Mathf.Clamp01(lowering);waterLift=surfaceLift;boatSeated=sittingInBoat;airPhase=air; }
 
         public void PresentRepair(Vector3 left, Vector3 right, Quaternion rotation)
         {PresentRepair(left,right,rotation,rotation,true);}
@@ -153,6 +155,25 @@ namespace DeepDive.Network
                 Aim(rightElbow, rightHand, new Vector3(0.2f, -0.25f, 0.8f));
                 if (underwater && head != null) head.rotation = Quaternion.AngleAxis(-55, Model.right) * head.rotation;
             }
+            // Procedural third-person jump/fall blockout on the existing rig.
+            // The animator remains responsible for grounded locomotion. No
+            // root displacement, collision, camera shake or first-person aim changes.
+            var airAllowed = !FirstPerson && !boatSeated && state.Locomotion == LocomotionMode.Land;
+            var airborne = airAllowed && (airPhase == LandAirPhase.Rising || airPhase == LandAirPhase.Falling);
+            airBlend = airAllowed ? Mathf.MoveTowards(airBlend, airborne ? 1f : 0f, Time.deltaTime * 10f) : 0f;
+            riseBlend = Mathf.MoveTowards(riseBlend, airPhase == LandAirPhase.Rising ? 1f : 0f, Time.deltaTime * 8f);
+            if (airBlend > .001f)
+            {
+                AimBlend(leftLeg, leftKnee, new Vector3(-.10f,-1f,.15f+.55f*riseBlend), airBlend);
+                AimBlend(rightLeg, rightKnee, new Vector3(.10f,-1f,-.12f+.35f*riseBlend), airBlend);
+                AimBlend(leftKnee,leftFoot,new Vector3(0f,-1f,-.18f-.5f*riseBlend),airBlend);
+                AimBlend(rightKnee,rightFoot,new Vector3(0f,-1f,-.12f-.35f*riseBlend),airBlend);
+                if (state.HeldEquipment == HeldEquipmentMode.None)
+                {
+                    AimBlend(leftArm,leftElbow,new Vector3(-.55f,-.8f,.2f+.4f*riseBlend),airBlend);
+                    AimBlend(rightArm,rightElbow,new Vector3(.55f,-.8f,.2f+.4f*riseBlend),airBlend);
+                }
+            }
             if (FirstPerson || state.HeldEquipment != HeldEquipmentMode.None)
             {
                 var camera = state.HeldEquipment == HeldEquipmentMode.Camera;
@@ -192,6 +213,14 @@ namespace DeepDive.Network
             bone.rotation = Quaternion.FromToRotation(child.position - bone.position,
                 Model.TransformDirection(direction)) * bone.rotation;
         }
+        private void AimBlend(Transform bone, Transform child, Vector3 direction, float blend)
+        {
+            if (bone == null || child == null || (child.position-bone.position).sqrMagnitude < .000001f) return;
+            var target = Quaternion.FromToRotation(child.position-bone.position,
+                Model.TransformDirection(direction)) * bone.rotation;
+            bone.rotation = Quaternion.Slerp(bone.rotation,target,blend);
+        }
+
         private void Hold(Transform upper, Transform lower, Transform hand, Vector3 localTarget, float side)
         { HoldWorld(upper, lower, hand, Model.TransformPoint(localTarget), side); }
 

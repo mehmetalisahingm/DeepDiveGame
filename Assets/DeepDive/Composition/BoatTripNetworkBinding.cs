@@ -22,6 +22,7 @@ namespace DeepDive.Composition
         public const float Draft = .35f;
         public const float AboveSurface = .45f;
         private readonly Collider[] overlaps = new Collider[64];
+        private readonly RaycastHit[] seabedHits = new RaycastHit[64];
 
         public static bool FitsWater(IReadOnlyList<WaterBody> bodies, DiveRegionBounds region,
             BoatHullKind hull, Vector3 position, float yaw)
@@ -84,6 +85,50 @@ namespace DeepDive.Composition
             return true;
         }
 
+        // A rope is only deployed when the host can resolve a real static bottom.
+        // Network players, moving rigidbodies and triggers cannot become anchor targets.
+        public bool TryFindAnchorBottom(Vector3 surfacePoint, out Vector3 bottom)
+        {
+            bottom = default;
+            if (!Finite(surfacePoint.x) || !Finite(surfacePoint.y) || !Finite(surfacePoint.z)) return false;
+            var count = Physics.RaycastNonAlloc(surfacePoint + Vector3.up * .2f, Vector3.down,
+                seabedHits, DiveDepthBands.DeepMaxDepth + .2f, ~0, QueryTriggerInteraction.Ignore);
+            if (count >= seabedHits.Length) return false;
+            // RaycastNonAlloc is unordered. Select the nearest physical obstruction
+            // BEFORE deciding whether it is a valid anchor target. Otherwise a rope
+            // could pass through a diver, moving cargo or another network object.
+            var nearest = float.PositiveInfinity;
+            RaycastHit first = default;
+            for (var i = 0; i < count; i++)
+            {
+                var hit = seabedHits[i];
+                if (hit.collider == null || hit.distance >= nearest) continue;
+                nearest = hit.distance;
+                first = hit;
+            }
+            if (first.collider == null || first.rigidbody != null ||
+                first.collider.GetComponentInParent<NetworkObject>() != null ||
+                surfacePoint.y - first.point.y < .7f ||
+                first.normal.y < .5f) return false;
+            bottom = first.point;
+            return true;
+        }
+
+        public static bool TryResolveAnchorRoute(BoatHullKind hull, float depth, out string route)
+        {
+            route = string.Empty;
+            if (!DiveDepthBands.TryFind(depth, out var band) || depth < .7f) return false;
+            if (band.Id == DiveDepthBands.ShallowId &&
+                BoatHullSeatRules.TryGetDimensions(hull, out _))
+                route = BoatTripIds.NearRouteId;
+            else if (band.Id == DiveDepthBands.ReefId &&
+                (hull == BoatHullKind.Motorboat || hull == BoatHullKind.ResearchVessel))
+                route = BoatTripIds.ReefRouteId;
+            else if (band.Id == DiveDepthBands.DeepId && hull == BoatHullKind.ResearchVessel)
+                route = BoatTripIds.DeepRouteId;
+            return route.Length != 0;
+        }
+
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
 
@@ -103,6 +148,11 @@ namespace DeepDive.Composition
         private NetworkBoatController boatController;
         private bool bound;
         private double nextMirror;
+        private WaterField manualWater;
+        private DiveRegionField manualRegion;
+        private readonly BoatNavigationClearance navigation = new BoatNavigationClearance();
+        private bool manualMode;
+        private Vector3 manualAnchorBottom;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
@@ -186,6 +236,8 @@ namespace DeepDive.Composition
         private void RefreshWorldRoute()
         {
             if (!IsHost || boatController == null) return;
+            manualWater = null;
+            manualRegion = null;
             boatController.SetRoutePathSource(this);
             ApplyActiveVehiclePhysicalProfile();
             PublishStateAndPose();
@@ -206,8 +258,19 @@ namespace DeepDive.Composition
             boatController.SetRoutePathSource(this);
             bound = true;
             ApplyActiveVehiclePhysicalProfile();
+            // Historical fixed-route scenarios are opt-in development evidence.
+            // Ordinary hosts in both build types use the same manual controller.
+            if (!UsesHistoricalRoutes(Debug.isDebugBuild, System.Environment.GetCommandLineArgs()))
+            {
+                manualMode = boatController.ConfigureManualHelm(tripManager.TryReadHelmInput, CanOccupyManualHull)
+                    && tripManager.EnableManualTrips(ManualTransitionClearance);
+                if (!manualMode) Debug.LogError("P411_MANUAL_HELM_INIT_FAILED");
+            }
             PublishStateAndPose();
         }
+
+        public static bool UsesHistoricalRoutes(bool developmentBuild, string[] arguments) =>
+            developmentBuild && System.Array.IndexOf(arguments, "-p3-fixed-route-regression") >= 0;
 
         private void Unbind()
         {
@@ -228,6 +291,10 @@ namespace DeepDive.Composition
             }
 
             bound = false;
+            manualMode = false;
+            manualAnchorBottom = default;
+            manualWater = null;
+            manualRegion = null;
             if (boatController != null)
             {
                 boatController.Shutdown();
@@ -295,9 +362,12 @@ namespace DeepDive.Composition
             {
                 var sync = syncs[i];
                 if (!sync.IsSpawned || !sync.IsServer) continue;
+                sync.PublishManualMode(manualMode);
+                sync.PublishManualAnchor(manualMode && state.Phase == BoatTripPhase.Anchored, manualAnchorBottom);
                 sync.PublishTripState(state, new PlayerId(sync.OwnerClientId));
                 sync.PublishWeather(P45WorldConditions.TodaysWeather == P45WeatherKind.Windy);
                 sync.PublishBoatPose(position, rotation, visible, boatController.HullKind);
+                sync.PublishBoatVelocity(visible ? boatController.ActualPlanarVelocity : Vector3.zero);
             }
         }
 
@@ -310,6 +380,39 @@ namespace DeepDive.Composition
 
         public bool IsConnected(PlayerId player) =>
             networkManager != null && networkManager.IsServer && networkManager.ConnectedClients.ContainsKey(player.Value);
+
+        private bool CanOccupyManualHull(BoatHullKind hull, Vector3 position, float yaw)
+        {
+            if (!IsHost || !bound) return false;
+            if (manualWater == null) manualWater = FindFirstObjectByType<WaterField>();
+            if (manualRegion == null && !DiveRegionField.TryFind(out manualRegion)) return false;
+            return manualWater != null && navigation.CanOccupy(manualWater.Bodies, manualRegion.Bounds,
+                hull, position, yaw);
+        }
+
+        private bool ManualTransitionClearance(BoatTripPhase target)
+        {
+            if (!manualMode || boatController == null || !boatController.IsStoppedForManualAction)
+                return false;
+            var position = boatController.transform.position;
+            var yaw = boatController.transform.eulerAngles.y;
+            if (!CanOccupyManualHull(boatController.HullKind, position, yaw)) return false;
+            if (target != BoatTripPhase.Docked && target != BoatTripPhase.Anchored) return true;
+            if (!boatController.TryGetDockPose(out var berth, out var berthYaw)) return false;
+            if (target == BoatTripPhase.Docked)
+                return NetworkBoatController.IsWithinManualBerth(position, yaw, berth, berthYaw) &&
+                    CanOccupyManualHull(boatController.HullKind, berth, berthYaw);
+            // Keep anchor actions away from the berth and respect the fleet's
+            // depth access and weather restrictions. Return never depends on weather.
+            if (Vector3.Distance(position, berth) < 3f ||
+                !BoatHullSeatRules.TryGetDimensions(boatController.HullKind, out var dimensions)) return false;
+            var bow = position + boatController.transform.forward * (dimensions.Length * .4f);
+            if (!navigation.TryFindAnchorBottom(bow, out var bottom) ||
+                !BoatNavigationClearance.TryResolveAnchorRoute(boatController.HullKind, bow.y - bottom.y, out var route) ||
+                !P45WorldConditions.CanDepart(route)) return false;
+            manualAnchorBottom = bottom;
+            return true;
+        }
 
         private bool IsLiveHelmDriver(PlayerId player)
         {

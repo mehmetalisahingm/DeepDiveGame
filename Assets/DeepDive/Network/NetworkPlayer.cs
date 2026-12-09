@@ -7,12 +7,90 @@ using Unity.Collections;
 
 namespace DeepDive.Network
 {
+    // One host-side impulse, not a continuous upward input. Swimming keeps its
+    // own vertical axes. The client cannot supply a jump height or velocity.
+    public static class LandJumpRules
+    {
+        public const float Gravity = 9.81f;
+        public const float GroundStickSpeed = -2f;
+        public const float TerminalSpeed = -20f;
+        public const double RequestLifetime = .15d;
+
+        public static bool CanJump(LocomotionMode mode, bool grounded, bool handsBusy,
+            bool dayLocked, float verticalVelocity) =>
+            mode == LocomotionMode.Land && grounded && !handsBusy && !dayLocked &&
+            verticalVelocity <= 0f;
+
+        public static bool IsFresh(double requestedAt, double now) =>
+            requestedAt >= 0d && now >= requestedAt &&
+            now - requestedAt <= RequestLifetime && !double.IsInfinity(now);
+
+        public static float StepVelocity(float current, bool grounded, bool jump, float height, float dt)
+        {
+            if (jump && grounded && current <= 0f && height > 0f && height <= 2f)
+                return Mathf.Sqrt(2f * Gravity * height);
+            return grounded && current <= 0f
+                ? GroundStickSpeed : Mathf.Max(current - Gravity * dt, TerminalSpeed);
+        }
+    }
+
+    public enum FootstepSurface : byte { None, Stone, Wood, Sand, WetSand }
+
+    // Pure presentation cadence. Server supplies actual grounded travel;
+    // never integrate keyboard input or a client's claimed contact.
+    public static class FootstepRules
+    {
+        public const float StepDistance = .8f;
+        public const double MinimumInterval = .18d;
+
+        public static bool Advance(ref float accumulated, LocomotionMode mode, bool grounded,
+            bool blocked, float travelled, double sinceLast)
+        {
+            if (mode != LocomotionMode.Land || !grounded || blocked ||
+                !(travelled > .002f) || travelled > .35f || float.IsInfinity(travelled))
+            { accumulated = 0f; return false; }
+            accumulated = Mathf.Min(StepDistance, accumulated + travelled);
+            if (accumulated < StepDistance || !(sinceLast >= MinimumInterval)) return false;
+            accumulated = 0f;
+            return true;
+        }
+
+        // Semantic authored names take precedence over shared placeholder
+        // materials (town slabs currently reuse the beach material).
+        public static FootstepSurface Classify(string objectName, string materialName, bool wetSand)
+        {
+            var name = objectName ?? "";
+            var material = materialName ?? "";
+            if (Contains(name, "Dock") || Contains(name, "Pier") || Contains(name, "Plank") ||
+                Contains(name, "HomePlot") || Contains(name, "HomeFloor") || Contains(name, "Wood"))
+                return FootstepSurface.Wood;
+            if (Contains(name, "MainStreet") || Contains(name, "TownSquare") || Contains(name, "CoastWalk") ||
+                Contains(name, "HouseApproach") || Contains(name, "EastLane") || Contains(name, "EastCourt") ||
+                Contains(name, "WestWalk") || Contains(name, "Stone") || Contains(name, "Paving"))
+                return FootstepSurface.Stone;
+            if (Contains(name, "Beach") || Contains(name, "Shore") || Contains(name, "Sand") ||
+                Contains(material, "Sand")) return wetSand ? FootstepSurface.WetSand : FootstepSurface.Sand;
+            if (Contains(material, "Wood") || Contains(material, "Plank") || Contains(material, "Oak"))
+                return FootstepSurface.Wood;
+            return FootstepSurface.Stone;
+        }
+
+        private static bool Contains(string value, string token) =>
+            value.IndexOf(token, System.StringComparison.OrdinalIgnoreCase) >= 0;
+
+        // Atomic replicated pulse: low 3 bits encode surface, the rest a rolling sequence.
+        public static uint NextPulse(uint previous, FootstepSurface surface) =>
+            unchecked(((previous & ~7u) + 8u) | (uint)surface);
+        public static FootstepSurface SurfaceOf(uint pulse) => (FootstepSurface)(pulse & 7u);
+    }
+
     [RequireComponent(typeof(NetworkObject), typeof(NetworkTransform), typeof(CharacterController))]
     public sealed class NetworkPlayer : NetworkBehaviour
     {
         [Header("Movement")]
         [SerializeField] private float walkSpeed = 4f;
         [SerializeField] private float swimSpeed = 3f;
+        [SerializeField, Range(.2f, 2f)] private float jumpHeight = .8f;
 
         [Header("P2 Diver")]
         [SerializeField] private float maxOxygen = 120f;
@@ -44,6 +122,8 @@ namespace DeepDive.Network
         [SerializeField] private PlayerPresentationView presentationView;
 
         public readonly NetworkVariable<bool> Swimming = new NetworkVariable<bool>();
+        public readonly NetworkVariable<uint> FootstepPulse = new NetworkVariable<uint>();
+        public readonly NetworkVariable<byte> LandAirPresentation = new NetworkVariable<byte>();
         public readonly NetworkVariable<float> Oxygen = new NetworkVariable<float>();
         public readonly NetworkVariable<float> OxygenCapacity = new NetworkVariable<float>();
         public readonly NetworkVariable<float> Health = new NetworkVariable<float>();
@@ -120,6 +200,14 @@ namespace DeepDive.Network
         private float yaw;
         private float pitch;
         private float gravityVelocity;
+        private double jumpRequestedAt = -1d;
+        private float stepTravel;
+        private double lastStepAt = -100d;
+        private uint observedFootstep;
+        private readonly RaycastHit[] stepHits = new RaycastHit[16];
+        private AudioSource footstepAudio;
+        private readonly AudioClip[] footstepClips = new AudioClip[5];
+        private ParticleSystem footstepParticles;
         private double nextInputTime;
         private EnvironmentLocomotion environmentLocomotion = EnvironmentLocomotion.Land;
         private bool externalEnvironmentBound;
@@ -171,6 +259,8 @@ namespace DeepDive.Network
             NetworkObject.DestroyWithScene = false;
             yaw = transform.eulerAngles.y;
             lastPresentationPosition = transform.position;
+            stepTravel = 0f; lastStepAt = -100d;
+            observedFootstep = FootstepPulse.Value;
 
             if (presentationView == null) presentationView = GetComponent<PlayerPresentationView>();
             if (presentationView == null) presentationView = gameObject.AddComponent<PlayerPresentationView>();
@@ -179,6 +269,7 @@ namespace DeepDive.Network
             if (IsServer)
             {
                 actionGate.Reset();
+                LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
                 ClearShopSelectionServer();
                 Seated.Value = false;
                 RecordingPresentation.Value = false;
@@ -238,6 +329,7 @@ namespace DeepDive.Network
             if (!IsSpawned) return;
             UpdateWaterEye();
             UpdatePresentationView();
+            ObserveFootstep();
             if (!IsOwner) return;
 
             UpdateLowOxygenFeedback();
@@ -252,6 +344,8 @@ namespace DeepDive.Network
                 pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * 2f, -85f, 85f);
                 if (Application.isFocused && !Passive.Value)
                 {
+                    if (Input.GetKeyDown(KeyCode.Space) && CurrentLocomotion == LocomotionMode.Land)
+                        SubmitJumpLocal();
                     if (Input.GetMouseButtonDown(0))
                     {
                         if (RepairPlaced.Value) SubmitRepairHammerLocal();
@@ -348,6 +442,26 @@ namespace DeepDive.Network
             else MoveRpc(frame);
         }
 
+        public void SubmitJumpLocal()
+        {
+            if (!IsSpawned || !IsOwner || !NetworkManager.IsConnectedClient ||
+                CurrentLocomotion != LocomotionMode.Land) return;
+            if (IsServer) RequestJumpServer();
+            else JumpRpc();
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void JumpRpc() => RequestJumpServer();
+
+        private void RequestJumpServer()
+        {
+            if (!IsSpawned || !IsServer || session == null || session.IsSceneLoading ||
+                controller == null || !controller.enabled ||
+                !LandJumpRules.CanJump(CurrentLocomotion, controller.isGrounded,
+                    RepairHandsBusy, DayLock.IsLocked, gravityVelocity)) return;
+            jumpRequestedAt = Time.realtimeSinceStartupAsDouble;
+        }
+
         public void SubmitHarpoonLocal()
         {
             if (!IsSpawned || !IsOwner || !NetworkManager.IsConnectedClient ||
@@ -399,7 +513,14 @@ namespace DeepDive.Network
 
         private void FixedUpdate()
         {
-            if (IsSpawned && IsServer && session != null && session.IsSceneLoading) ClearShopSelectionServer();
+            if (IsSpawned && IsServer && session != null && session.IsSceneLoading)
+            {
+                ClearShopSelectionServer();
+                LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
+                stepTravel = 0f;
+                jumpRequestedAt = -1d;
+                gravityVelocity = 0f;
+            }
             if (!IsSpawned || !IsServer || session == null || session.IsSceneLoading) return;
             var now = Time.realtimeSinceStartupAsDouble;
             var frame = input.Read(now);
@@ -429,6 +550,10 @@ namespace DeepDive.Network
                 session.DiveActive && PlayerPresentationRules.DrainsOxygen(locomotion));
             PublishVitals();
 
+            var jump = LandJumpRules.IsFresh(jumpRequestedAt, now) &&
+                LandJumpRules.CanJump(locomotion, controller.isGrounded, RepairHandsBusy,
+                    DayLock.IsLocked, gravityVelocity);
+            jumpRequestedAt = -1d; // consume once, even if the state changed
             var move = PlayerPresentationRules.FilterMoveInput(locomotion, frame.Move);
             move = Quaternion.Euler(0, frame.Yaw, 0) * move;
             var swimming = PlayerPresentationRules.IsSwimming(locomotion);
@@ -441,7 +566,8 @@ namespace DeepDive.Network
             }
             else if (locomotion == LocomotionMode.Land)
             {
-                gravityVelocity = controller.isGrounded ? -2f : Mathf.Max(gravityVelocity - 9.81f * Time.fixedDeltaTime, -20f);
+                gravityVelocity = LandJumpRules.StepVelocity(gravityVelocity, controller.isGrounded,
+                    jump, jumpHeight, Time.fixedDeltaTime);
                 velocity.y = gravityVelocity;
             }
             else
@@ -449,7 +575,133 @@ namespace DeepDive.Network
                 gravityVelocity = 0;
                 velocity = Vector3.zero;
             }
-            controller.Move(velocity * Time.fixedDeltaTime);
+            var beforeMove = transform.position;
+            var groundedBefore = controller.isGrounded;
+            var collision = controller.Move(velocity * Time.fixedDeltaTime);
+            UpdateFootstepServer(locomotion, groundedBefore && controller.isGrounded && !jump,
+                Vector3.ProjectOnPlane(transform.position - beforeMove, Vector3.up).magnitude, now);
+            if (locomotion == LocomotionMode.Land && (collision & CollisionFlags.Above) != 0 && gravityVelocity > 0f)
+                gravityVelocity = 0f;
+            LandAirPresentation.Value = (byte)PlayerPresentationRules.ResolveLandAirPhase(
+                CurrentLocomotion, controller.isGrounded && !jump, gravityVelocity);
+        }
+
+        private void UpdateFootstepServer(LocomotionMode mode, bool grounded, float travelled, double now)
+        {
+            if (!FootstepRules.Advance(ref stepTravel, mode, grounded,
+                Passive.Value || Seated.Value || RepairHandsBusy || DayLock.IsLocked, travelled, now - lastStepAt)) return;
+            var bounds = controller.bounds;
+            var origin = new Vector3(bounds.center.x, bounds.min.y + .3f, bounds.center.z);
+            var count = Physics.RaycastNonAlloc(origin, Vector3.down, stepHits, .65f, ~0, QueryTriggerInteraction.Ignore);
+            if (count >= stepHits.Length) return;
+            RaycastHit best = default;
+            var nearest = float.PositiveInfinity;
+            for (var i = 0; i < count; i++)
+            {
+                var hit = stepHits[i];
+                if (hit.collider == null || hit.normal.y < .5f || hit.distance >= nearest ||
+                    hit.collider.GetComponentInParent<NetworkPlayer>() != null) continue;
+                best = hit; nearest = hit.distance;
+            }
+            if (best.collider == null) return;
+            var renderer = best.collider.GetComponent<Renderer>();
+            var material = renderer != null ? renderer.sharedMaterial : null;
+            // Use the existing visual water reference only for shore/sand;
+            // the authoritative locomotion gate still prevents swimming footsteps.
+            var wet = !float.IsNaN(visualWaterSurface) && !float.IsInfinity(visualWaterSurface) &&
+                best.point.y <= visualWaterSurface + .35f;
+            var surface = FootstepRules.Classify(best.collider.name, material != null ? material.name : "", wet);
+            lastStepAt = now;
+            FootstepPulse.Value = FootstepRules.NextPulse(FootstepPulse.Value, surface);
+        }
+
+        private void ObserveFootstep()
+        {
+            var pulse = FootstepPulse.Value;
+            if (pulse == observedFootstep) return;
+            observedFootstep = pulse; // no replay/backlog on join or packet coalescing
+            if (CurrentLocomotion != LocomotionMode.Land || Passive.Value || Seated.Value ||
+                SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            var surface = FootstepRules.SurfaceOf(pulse);
+            var index = (int)surface;
+            if (index < 1 || index >= footstepClips.Length) return;
+            if (footstepAudio == null)
+            {
+                var source = new GameObject("SurfaceFootstepAudio");
+                source.transform.SetParent(transform, false);
+                footstepAudio = source.AddComponent<AudioSource>();
+                footstepAudio.playOnAwake = false;
+                footstepAudio.spatialBlend = 1f;
+                footstepAudio.rolloffMode = AudioRolloffMode.Linear;
+                footstepAudio.minDistance = 1.2f;
+                footstepAudio.maxDistance = 14f;
+            }
+            if (footstepClips[index] == null) footstepClips[index] = MakeFootstepClip(surface);
+            footstepAudio.pitch = 1f + ((pulse >> 3) % 5) * .035f - .07f;
+            footstepAudio.PlayOneShot(footstepClips[index], IsOwner ? .48f : .62f);
+            if (surface == FootstepSurface.Sand || surface == FootstepSurface.WetSand)
+                EmitFootstepParticles(surface);
+        }
+
+        private void EmitFootstepParticles(FootstepSurface surface)
+        {
+            if (footstepParticles == null)
+            {
+                var material = Resources.Load<Material>("OceanParticles");
+                if (material == null) return;
+                var child = new GameObject("SurfaceFootstepParticles");
+                child.transform.SetParent(transform, false);
+                footstepParticles = child.AddComponent<ParticleSystem>();
+                var main = footstepParticles.main;
+                main.playOnAwake = false; main.loop = true;
+                main.startLifetime = .35f; main.startSize = .045f;
+                main.startSpeed = 0f; main.maxParticles = 24;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.gravityModifier = .5f;
+                var emission = footstepParticles.emission; emission.enabled = false;
+                var shape = footstepParticles.shape; shape.enabled = false;
+                var renderer = footstepParticles.GetComponent<ParticleSystemRenderer>();
+                renderer.sharedMaterial = material; renderer.shadowCastingMode = ShadowCastingMode.Off;
+                footstepParticles.Play();
+            }
+            var tint = surface == FootstepSurface.WetSand ? new Color(.62f,.82f,.86f,.55f) : new Color(.78f,.65f,.43f,.45f);
+            var origin = transform.position + Vector3.up * .04f;
+            for (var i = 0; i < 5; i++)
+            {
+                var angle = i * 2.39996f;
+                var spread = new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle));
+                footstepParticles.Emit(new ParticleSystem.EmitParams
+                {
+                    position = origin + spread * .12f,
+                    velocity = spread * .35f + Vector3.up * .35f,
+                    startColor = tint
+                }, 1);
+            }
+        }
+
+        private static AudioClip MakeFootstepClip(FootstepSurface surface)
+        {
+            // Small original synthesized placeholders, one lazy clip per surface per player.
+            const int rate = 22050;
+            var samples = new float[rate / 5];
+            var random = new System.Random(353 + (int)surface);
+            var low = 0f;
+            var decay = surface == FootstepSurface.Wood ? 27f : surface == FootstepSurface.Stone ? 38f : 19f;
+            var resonance = surface == FootstepSurface.Wood ? 185f : surface == FootstepSurface.Stone ? 320f : 90f;
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var t = i / (float)rate;
+                var noise = (float)(random.NextDouble() * 2d - 1d);
+                low = Mathf.Lerp(low, noise, surface == FootstepSurface.Sand ? .35f : .12f);
+                var impact = Mathf.Sin(t * resonance * 2f * Mathf.PI) * Mathf.Exp(-t * 60f);
+                var texture = surface == FootstepSurface.Stone ? noise * .6f :
+                    surface == FootstepSurface.Wood ? low * .6f :
+                    surface == FootstepSurface.WetSand ? low * .85f + noise * .1f : low * .65f;
+                samples[i] = (texture + impact * .32f) * Mathf.Min(1f,t*250f) * Mathf.Exp(-t*decay);
+            }
+            var clip = AudioClip.Create("Footstep_" + surface, samples.Length, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
         }
 
         public void SetEnvironmentLocomotionServer(EnvironmentLocomotion mode)
@@ -538,7 +790,12 @@ namespace DeepDive.Network
         {
             if (!IsServer) return;
             Seated.Value = seated;
-            if (seated) input.ClearMotion();
+            if (seated)
+            {
+                input.ClearMotion();
+                jumpRequestedAt = -1d;
+                gravityVelocity = 0f;
+            }
             PublishPresentationServer();
         }
 
@@ -578,6 +835,8 @@ namespace DeepDive.Network
             var locomotion = PlayerPresentationRules.ResolveLocomotion(environmentLocomotion, Seated.Value, Passive.Value);
             Locomotion.Value = (byte)locomotion;
             Swimming.Value = PlayerPresentationRules.IsSwimming(locomotion);
+            if (locomotion != LocomotionMode.Land)
+                LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
             var diveActive = session != null && session.DiveActive;
             HeldEquipment.Value = (byte)PlayerPresentationRules.ResolveHeldEquipment(
                 diveActive, Passive.Value, requestedEquipment, RecordingPresentation.Value, cameraOwned, RecordingHeadMounted.Value);
@@ -866,6 +1125,9 @@ namespace DeepDive.Network
             if (!IsServer || vitals == null) return;
             vitals.Reset();
             actionGate.Reset();
+            LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
+            jumpRequestedAt = -1d;
+            gravityVelocity = 0f;
             Seated.Value = false;
             RecordingPresentation.Value = false;
             RecordingHeadMounted.Value = false;
@@ -881,7 +1143,11 @@ namespace DeepDive.Network
             OxygenCapacity.Value = vitals.MaxOxygen;
             Health.Value = vitals.Health;
             Passive.Value = vitals.Passive;
-            if (Passive.Value) input.ClearMotion();
+            if (Passive.Value)
+            {
+                input.ClearMotion();
+                jumpRequestedAt = -1d;
+            }
             PublishPresentationServer();
         }
 
@@ -1012,6 +1278,9 @@ namespace DeepDive.Network
         {
             if (!IsServer) return;
             input.ClearMotion();
+            LandAirPresentation.Value = (byte)LandAirPhase.Grounded;
+            stepTravel = 0f;
+            jumpRequestedAt = -1d;
             gravityVelocity = 0;
             controller.enabled = false;
             networkTransform.Teleport(pose.position, pose.rotation, Vector3.one);
@@ -1033,6 +1302,12 @@ namespace DeepDive.Network
         public override void OnNetworkDespawn()
         {
             ResetTransientActionFeedback();
+            stepTravel = 0f;
+            if (footstepAudio != null) { footstepAudio.Stop(); Destroy(footstepAudio.gameObject); }
+            if (footstepParticles != null) { footstepParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); Destroy(footstepParticles.gameObject); }
+            footstepAudio = null; footstepParticles = null;
+            for (var i = 0; i < footstepClips.Length; i++)
+            { if (footstepClips[i] != null) Destroy(footstepClips[i]); footstepClips[i] = null; }
             if (session != null) session.Unregister(this);
             if (IsOwner)
             {

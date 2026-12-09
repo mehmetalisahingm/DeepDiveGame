@@ -18,6 +18,8 @@ namespace DeepDive.Network
         Passive = 4
     }
 
+    public enum LandAirPhase : byte { Grounded, Rising, Falling }
+
     public enum HeldEquipmentMode : byte
     {
         None = 0,
@@ -103,6 +105,17 @@ namespace DeepDive.Network
                 _ => "Land_Idle"
             };
         }
+
+        public static LandAirPhase ResolveLandAirPhase(LocomotionMode locomotion, bool grounded, float verticalSpeed)
+        {
+            if (locomotion != LocomotionMode.Land || grounded ||
+                float.IsNaN(verticalSpeed) || float.IsInfinity(verticalSpeed)) return LandAirPhase.Grounded;
+            return verticalSpeed > .05f ? LandAirPhase.Rising : LandAirPhase.Falling;
+        }
+
+        // Only hand-held recording should drive the camera grip animator.
+        public static bool UsesHandRecordingPose(PlayerPresentationState state, bool headMounted) =>
+            state.Recording && !headMounted && state.HeldEquipment == HeldEquipmentMode.Camera;
 
         public static bool IsSwimming(LocomotionMode locomotion) =>
             locomotion == LocomotionMode.Surface || locomotion == LocomotionMode.Underwater;

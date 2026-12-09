@@ -29,6 +29,7 @@ namespace DeepDive.Trip
         private const byte OpManualAnchor = 7;
         private const byte OpManualReturn = 8;
         private const byte OpManualDock = 9;
+        private const byte OpManualHelmSeat = 10;
 
         public event Action OnTripChanged;
 
@@ -222,7 +223,10 @@ namespace DeepDive.Trip
         // freshness and navigable water are additional checks at the movement boundary.
         public bool CanAcceptHelmInput(PlayerId player, float throttle, float steering)
         {
+            // In manual mode only an active voyage may receive steering input.
+            // Preserve legacy route regression behavior while that path remains enabled.
             if (DayLock.IsLocked || _phase == BoatTripPhase.Anchored ||
+                (ManualTripsEnabled && _phase != BoatTripPhase.Outbound && _phase != BoatTripPhase.Inbound) ||
                 !TryGetHelmDriver(out var driver) || !driver.Equals(player))
                 return false;
             if (string.Equals(ActiveBoatId, VehicleIds.Rowboat, StringComparison.Ordinal) &&
@@ -306,6 +310,33 @@ namespace DeepDive.Trip
             _manualTransitionClearance = transitionClearance;
             ClearHelmInputHistory();
             return true;
+        }
+
+        public TransactionResult TryClaimManualHelm(PlayerId player, ulong requestId)
+        {
+            if (!ManualTripsEnabled || requestId == 0)
+                return TransactionResult.Reject(requestId, "InvalidState", _revision);
+            var key = (player, requestId, OpManualHelmSeat);
+            if (_processed.TryGetValue(key, out var replayed)) return replayed;
+            TransactionResult result;
+            if (DayLock.IsLocked || _roster == null || !_roster.IsConnected(player) ||
+                (_helmDriverActive != null && !_helmDriverActive(player)) ||
+                !IsSeated(player) || _seats.ContainsKey(HelmSeatId))
+                result = TransactionResult.Reject(requestId, "InvalidState", _revision);
+            else if ((_phase == BoatTripPhase.Outbound || _phase == BoatTripPhase.Inbound) &&
+                     !_manualTransitionClearance(BoatTripPhase.Inbound))
+                result = TransactionResult.Reject(requestId, "UnsafeBoatPose", _revision);
+            else
+            {
+                RemoveFromSeat(player);
+                _seats[HelmSeatId] = player;
+                _helmInputAvailable = false;
+                _revision++;
+                result = TransactionResult.Ok(requestId, _revision);
+            }
+            _processed[key] = result;
+            if (result.Accepted) OnTripChanged?.Invoke();
+            return result;
         }
 
         public TransactionResult TryManualDeparture(PlayerId player, ulong requestId) =>

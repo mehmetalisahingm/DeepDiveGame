@@ -44,15 +44,24 @@ float3 OceanNormal(float2 p)
 float3 OceanSky(float3 direction)
 {
     float3 d=normalize(direction);float y=saturate(d.y);
-    float3 horizon=float3(.40,.64,.83),zenith=float3(.015,.25,.59);
-    float3 day=lerp(horizon,zenith,pow(y,.42));
+    float3 horizon=float3(.49,.69,.82),zenith=float3(.027,.22,.49);
+    float3 day=lerp(horizon,zenith,pow(y,.43));
     float sun=saturate(dot(d,normalize(_OceanSunDirection.xyz)));
+    // Warm horizon near sunrise/sunset, shared by skybox and analytic reflection.
+    // Reuse the existing solar dot and height rather than adding noise or textures.
+    float dusk=(1-smoothstep(.06,.48,abs(_OceanSunDirection.y)))*smoothstep(.08,.35,_OceanDaylight);
+    float horizonGlow=dusk*(1-smoothstep(.02,.48,y))*(.22+.78*sun*sun);
+    day=lerp(day,float3(.86,.39,.18),horizonGlow*.65);
     day+=float3(1,.68,.35)*pow(sun,24)*.18;
     day+=float3(1,.91,.68)*smoothstep(.99991,.99998,sun)*3;
     float2 cloudUV=d.xz/max(.035,d.y)*1.3+float2(_OceanTime*.008,_OceanTime*.003);
     float cloud=OceanNoise(cloudUV)*.48+OceanNoise(cloudUV*2.03)*.28+OceanNoise(cloudUV*4.1)*.15+OceanNoise(cloudUV*8.3)*.09;
-    cloud=smoothstep(lerp(.62,.48,_OceanWind),.78,cloud)*smoothstep(.08,.25,y);
-    day=lerp(day,float3(.89,.91,.9),cloud*.72);
+    float cloudEdge=lerp(.60,.45,_OceanWind);
+    float cloudCover=smoothstep(cloudEdge,cloudEdge+.13,cloud)*smoothstep(.03,.24,y);
+    float cloudCore=smoothstep(cloudEdge+.05,cloudEdge+.27,cloud);
+    float3 cloudBase=lerp(float3(.69,.76,.83),float3(.43,.49,.57),_OceanWind*.46);
+    float3 cloudLight=lerp(float3(.91,.95,.96),float3(1,.67,.42),dusk*.72);
+    day=lerp(day,lerp(cloudBase,cloudLight,cloudCore),cloudCover*.82);
     float3 night=lerp(float3(.025,.05,.085),float3(.006,.015,.04),pow(y,.4));
     float2 starUV=float2(atan2(d.z,d.x)*.1591549,asin(clamp(d.y,-1,1))*.3183099)*float2(1800,900);
     float stars=step(.996,OceanHash(floor(starUV)))*pow(saturate(1-length(frac(starUV)-.5)*3),2)*smoothstep(.08,.2,y);
@@ -60,17 +69,27 @@ float3 OceanSky(float3 direction)
     night+=pow(saturate(dot(d,moonDir)),3000)*float3(.65,.75,.9)+stars*.35;
     return lerp(night,day,_OceanDaylight);
 }
-float OceanCaustic(float2 p)
+float3 OceanShallowsTint()
 {
-    p+=float2(sin(p.y*.73+_OceanTime*.4),sin(p.x*.61-_OceanTime*.3))*.25;
-    float2 cell=floor(p),f=frac(p);float first=8,second=8;
-    [unroll]for(int y=-1;y<=1;y++)[unroll]for(int x=-1;x<=1;x++)
-    {
-        float2 g=float2(x,y);float2 h=float2(OceanHash(cell+g),OceanHash(cell+g+71.7));
-        float2 at=g+.5+.33*sin(h*6.283+_OceanTime*float2(.51,.39))-f;float dist=dot(at,at);
-        if(dist<first){second=first;first=dist;}else second=min(second,dist);
-    }
-    return 1-smoothstep(.015,.09,second-first);
+    return float3(.025, .22, .186);
+}
+
+float OceanCaustic(float2 surfacePoint, float footprint)
+{
+    // The determinant of the horizontal wave mapping approaches zero along
+    // folding light paths. Use crossing waves so the paths curve and merge.
+    float2 p = surfacePoint + .42 * sin(float2(
+        dot(surfacePoint, float2(.88, .46)) - _OceanTime * .48,
+        dot(surfacePoint, float2(-.46, .88)) + _OceanTime * .37));
+    float a = cos(dot(p, float2(4.4, 1.4)) - _OceanTime * 1.64);
+    float b = cos(dot(p, float2(-2.2, 4.3)) - _OceanTime * 2.01);
+    float c = cos(dot(p, float2(2.2, 3.4)) + _OceanTime * 1.15);
+    float xx = 1 + .95 * a + .26 * b + .40 * c;
+    float yy = 1 + .10 * a + .99 * b + .96 * c;
+    float xy = .30 * a - .51 * b + .62 * c;
+    float fold = abs(xx * yy - xy * xy);
+    float spread = min(.20, footprint * .7);
+    return 1 - smoothstep(.025, .23 + spread, fold);
 }
 float OceanWake(float2 p)
 {
@@ -81,10 +100,26 @@ float OceanWake(float2 p)
         float2 velocity=_OceanVelocities[i].xy;float speed=length(velocity);
         float2 direction=velocity/max(speed,.01);
         float along=dot(delta,-direction),across=abs(delta.x*direction.y-delta.y*direction.x);
-        float lengthFade=1-smoothstep(1,lerp(3,12,_OceanVelocities[i].z),along);
-        float v=exp(-abs(across-along*.22)*3/max(radius,.2))*smoothstep(.2,1,along)*lengthFade;
-        float ring=exp(-abs(length(delta)-radius)*5)*.2;
-        foam+=max(v,ring)*_OceanActors[i].w;
+        if(_OceanVelocities[i].z>.5)
+        {
+            // Host movement direction reverses naturally when the driver backs up.
+            // Start the wake at the trailing end of the actual hull rather than its centre.
+            float halfLength=max(.1,_OceanVelocities[i].w);
+            float trail=along-halfLength;
+            float fade=1-smoothstep(1,max(2,halfLength+speed*1.6),trail);
+            float spread=radius*.65+max(0,trail)*.22;
+            float v=exp(-abs(across-spread)*3/max(radius,.2))*smoothstep(0,.55,trail)*fade;
+            float bow=exp(-abs(along+halfLength)*3)*exp(-across*across/max(.1,radius*radius))*.45;
+            float sides=exp(-abs(across-radius)*4)* (1-smoothstep(halfLength*.5,halfLength,abs(along)))*.24;
+            foam+=max(v,max(bow,sides))*_OceanActors[i].w;
+        }
+        else
+        {
+            float lengthFade=1-smoothstep(1,3,along);
+            float v=exp(-abs(across-along*.22)*3/max(radius,.2))*smoothstep(.2,1,along)*lengthFade;
+            float ring=exp(-abs(length(delta)-radius)*5)*.2;
+            foam+=max(v,ring)*_OceanActors[i].w;
+        }
     }
     return saturate(foam);
 }

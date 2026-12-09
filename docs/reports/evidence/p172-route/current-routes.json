@@ -30,20 +30,6 @@
             }
         },
         {
-            "name": "Back",
-            "kind": "solid",
-            "min": {
-                "x": 5.789999961853027,
-                "y": 8.399999618530274,
-                "z": -30.15999984741211
-            },
-            "max": {
-                "x": 14.40999984741211,
-                "y": 11.520000457763672,
-                "z": -29.760000228881837
-            }
-        },
-        {
             "name": "Beach_Platform",
             "kind": "walk",
             "min": {
@@ -131,12 +117,12 @@
             "name": "Body",
             "kind": "solid",
             "min": {
-                "x": 9.699999809265137,
+                "x": -3.700000047683716,
                 "y": 8.399999618530274,
                 "z": -29.399999618530275
             },
             "max": {
-                "x": 10.5,
+                "x": -2.9000000953674318,
                 "y": 10.399999618530274,
                 "z": -28.600000381469728
             }
@@ -159,14 +145,28 @@
             "name": "Body",
             "kind": "solid",
             "min": {
-                "x": -3.700000047683716,
+                "x": 9.699999809265137,
                 "y": 8.399999618530274,
                 "z": -29.399999618530275
             },
             "max": {
-                "x": -2.9000000953674318,
+                "x": 10.5,
                 "y": 10.399999618530274,
                 "z": -28.600000381469728
+            }
+        },
+        {
+            "name": "ClosedDoor",
+            "kind": "solid",
+            "min": {
+                "x": 0.0,
+                "y": 9.625,
+                "z": -41.97999954223633
+            },
+            "max": {
+                "x": 0.0,
+                "y": 9.625,
+                "z": -41.97999954223633
             }
         },
         {
@@ -199,16 +199,16 @@
         },
         {
             "name": "Counter",
-            "kind": "counter:FishShop",
+            "kind": "counter:Npc_buyer-fish",
             "min": {
-                "x": 8.25,
+                "x": -4.199999809265137,
                 "y": 8.399999618530274,
                 "z": -28.600000381469728
             },
             "max": {
-                "x": 11.949999809265137,
+                "x": -2.4000000953674318,
                 "y": 9.399999618530274,
-                "z": -27.700000762939454
+                "z": -28.100000381469728
             }
         },
         {
@@ -229,12 +229,12 @@
             "name": "Counter",
             "kind": "counter:Npc_vendor-vehicle",
             "min": {
-                "x": -4.199999809265137,
+                "x": 9.199999809265137,
                 "y": 8.399999618530274,
                 "z": -28.600000381469728
             },
             "max": {
-                "x": -2.4000000953674318,
+                "x": 11.0,
                 "y": 9.399999618530274,
                 "z": -28.100000381469728
             }
@@ -321,6 +321,20 @@
                 "x": 26.5,
                 "y": 8.399999618530274,
                 "z": -21.0
+            }
+        },
+        {
+            "name": "EastFacade",
+            "kind": "solid",
+            "min": {
+                "x": 2.299999952316284,
+                "y": 8.399999618530274,
+                "z": -42.119998931884769
+            },
+            "max": {
+                "x": 6.119999885559082,
+                "y": 11.380000114440918,
+                "z": -41.880001068115237
             }
         },
         {
@@ -800,20 +814,6 @@
             }
         },
         {
-            "name": "Floor",
-            "kind": "solid",
-            "min": {
-                "x": 5.699999809265137,
-                "y": 8.199999809265137,
-                "z": -30.25
-            },
-            "max": {
-                "x": 14.5,
-                "y": 8.399999618530274,
-                "z": -21.450000762939454
-            }
-        },
-        {
             "name": "FrontLeft",
             "kind": "solid",
             "min": {
@@ -828,20 +828,6 @@
             }
         },
         {
-            "name": "FrontLeft",
-            "kind": "solid",
-            "min": {
-                "x": 11.399999618530274,
-                "y": 8.399999618530274,
-                "z": -21.940000534057618
-            },
-            "max": {
-                "x": 14.40999984741211,
-                "y": 11.520000457763672,
-                "z": -21.540000915527345
-            }
-        },
-        {
             "name": "FrontRight",
             "kind": "solid",
             "min": {
@@ -851,20 +837,6 @@
             },
             "max": {
                 "x": -11.300000190734864,
-                "y": 11.520000457763672,
-                "z": -21.540000915527345
-            }
-        },
-        {
-            "name": "FrontRight",
-            "kind": "solid",
-            "min": {
-                "x": 5.789999961853027,
-                "y": 8.399999618530274,
-                "z": -21.940000534057618
-            },
-            "max": {
-                "x": 8.800000190734864,
                 "y": 11.520000457763672,
                 "z": -21.540000915527345
             }
@@ -1024,34 +996,6 @@
             }
         },
         {
-            "name": "IceDisplayEast",
-            "kind": "solid",
-            "min": {
-                "x": 6.349999904632568,
-                "y": 8.399999618530274,
-                "z": -26.450000762939454
-            },
-            "max": {
-                "x": 7.25,
-                "y": 9.300000190734864,
-                "z": -23.649999618530275
-            }
-        },
-        {
-            "name": "IceDisplayWest",
-            "kind": "solid",
-            "min": {
-                "x": 12.949999809265137,
-                "y": 8.399999618530274,
-                "z": -26.450000762939454
-            },
-            "max": {
-                "x": 13.850000381469727,
-                "y": 9.300000190734864,
-                "z": -23.649999618530275
-            }
-        },
-        {
             "name": "Left",
             "kind": "solid",
             "min": {
@@ -1061,20 +1005,6 @@
             },
             "max": {
                 "x": -4.690000057220459,
-                "y": 11.520000457763672,
-                "z": -21.850000381469728
-            }
-        },
-        {
-            "name": "Left",
-            "kind": "solid",
-            "min": {
-                "x": 14.010000228881836,
-                "y": 8.399999618530274,
-                "z": -29.850000381469728
-            },
-            "max": {
-                "x": 14.40999984741211,
                 "y": 11.520000457763672,
                 "z": -21.850000381469728
             }
@@ -1097,14 +1027,14 @@
             "name": "Lintel",
             "kind": "solid",
             "min": {
-                "x": 8.800000190734864,
-                "y": 11.0,
-                "z": -21.940000534057618
+                "x": -2.299999952316284,
+                "y": 10.850000381469727,
+                "z": -42.119998931884769
             },
             "max": {
-                "x": 11.399999618530274,
-                "y": 11.520000457763672,
-                "z": -21.540000915527345
+                "x": 2.299999952316284,
+                "y": 11.380000114440918,
+                "z": -41.880001068115237
             }
         },
         {
@@ -1145,20 +1075,6 @@
             },
             "max": {
                 "x": -14.90999984741211,
-                "y": 11.520000457763672,
-                "z": -21.850000381469728
-            }
-        },
-        {
-            "name": "Right",
-            "kind": "solid",
-            "min": {
-                "x": 5.789999961853027,
-                "y": 8.399999618530274,
-                "z": -29.850000381469728
-            },
-            "max": {
-                "x": 6.190000057220459,
                 "y": 11.520000457763672,
                 "z": -21.850000381469728
             }
@@ -1441,6 +1357,20 @@
                 "x": -14.75,
                 "y": 7.0,
                 "z": 65.0
+            }
+        },
+        {
+            "name": "WestFacade",
+            "kind": "solid",
+            "min": {
+                "x": -6.119999885559082,
+                "y": 8.399999618530274,
+                "z": -42.119998931884769
+            },
+            "max": {
+                "x": -2.299999952316284,
+                "y": 11.380000114440918,
+                "z": -41.880001068115237
             }
         },
         {
@@ -1871,7 +1801,7 @@
             "source": "ContinuousTownLayout",
             "zone": "Town",
             "position": {
-                "x": 10.100000381469727,
+                "x": -3.299999952316284,
                 "y": 8.399999618530274,
                 "z": -29.0
             },
@@ -1895,7 +1825,7 @@
             "source": "ContinuousTownLayout",
             "zone": "Town",
             "position": {
-                "x": -3.299999952316284,
+                "x": 10.100000381469727,
                 "y": 8.399999618530274,
                 "z": -29.0
             },
@@ -1931,7 +1861,7 @@
             "source": "TownServices (moved by ContinuousTownLayout)",
             "zone": "Town",
             "position": {
-                "x": 10.100000381469727,
+                "x": -3.299999952316284,
                 "y": 8.399999618530274,
                 "z": -29.0
             },
@@ -1940,10 +1870,10 @@
         {
             "id": "buyer-fish:customer",
             "kind": "serviceCustomer",
-            "source": "ServiceBuildingLayout.CustomerPoint",
+            "source": "TownStorefront.CustomerSpot",
             "zone": "Town",
             "position": {
-                "x": 10.100000381469727,
+                "x": -3.299999952316284,
                 "y": 8.399999618530274,
                 "z": -27.299999237060548
             },
@@ -1979,7 +1909,7 @@
             "source": "TownServices (moved by ContinuousTownLayout)",
             "zone": "Town",
             "position": {
-                "x": -3.299999952316284,
+                "x": 10.100000381469727,
                 "y": 8.399999618530274,
                 "z": -29.0
             },
@@ -1991,7 +1921,7 @@
             "source": "TownStorefront.CustomerSpot",
             "zone": "Town",
             "position": {
-                "x": -3.299999952316284,
+                "x": 10.100000381469727,
                 "y": 8.399999618530274,
                 "z": -27.299999237060548
             },
@@ -2381,7 +2311,7 @@
                 },
                 {
                     "x": 0.0,
-                    "y": -42.0
+                    "y": -43.02000045776367
                 },
                 {
                     "x": 0.0,
@@ -2404,28 +2334,28 @@
                     "y": -4.0
                 }
             ],
-            "plannedLength": 58.68199920654297,
-            "drivenLength": 58.597999572753909,
-            "simSeconds": 14.65999984741211,
-            "secondsAtWalkSpeed": 14.64900016784668,
+            "plannedLength": 59.60200119018555,
+            "drivenLength": 59.516998291015628,
+            "simSeconds": 14.899999618530274,
+            "secondsAtWalkSpeed": 14.878999710083008,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 733,
+            "frames": 745,
             "blockedFrames": 0,
-            "narrowestWidth": 1.5570000410079957,
-            "narrowestMargin": 0.6970000267028809,
+            "narrowestWidth": 1.3619999885559083,
+            "narrowestMargin": 0.5019999742507935,
             "narrowestOutsideHomeWidth": 2.0,
             "narrowestAt": {
-                "x": -3.994999885559082,
-                "y": -42.82899856567383
+                "x": -0.7419999837875366,
+                "y": -43.01300048828125
             },
             "narrowestOutsideHomeAt": {
                 "x": 9.0,
                 "y": -6.75
             },
-            "narrowestBetween": "P46_ContinuousTown/Edge_PlotNorthWest | P4_HomeInteractionRig/HomeBed_0",
+            "narrowestBetween": "HomeEntrance/Lintel | P4_HomeInteractionRig/HomeBed_1",
             "narrowestOutsideHomeBetween": "ground ends | ground ends",
             "endPosition": {
                 "x": 9.0,
@@ -2453,7 +2383,7 @@
                 },
                 {
                     "x": 0.0,
-                    "y": -42.0
+                    "y": -43.02000045776367
                 },
                 {
                     "x": 0.0,
@@ -2476,28 +2406,28 @@
                     "y": -4.0
                 }
             ],
-            "plannedLength": 58.68199920654297,
-            "drivenLength": 58.597999572753909,
-            "simSeconds": 14.65999984741211,
-            "secondsAtWalkSpeed": 14.64900016784668,
+            "plannedLength": 59.60200119018555,
+            "drivenLength": 59.516998291015628,
+            "simSeconds": 14.899999618530274,
+            "secondsAtWalkSpeed": 14.878999710083008,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 733,
+            "frames": 745,
             "blockedFrames": 0,
-            "narrowestWidth": 1.5570000410079957,
-            "narrowestMargin": 0.6970000267028809,
+            "narrowestWidth": 1.3619999885559083,
+            "narrowestMargin": 0.5019999742507935,
             "narrowestOutsideHomeWidth": 2.0,
             "narrowestAt": {
-                "x": 3.994999885559082,
-                "y": -42.82899856567383
+                "x": 0.7419999837875366,
+                "y": -43.01300048828125
             },
             "narrowestOutsideHomeAt": {
                 "x": 9.0,
                 "y": -6.75
             },
-            "narrowestBetween": "P4_HomeInteractionRig/HomeBed_3 | P46_ContinuousTown/Edge_PlotNorthEast",
+            "narrowestBetween": "P4_HomeInteractionRig/HomeBed_2 | HomeEntrance/Lintel",
             "narrowestOutsideHomeBetween": "ground ends | ground ends",
             "endPosition": {
                 "x": 9.0,
@@ -2525,7 +2455,7 @@
                 },
                 {
                     "x": 0.0,
-                    "y": -42.0
+                    "y": -43.02000045776367
                 },
                 {
                     "x": 0.0,
@@ -2548,28 +2478,28 @@
                     "y": -4.0
                 }
             ],
-            "plannedLength": 57.43199920654297,
-            "drivenLength": 57.391998291015628,
-            "simSeconds": 14.359999656677246,
-            "secondsAtWalkSpeed": 14.347999572753907,
+            "plannedLength": 58.35200119018555,
+            "drivenLength": 58.3120002746582,
+            "simSeconds": 14.600000381469727,
+            "secondsAtWalkSpeed": 14.57800006866455,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 718,
+            "frames": 730,
             "blockedFrames": 0,
-            "narrowestWidth": 1.5570000410079957,
-            "narrowestMargin": 0.6970000267028809,
+            "narrowestWidth": 1.3619999885559083,
+            "narrowestMargin": 0.5019999742507935,
             "narrowestOutsideHomeWidth": 2.0,
             "narrowestAt": {
-                "x": -3.994999885559082,
-                "y": -42.82899856567383
+                "x": -0.7419999837875366,
+                "y": -43.01300048828125
             },
             "narrowestOutsideHomeAt": {
                 "x": 9.0,
                 "y": -6.75
             },
-            "narrowestBetween": "P46_ContinuousTown/Edge_PlotNorthWest | P4_HomeInteractionRig/HomeBed_0",
+            "narrowestBetween": "HomeEntrance/Lintel | P4_HomeInteractionRig/HomeBed_1",
             "narrowestOutsideHomeBetween": "ground ends | ground ends",
             "endPosition": {
                 "x": 9.0,
@@ -2597,7 +2527,7 @@
                 },
                 {
                     "x": 0.0,
-                    "y": -42.0
+                    "y": -43.02000045776367
                 },
                 {
                     "x": 0.0,
@@ -2620,28 +2550,28 @@
                     "y": -4.0
                 }
             ],
-            "plannedLength": 57.43199920654297,
-            "drivenLength": 57.391998291015628,
-            "simSeconds": 14.359999656677246,
-            "secondsAtWalkSpeed": 14.347999572753907,
+            "plannedLength": 58.35200119018555,
+            "drivenLength": 58.3120002746582,
+            "simSeconds": 14.600000381469727,
+            "secondsAtWalkSpeed": 14.57800006866455,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 718,
+            "frames": 730,
             "blockedFrames": 0,
-            "narrowestWidth": 1.5570000410079957,
-            "narrowestMargin": 0.6970000267028809,
+            "narrowestWidth": 1.3619999885559083,
+            "narrowestMargin": 0.5019999742507935,
             "narrowestOutsideHomeWidth": 2.0,
             "narrowestAt": {
-                "x": 3.994999885559082,
-                "y": -42.82899856567383
+                "x": 0.7419999837875366,
+                "y": -43.01300048828125
             },
             "narrowestOutsideHomeAt": {
                 "x": 9.0,
                 "y": -6.75
             },
-            "narrowestBetween": "P4_HomeInteractionRig/HomeBed_3 | P46_ContinuousTown/Edge_PlotNorthEast",
+            "narrowestBetween": "P4_HomeInteractionRig/HomeBed_2 | HomeEntrance/Lintel",
             "narrowestOutsideHomeBetween": "ground ends | ground ends",
             "endPosition": {
                 "x": 9.0,
@@ -2669,7 +2599,7 @@
                 },
                 {
                     "x": 0.0,
-                    "y": -42.0
+                    "y": -43.02000045776367
                 },
                 {
                     "x": 0.0,
@@ -2736,28 +2666,28 @@
                     "y": -4.0
                 }
             ],
-            "plannedLength": 96.78900146484375,
-            "drivenLength": 96.58999633789063,
-            "simSeconds": 24.15999984741211,
-            "secondsAtWalkSpeed": 24.14699935913086,
+            "plannedLength": 97.70899963378906,
+            "drivenLength": 97.51000213623047,
+            "simSeconds": 24.399999618530275,
+            "secondsAtWalkSpeed": 24.37700080871582,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 1208,
+            "frames": 1220,
             "blockedFrames": 0,
-            "narrowestWidth": 1.5570000410079957,
-            "narrowestMargin": 0.6970000267028809,
+            "narrowestWidth": 1.3619999885559083,
+            "narrowestMargin": 0.5019999742507935,
             "narrowestOutsideHomeWidth": 2.0,
             "narrowestAt": {
-                "x": -3.994999885559082,
-                "y": -42.82899856567383
+                "x": -0.7419999837875366,
+                "y": -43.01300048828125
             },
             "narrowestOutsideHomeAt": {
                 "x": 9.0,
                 "y": -6.75
             },
-            "narrowestBetween": "P46_ContinuousTown/Edge_PlotNorthWest | P4_HomeInteractionRig/HomeBed_0",
+            "narrowestBetween": "HomeEntrance/Lintel | P4_HomeInteractionRig/HomeBed_1",
             "narrowestOutsideHomeBetween": "ground ends | ground ends",
             "endPosition": {
                 "x": 9.0,
@@ -2784,32 +2714,8 @@
                     "y": -12.5
                 },
                 {
-                    "x": 10.100000381469727,
-                    "y": -19.600000381469728
-                },
-                {
-                    "x": 10.100000381469727,
-                    "y": -23.200000762939454
-                },
-                {
-                    "x": 10.100000381469727,
+                    "x": -3.299999952316284,
                     "y": -27.299999237060548
-                },
-                {
-                    "x": 10.100000381469727,
-                    "y": -23.200000762939454
-                },
-                {
-                    "x": 10.100000381469727,
-                    "y": -19.600000381469728
-                },
-                {
-                    "x": 2.5999999046325685,
-                    "y": -19.600000381469728
-                },
-                {
-                    "x": 2.5999999046325685,
-                    "y": -26.200000762939454
                 },
                 {
                     "x": 3.4000000953674318,
@@ -2825,7 +2731,7 @@
                 },
                 {
                     "x": 0.0,
-                    "y": -42.0
+                    "y": -43.02000045776367
                 },
                 {
                     "x": 4.699999809265137,
@@ -2844,28 +2750,28 @@
                     "y": -47.52199935913086
                 }
             ],
-            "plannedLength": 80.09700012207031,
-            "drivenLength": 79.94499969482422,
-            "simSeconds": 20.0,
-            "secondsAtWalkSpeed": 19.986000061035158,
+            "plannedLength": 68.91600036621094,
+            "drivenLength": 68.86000061035156,
+            "simSeconds": 17.239999771118165,
+            "secondsAtWalkSpeed": 17.21500015258789,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 1000,
+            "frames": 862,
             "blockedFrames": 0,
-            "narrowestWidth": 1.5570000410079957,
-            "narrowestMargin": 0.6970000267028809,
+            "narrowestWidth": 1.3619999885559083,
+            "narrowestMargin": 0.5019999742507935,
             "narrowestOutsideHomeWidth": 2.0,
             "narrowestAt": {
-                "x": 3.759999990463257,
-                "y": -42.779998779296878
+                "x": 0.7419999837875366,
+                "y": -43.01300048828125
             },
             "narrowestOutsideHomeAt": {
                 "x": 9.0,
                 "y": -4.0
             },
-            "narrowestBetween": "P46_ContinuousTown/Edge_ApproachEast | P4_HomeInteractionRig/HomeBed_3",
+            "narrowestBetween": "HomeEntrance/Lintel | P4_HomeInteractionRig/HomeBed_2",
             "narrowestOutsideHomeBetween": "ground ends | ground ends",
             "endPosition": {
                 "x": 3.4549999237060549,
@@ -2893,7 +2799,7 @@
                 },
                 {
                     "x": 0.0,
-                    "y": -42.0
+                    "y": -43.02000045776367
                 },
                 {
                     "x": 0.0,
@@ -2916,28 +2822,28 @@
                     "y": -5.0
                 }
             ],
-            "plannedLength": 56.854000091552737,
-            "drivenLength": 52.05099868774414,
-            "simSeconds": 13.020000457763672,
-            "secondsAtWalkSpeed": 13.012999534606934,
+            "plannedLength": 57.77399826049805,
+            "drivenLength": 52.96900177001953,
+            "simSeconds": 13.260000228881836,
+            "secondsAtWalkSpeed": 13.241999626159668,
             "expectsSea": true,
             "reachedSea": true,
             "fell": false,
             "stuck": false,
-            "frames": 651,
+            "frames": 663,
             "blockedFrames": 0,
-            "narrowestWidth": 1.5570000410079957,
-            "narrowestMargin": 0.6970000267028809,
+            "narrowestWidth": 1.3619999885559083,
+            "narrowestMargin": 0.5019999742507935,
             "narrowestOutsideHomeWidth": 4.800000190734863,
             "narrowestAt": {
-                "x": -3.994999885559082,
-                "y": -42.82899856567383
+                "x": -0.7419999837875366,
+                "y": -43.01300048828125
             },
             "narrowestOutsideHomeAt": {
                 "x": 0.0,
                 "y": -28.25
             },
-            "narrowestBetween": "P46_ContinuousTown/Edge_PlotNorthWest | P4_HomeInteractionRig/HomeBed_0",
+            "narrowestBetween": "HomeEntrance/Lintel | P4_HomeInteractionRig/HomeBed_1",
             "narrowestOutsideHomeBetween": "Storefront/Counter | Storefront/Counter",
             "endPosition": {
                 "x": -6.5,
@@ -2973,7 +2879,7 @@
                 },
                 {
                     "x": 0.0,
-                    "y": -42.0
+                    "y": -43.02000045776367
                 },
                 {
                     "x": -4.699999809265137,
@@ -2988,28 +2894,28 @@
                     "y": -49.5
                 }
             ],
-            "plannedLength": 56.5099983215332,
-            "drivenLength": 56.4370002746582,
-            "simSeconds": 14.119999885559082,
-            "secondsAtWalkSpeed": 14.109000205993653,
+            "plannedLength": 57.43000030517578,
+            "drivenLength": 57.356998443603519,
+            "simSeconds": 14.359999656677246,
+            "secondsAtWalkSpeed": 14.33899974822998,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 706,
+            "frames": 718,
             "blockedFrames": 0,
-            "narrowestWidth": 1.5570000410079957,
-            "narrowestMargin": 0.6970000267028809,
+            "narrowestWidth": 1.3619999885559083,
+            "narrowestMargin": 0.5019999742507935,
             "narrowestOutsideHomeWidth": 3.4000000953674318,
             "narrowestAt": {
-                "x": -3.759999990463257,
-                "y": -42.779998779296878
+                "x": -0.7419999837875366,
+                "y": -43.01300048828125
             },
             "narrowestOutsideHomeAt": {
                 "x": 6.171999931335449,
                 "y": -9.0
             },
-            "narrowestBetween": "P4_HomeInteractionRig/HomeBed_0 | P46_ContinuousTown/Edge_ApproachWest",
+            "narrowestBetween": "P4_HomeInteractionRig/HomeBed_1 | HomeEntrance/Lintel",
             "narrowestOutsideHomeBetween": "ground ends | Shore_RampApron",
             "endPosition": {
                 "x": -1.5,
@@ -3056,12 +2962,16 @@
                     "y": -35.400001525878909
                 },
                 {
-                    "x": -3.200000047683716,
-                    "y": -42.599998474121097
+                    "x": 0.0,
+                    "y": -40.97999954223633
+                },
+                {
+                    "x": 0.0,
+                    "y": -43.02000045776367
                 },
                 {
                     "x": -4.699999809265137,
-                    "y": -43.0
+                    "y": -43.02000045776367
                 },
                 {
                     "x": -4.699999809265137,
@@ -3089,11 +2999,15 @@
                 },
                 {
                     "x": 4.699999809265137,
-                    "y": -43.0
+                    "y": -43.02000045776367
                 },
                 {
-                    "x": 3.200000047683716,
-                    "y": -42.599998474121097
+                    "x": 0.0,
+                    "y": -43.02000045776367
+                },
+                {
+                    "x": 0.0,
+                    "y": -40.97999954223633
                 },
                 {
                     "x": 3.200000047683716,
@@ -3102,18 +3016,6 @@
                 {
                     "x": 13.399999618530274,
                     "y": -35.400001525878909
-                },
-                {
-                    "x": 0.800000011920929,
-                    "y": -35.400001525878909
-                },
-                {
-                    "x": 0.800000011920929,
-                    "y": -20.600000381469728
-                },
-                {
-                    "x": 13.399999618530274,
-                    "y": -20.600000381469728
                 },
                 {
                     "x": 13.399999618530274,
@@ -3148,28 +3050,28 @@
                     "y": -12.5
                 }
             ],
-            "plannedLength": 207.4510040283203,
-            "drivenLength": 206.84300231933595,
-            "simSeconds": 51.7400016784668,
-            "secondsAtWalkSpeed": 51.71099853515625,
+            "plannedLength": 191.05099487304688,
+            "drivenLength": 190.48899841308595,
+            "simSeconds": 47.65999984741211,
+            "secondsAtWalkSpeed": 47.62200164794922,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,
             "stuck": false,
-            "frames": 2587,
+            "frames": 2383,
             "blockedFrames": 0,
-            "narrowestWidth": 1.5779999494552613,
-            "narrowestMargin": 0.7179999947547913,
+            "narrowestWidth": 1.3550000190734864,
+            "narrowestMargin": 0.4950000047683716,
             "narrowestOutsideHomeWidth": 2.0,
             "narrowestAt": {
-                "x": -3.628999948501587,
-                "y": -42.7140007019043
+                "x": 0.7419999837875366,
+                "y": -43.02000045776367
             },
             "narrowestOutsideHomeAt": {
                 "x": 9.0,
                 "y": -6.75
             },
-            "narrowestBetween": "P4_HomeInteractionRig/HomeBed_0 | P46_ContinuousTown/Edge_ApproachWest",
+            "narrowestBetween": "P4_HomeInteractionRig/HomeBed_2 | HomeEntrance/Lintel",
             "narrowestOutsideHomeBetween": "ground ends | ground ends",
             "endPosition": {
                 "x": 0.03999999910593033,
@@ -3230,13 +3132,13 @@
             }
         },
         {
-            "at": "door line (0.2m inside the facade)",
-            "between": "P46_ContinuousTown/HomeLeft | P46_ContinuousTown/HomeRight",
-            "width": 11.64799976348877,
-            "margin": 10.788000106811524,
+            "at": "door line",
+            "between": "HomeEntrance/WestFacade | HomeEntrance/EastFacade",
+            "width": 4.5980000495910648,
+            "margin": 3.73799991607666,
             "center": {
-                "x": 0.0010000000474974514,
-                "y": -42.20000076293945
+                "x": 0.0020000000949949028,
+                "y": -42.0
             }
         }
     ],
@@ -3284,15 +3186,15 @@
                 "z": -41.70000076293945
             },
             "targetPoint": {
-                "x": 10.100000381469727,
-                "y": 13.005000114440918,
-                "z": -25.4060001373291
+                "x": -3.299999952316284,
+                "y": 10.649999618530274,
+                "z": -30.399999618530275
             },
             "headingYaw": 0.0,
-            "distance": 19.170000076293947,
-            "horizontalAngle": 31.79400062561035,
-            "verticalAngle": 9.055000305175782,
-            "projectedHeightPx1080": 444.7170104980469,
+            "distance": 11.772000312805176,
+            "horizontalAngle": -16.280000686645509,
+            "verticalAngle": 3.4030001163482668,
+            "projectedHeightPx1080": 356.90301513671877,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""
@@ -3328,15 +3230,15 @@
                 "z": -41.70000076293945
             },
             "targetPoint": {
-                "x": -3.299999952316284,
+                "x": 10.100000381469727,
                 "y": 10.649999618530274,
                 "z": -30.399999618530275
             },
             "headingYaw": 0.0,
-            "distance": 11.772000312805176,
-            "horizontalAngle": -16.280000686645509,
-            "verticalAngle": 3.4030001163482668,
-            "projectedHeightPx1080": 356.90301513671877,
+            "distance": 15.156000137329102,
+            "horizontalAngle": 41.79100036621094,
+            "verticalAngle": 2.6440000534057619,
+            "projectedHeightPx1080": 277.4110107421875,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""
@@ -3447,9 +3349,9 @@
             "horizontalAngle": 23.174999237060548,
             "verticalAngle": -2.7939999103546144,
             "projectedHeightPx1080": 17.64699935913086,
-            "lineOfSight": false,
+            "lineOfSight": true,
             "inViewAtHeading": true,
-            "blocker": "Collision/Right"
+            "blocker": ""
         },
         {
             "from": "town square",
@@ -3482,15 +3384,15 @@
                 "z": -29.0
             },
             "targetPoint": {
-                "x": 10.100000381469727,
-                "y": 13.005000114440918,
-                "z": -25.4060001373291
+                "x": -3.299999952316284,
+                "y": 10.649999618530274,
+                "z": -30.399999618530275
             },
             "headingYaw": 0.0,
-            "distance": 10.720000267028809,
-            "horizontalAngle": 70.41400146484375,
-            "verticalAngle": 15.906000137329102,
-            "projectedHeightPx1080": 774.4500122070313,
+            "distance": 3.5850000381469728,
+            "horizontalAngle": -112.98899841308594,
+            "verticalAngle": 11.048999786376954,
+            "projectedHeightPx1080": 1152.362060546875,
             "lineOfSight": true,
             "inViewAtHeading": false,
             "blocker": ""
@@ -3526,15 +3428,15 @@
                 "z": -29.0
             },
             "targetPoint": {
-                "x": -3.299999952316284,
+                "x": 10.100000381469727,
                 "y": 10.649999618530274,
                 "z": -30.399999618530275
             },
             "headingYaw": 0.0,
-            "distance": 3.5850000381469728,
-            "horizontalAngle": -112.98899841308594,
-            "verticalAngle": 11.048999786376954,
-            "projectedHeightPx1080": 1152.362060546875,
+            "distance": 10.196999549865723,
+            "horizontalAngle": 97.89199829101563,
+            "verticalAngle": 3.927000045776367,
+            "projectedHeightPx1080": 411.80499267578127,
             "lineOfSight": true,
             "inViewAtHeading": false,
             "blocker": ""
@@ -3659,14 +3561,14 @@
             },
             "targetPoint": {
                 "x": 0.0,
-                "y": 9.899999618530274,
+                "y": 9.625,
                 "z": -42.0
             },
             "headingYaw": 0.0,
             "distance": 13.0,
             "horizontalAngle": 180.0,
-            "verticalAngle": -0.2199999988079071,
-            "projectedHeightPx1080": 215.83900451660157,
+            "verticalAngle": -1.4320000410079957,
+            "projectedHeightPx1080": 176.21400451660157,
             "lineOfSight": true,
             "inViewAtHeading": false,
             "blocker": ""
@@ -3702,15 +3604,15 @@
                 "z": -12.5
             },
             "targetPoint": {
-                "x": 10.100000381469727,
-                "y": 13.005000114440918,
-                "z": -25.4060001373291
+                "x": -3.299999952316284,
+                "y": 10.649999618530274,
+                "z": -30.399999618530275
             },
             "headingYaw": 180.0,
-            "distance": 16.38800048828125,
-            "horizontalAngle": -38.04600143432617,
-            "verticalAngle": 10.559000015258789,
-            "projectedHeightPx1080": 517.8460083007813,
+            "distance": 18.20199966430664,
+            "horizontalAngle": 10.446000099182129,
+            "verticalAngle": 2.2019999027252199,
+            "projectedHeightPx1080": 231.0659942626953,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""
@@ -3746,15 +3648,15 @@
                 "z": -12.5
             },
             "targetPoint": {
-                "x": -3.299999952316284,
+                "x": 10.100000381469727,
                 "y": 10.649999618530274,
                 "z": -30.399999618530275
             },
             "headingYaw": 180.0,
-            "distance": 18.20199966430664,
-            "horizontalAngle": 10.446000099182129,
-            "verticalAngle": 2.2019999027252199,
-            "projectedHeightPx1080": 231.0659942626953,
+            "distance": 20.55299949645996,
+            "horizontalAngle": -29.43400001525879,
+            "verticalAngle": 1.9509999752044678,
+            "projectedHeightPx1080": 204.6649932861328,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""
@@ -3879,14 +3781,14 @@
             },
             "targetPoint": {
                 "x": 0.0,
-                "y": 9.899999618530274,
+                "y": 9.625,
                 "z": -42.0
             },
             "headingYaw": 180.0,
             "distance": 29.5,
             "horizontalAngle": 0.0,
-            "verticalAngle": -0.09700000286102295,
-            "projectedHeightPx1080": 95.11599731445313,
+            "verticalAngle": -0.6309999823570252,
+            "projectedHeightPx1080": 77.6729965209961,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""
@@ -3922,15 +3824,15 @@
                 "z": -4.5
             },
             "targetPoint": {
-                "x": 10.100000381469727,
-                "y": 13.005000114440918,
-                "z": -25.4060001373291
+                "x": -3.299999952316284,
+                "y": 10.649999618530274,
+                "z": -30.399999618530275
             },
             "headingYaw": 180.0,
-            "distance": 20.934999465942384,
-            "horizontalAngle": -3.01200008392334,
-            "verticalAngle": 8.302000045776368,
-            "projectedHeightPx1080": 408.0409851074219,
+            "distance": 28.672000885009767,
+            "horizontalAngle": 25.402999877929689,
+            "verticalAngle": 1.3990000486373902,
+            "projectedHeightPx1080": 146.74899291992188,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""
@@ -3966,15 +3868,15 @@
                 "z": -4.5
             },
             "targetPoint": {
-                "x": -3.299999952316284,
+                "x": 10.100000381469727,
                 "y": 10.649999618530274,
                 "z": -30.399999618530275
             },
             "headingYaw": 180.0,
-            "distance": 28.672000885009767,
-            "horizontalAngle": 25.402999877929689,
-            "verticalAngle": 1.3990000486373902,
-            "projectedHeightPx1080": 146.74899291992188,
+            "distance": 25.92300033569336,
+            "horizontalAngle": -2.431999921798706,
+            "verticalAngle": 1.5470000505447388,
+            "projectedHeightPx1080": 162.3000030517578,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""
@@ -4077,14 +3979,14 @@
             },
             "targetPoint": {
                 "x": 0.0,
-                "y": 9.899999618530274,
+                "y": 9.625,
                 "z": -42.0
             },
             "headingYaw": 180.0,
             "distance": 38.564998626708987,
             "horizontalAngle": 13.496000289916993,
-            "verticalAngle": -0.07400000095367432,
-            "projectedHeightPx1080": 72.75800323486328,
+            "verticalAngle": -0.4830000102519989,
+            "projectedHeightPx1080": 59.41699981689453,
             "lineOfSight": true,
             "inViewAtHeading": true,
             "blocker": ""

@@ -19,7 +19,7 @@ namespace DeepDive.Composition
     {
         public const string PrepScene = "PrepArea", DiveScene = "DiveTestArea";
         public const string CommandMessage = "deepdive/p1/session-command-v1";
-        private const string SnapshotMessage = "deepdive/p1/session-snapshot-v1";
+        private const string SnapshotMessage = "deepdive/p1/session-snapshot-v2";
         public Camera OfflineCamera;
         public SessionManager Session { get; private set; }
         public INetworkSession Connection => network;
@@ -36,6 +36,20 @@ namespace DeepDive.Composition
         private string resetDiveId = "";
         private DiveInventoryBinding diveInventory;
 
+        // Normal launches require four real players. Keep the existing explicit
+        // isolated smoke entrypoints operational, not a user-facing solo button.
+        public static int ResolveInitialPartySize(string[] args, bool editor)
+        {
+            if (editor || (args != null && Array.IndexOf(args, "-p411-dev-lobby") >= 0)) return 1;
+            if (args != null && Array.IndexOf(args, "-p1-report") >= 0 &&
+                (Array.IndexOf(args, "-p1-integrated") >= 0 ||
+                 Array.IndexOf(args, "-p46-world-role") >= 0 ||
+                 Array.IndexOf(args, "-p46-day-role") >= 0)) return 1;
+            return SessionManager.CampaignPartySize;
+        }
+
+        private int InitialPartySize() => ResolveInitialPartySize(Environment.GetCommandLineArgs(), Application.isEditor);
+
         private void Awake()
         {
             manager = GetComponent<NetworkManager>();
@@ -46,7 +60,7 @@ namespace DeepDive.Composition
             Session = GetComponent<SessionManager>();
             Session.Bridge = this;
             GetComponent<SessionRoomUI>().Controls = this;
-            Session.Initialize("", DiveScene);
+            Session.Initialize("", DiveScene, InitialPartySize());
             EnsureDiveBinding();
             Session.OnSessionStateChanged += StateChanged;
             Session.OnRosterChanged += RosterChanged;
@@ -59,7 +73,7 @@ namespace DeepDive.Composition
         {
             if (network.Status != ConnectionStatus.Offline) return false;
             ResetSession();
-            Session.Initialize(Guid.NewGuid().ToString("N"), DiveScene);
+            Session.Initialize(Guid.NewGuid().ToString("N"), DiveScene, InitialPartySize());
             return network.StartHost(port);
         }
         public bool JoinRoom(string address, ushort port)
@@ -100,7 +114,7 @@ namespace DeepDive.Composition
             requests.Clear(); requestSequence = snapshotSequence = receivedSnapshot = 0;
             resetDiveId = "";
             LastAction = "";
-            Session.Initialize("", DiveScene);
+            Session.Initialize("", DiveScene, InitialPartySize());
         }
 
         public void ToggleReady()
@@ -145,14 +159,23 @@ namespace DeepDive.Composition
             {
                 switch (Session.State.Phase)
                 {
-                    case SessionPhase.Lobby: result = Session.BeginPrep(); break;
+                    case SessionPhase.Lobby:
+                        result = NeedsInitialProductCrew && Session.AllReady &&
+                            !network.CanStartProductCampaign(Session.Roster.Keys)
+                            ? SessionActionResult.PlayerConnecting : Session.BeginPrep();
+                        break;
                     case SessionPhase.Prep: result = Session.BeginDive(Guid.NewGuid().ToString("N")); break;
                     case SessionPhase.Dive: result = Session.BeginReturn(); break;
                     default: result = Session.CompleteReturn(); break;
                 }
             }
             else result = SessionActionResult.NotHost;
-            LastAction = result.ToString(); dirty = true;
+            LastAction = result == SessionActionResult.CrewIncomplete
+                ? $"Kampanya icin {Session.Roster.Count}/{SessionManager.CampaignPartySize} oyuncu. Tum ekip gerekli."
+                : result == SessionActionResult.PlayerConnecting
+                    ? "Oyuncularin baglanti ve sahne esitlemesi bekleniyor."
+                    : result.ToString();
+            dirty = true;
             Debug.Log($"P1_SESSION_ACTION sender={sender} kind={kind} result={result} phase={Session.State.Phase}");
             Changed?.Invoke();
         }
@@ -173,9 +196,18 @@ namespace DeepDive.Composition
             return new Pose(anchor.transform.position, anchor.transform.rotation);
         }
 
+        private bool NeedsInitialProductCrew =>
+            Session != null && !Session.CampaignStarted &&
+            Session.InitialRequiredPlayers == SessionManager.CampaignPartySize;
+
         public bool RequestSceneLoad(SessionState next)
         {
             if (!IsAuthority || network.IsSceneLoading) return false;
+            // Guard the bridge too, so direct host-side phase requests cannot
+            // bypass the command handler's live/synchronized crew check.
+            if (next.Phase == SessionPhase.Prep && Session.State.Phase == SessionPhase.Lobby &&
+                NeedsInitialProductCrew && !network.CanStartProductCampaign(Session.Roster.Keys))
+                return false;
             var scene = SceneForPhase(next.Phase);
             if (SceneManager.GetActiveScene().name == scene)
                 return network.SetJoinAllowed(next.Phase == SessionPhase.Lobby);
@@ -247,7 +279,10 @@ namespace DeepDive.Composition
             writer.WriteValueSafe(++snapshotSequence);
             writer.WriteValueSafe((int)state.Phase); writer.WriteValueSafe(state.Revision);
             writer.WriteValueSafe(state.SessionId ?? ""); writer.WriteValueSafe(state.DiveId ?? "");
-            writer.WriteValueSafe(state.RegionId ?? ""); writer.WriteValueSafe((byte)Session.Roster.Count);
+            writer.WriteValueSafe(state.RegionId ?? "");
+            writer.WriteValueSafe((byte)Session.InitialRequiredPlayers);
+            writer.WriteValueSafe(Session.CampaignStarted);
+            writer.WriteValueSafe((byte)Session.Roster.Count);
             foreach (var pair in Session.Roster)
             { writer.WriteValueSafe(pair.Key.Value); writer.WriteValueSafe(pair.Value); }
             foreach (var id in manager.ConnectedClientsIds)
@@ -261,8 +296,12 @@ namespace DeepDive.Composition
             if (unchecked((int)(sequence - receivedSnapshot)) <= 0) return;
             reader.ReadValueSafe(out int phase); reader.ReadValueSafe(out int revision);
             reader.ReadValueSafe(out string sessionId); reader.ReadValueSafe(out string diveId);
-            reader.ReadValueSafe(out string regionId); reader.ReadValueSafe(out byte count);
-            if (count > 4 || phase < 0 || phase > 3 || revision < Session.State.Revision) return;
+            reader.ReadValueSafe(out string regionId);
+            reader.ReadValueSafe(out byte initialRequiredPlayers);
+            reader.ReadValueSafe(out bool campaignStarted);
+            reader.ReadValueSafe(out byte count);
+            if (count > 4 || phase < 0 || phase > 3 || revision < Session.State.Revision ||
+                initialRequiredPlayers < 1 || initialRequiredPlayers > SessionManager.CampaignPartySize) return;
             var roster = new Dictionary<PlayerId, bool>();
             for (var i = 0; i < count; i++)
             {
@@ -271,7 +310,7 @@ namespace DeepDive.Composition
             }
             receivedSnapshot = sequence;
             Session.ApplyRemoteSnapshot(new SessionState { Phase = (SessionPhase)phase, Revision = revision,
-                SessionId = sessionId, DiveId = diveId, RegionId = regionId }, roster);
+                SessionId = sessionId, DiveId = diveId, RegionId = regionId }, roster, initialRequiredPlayers, campaignStarted);
             Changed?.Invoke();
         }
 

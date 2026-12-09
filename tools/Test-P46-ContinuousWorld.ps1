@@ -1,5 +1,6 @@
-param([ValidateSet(1,2,4)][int]$Players = 2, [int]$Port = 19777, [string]$BuildPath = '', [switch]$Render, [switch]$Perf, [switch]$PerfProfile, [switch]$DockRush, [switch]$DockFixed, [switch]$DockReverse)
+param([ValidateSet(1,2,4)][int]$Players = 2, [int]$Port = 19777, [string]$BuildPath = '', [switch]$Render, [switch]$Perf, [switch]$PerfProfile, [switch]$DockRush, [switch]$DockFixed, [switch]$DockReverse, [switch]$ManualHelm, [switch]$HelmDisconnect, [string]$CampaignSeed = '')
 $ErrorActionPreference = 'Stop'
+if ($HelmDisconnect) { $ManualHelm = $true }
 $worldRoot = Split-Path -Parent $PSScriptRoot
 $worldIsWindows = $env:OS -eq 'Windows_NT'
 if ($BuildPath) { $worldBuild = $BuildPath }
@@ -8,6 +9,11 @@ else { $worldBuild = Join-Path $worldRoot 'Builds/P1-Integrated/DeepDiveGame-P1.
 if (-not (Test-Path -LiteralPath $worldBuild)) { throw "Integrated player missing: $worldBuild" }
 $worldRun = Join-Path $worldRoot ('Logs/P46-world-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + $Players)
 New-Item -ItemType Directory -Path $worldRun | Out-Null
+if ($ManualHelm) {
+    if ($Players -ne 4) { throw 'The manual helm check requires four players.' }
+    if (-not $CampaignSeed) { $CampaignSeed = Join-Path $worldRoot 'docs/reports/evidence/p170-product/four-player0.json.campaign.json' }
+    Copy-Item -LiteralPath $CampaignSeed -Destination (Join-Path $worldRun 'player0.json.campaign.json')
+}
 $worldProcesses = @()
 try {
     for ($worldSlot = 0; $worldSlot -lt $Players; $worldSlot++) {
@@ -24,6 +30,8 @@ try {
         if ($DockRush) { $worldArgs += @('-p326-dock-rush', 1) }
         if ($DockFixed) { $worldArgs += @('-p326-dock-fixed', 1) }
         if ($DockReverse) { $worldArgs += @('-p326-dock-reverse', 1) }
+        if ($ManualHelm) { $worldArgs += @('-p411-helm-check', 1) }
+        if ($HelmDisconnect) { $worldArgs += @('-p411-helm-disconnect', 1) }
         # #327: -PerfProfile also writes the host's development-player profiler capture (Unity's own .raw) for P327ProfileDigest.
         if ($PerfProfile -and $worldSlot -eq 0) { $worldArgs += @('-profiler-enable', '-profiler-log-file', ('"{0}"' -f (Join-Path $worldRun 'player0.raw')), '-profiler-maxusedmemory', '1073741824') }
         if ($worldIsWindows -and $Perf) { $worldProcess = Start-Process -FilePath $worldBuild -ArgumentList $worldArgs -PassThru }
@@ -53,6 +61,18 @@ try {
     }
     Write-Output "Evidence: $worldRun"
     if ($worldFailures.Count -gt 0) { throw ($worldFailures -join "`n") }
+    if ($ManualHelm) {
+        $helmReports = @($worldProcesses | ForEach-Object { Get-Content -LiteralPath $_.Report -Raw | ConvertFrom-Json })
+        if ($HelmDisconnect) {
+            if (@($helmReports | Where-Object helmDisconnected).Count -ne 1 -or
+                @($helmReports | Where-Object helmRecovered).Count -ne 3) {
+                throw 'Expected one real driver disconnect and three observations of the recovered helm.'
+            }
+        } elseif (@($helmReports | Where-Object { $_.helmStops.Count -eq 3 -and $_.helmStopped }).Count -ne 1) {
+            throw 'Expected one driver report with three stops and a verified input expiry.'
+        }
+        return
+    }
     # A fresh process restores the same campaign's day/summary and enters the home world.
     $worldHost = Get-Content -LiteralPath (Join-Path $worldRun 'player0.json') -Raw | ConvertFrom-Json
     $worldReloadReport = Join-Path $worldRun 'reload.json'

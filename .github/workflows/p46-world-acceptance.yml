@@ -9,6 +9,7 @@ on:
       - 'Assets/Tests/P1/Runtime/ContinuousWorldSmokeDriver.cs'
       - 'Assets/Tests/P1/Runtime/IntegratedSmokeDriver.cs'
       - 'Assets/DeepDive/**'
+      - 'Assets/Scripts/Session/**'
   push:
     branches: ['codex/p4-integration']
   workflow_dispatch:

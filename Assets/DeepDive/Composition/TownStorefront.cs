@@ -36,6 +36,11 @@ namespace DeepDive.Composition
         public Light Lamp => lamp;
         public Transform CustomerPoint { get; private set; }
         public Transform Root { get; private set; }
+        public Transform FishShopShell { get; private set; }
+
+        // Staged until the physical 1/2/4-player town routes are verified.
+        public static bool FishInteriorRequested(string[] args, bool developmentBuild) =>
+            developmentBuild && args != null && System.Array.IndexOf(args, "-p411-fish-shop") >= 0;
 
         public static string LabelFor(ServicePointType type) => type switch
         {
@@ -94,7 +99,10 @@ namespace DeepDive.Composition
             front.Construct(root);
             // The old authored beach fixture is only a narrow strip. Full buildings belong
             // on the continuous town plots, after the existing anchors have moved there.
-            if (anchor.transform.position.z < -20f &&
+            if (type == ServicePointType.FishBuyer && anchor.transform.position.z < -20f &&
+                FishInteriorRequested(System.Environment.GetCommandLineArgs(), Debug.isDebugBuild))
+                front.BuildFishInterior();
+            else if (anchor.transform.position.z < -20f &&
                 SuppliedTownArt.Attach(root, "ShopBuilding", new Vector3(0f, 0f, -2.8f), Quaternion.identity))
             {
                 foreach (var name in new[] { "BackWall", "Roof", "PostL", "PostR" })
@@ -109,6 +117,98 @@ namespace DeepDive.Composition
             if (type == ServicePointType.EquipmentShop && anchor.transform.position.z < -20f)
                 ShopShelfPresentation.Build(anchor, root);
             return front;
+        }
+
+        // #357: retain the authoritative clerk, counter, customer point and
+        // service ID. The envelope is a sibling, NOT a child of the service
+        // anchor: eye rays hitting a wall or display must never sell a catch.
+        public Transform BuildFishInterior()
+        {
+            if (type != ServicePointType.FishBuyer || Root == null || transform.position.z >= -20f) return null;
+            if (FishShopShell != null) return FishShopShell;
+            var go = new GameObject("FishBuyerInterior");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, gameObject.scene);
+            FishShopShell = go.transform;
+            FishShopShell.SetParent(transform.parent, true);
+            FishShopShell.SetPositionAndRotation(transform.position, transform.rotation);
+
+            // Narrow plot between the equipment shop and main street.
+            // x [-1.15,2.65], z [-1.25,3.85] in clerk-local metres.
+            // 2.30m doorway, flush existing town floor, no raised threshold.
+            var shell = FishShopShell;
+            foreach (var name in new[] { "BackWall", "Roof", "PostL", "PostR", "SignBoard", "SignTrim", "SignText", "NetRail" })
+            {
+                var old = Root.Find(name);
+                if (old != null) old.gameObject.SetActive(false);
+            }
+            var supplied = Root.Find("Supplied_ShopBuilding");
+            if (supplied != null) supplied.gameObject.SetActive(false);
+
+            Part(shell, PrimitiveType.Cube, "FishShopFloorTiles", new Vector3(.75f,.012f,1.3f),
+                new Vector3(3.68f,.024f,4.94f), DevelopmentVisual.Tint.Cream);
+            Part(shell, PrimitiveType.Cube, "BackWall", new Vector3(.75f,1.5f,-1.18f),
+                new Vector3(3.8f,3f,.14f), DevelopmentVisual.Tint.Cream, true);
+            Part(shell, PrimitiveType.Cube, "WestWall", new Vector3(-1.08f,1.5f,1.3f),
+                new Vector3(.14f,3f,4.96f), DevelopmentVisual.Tint.Cream, true);
+            Part(shell, PrimitiveType.Cube, "EastWall", new Vector3(2.58f,1.5f,1.3f),
+                new Vector3(.14f,3f,4.96f), DevelopmentVisual.Tint.Cream, true);
+            // Open doorway x [-.40,1.90]; columns are solid, glazing is visual.
+            foreach (var x in new[] { -.775f, 2.275f })
+            {
+                Part(shell, PrimitiveType.Cube, x < 0f ? "FrontWest" : "FrontEast",
+                    new Vector3(x,1.5f,3.78f), new Vector3(.75f,3f,.14f), DevelopmentVisual.Tint.Green, true);
+                Part(shell, PrimitiveType.Cube, "WindowPanel", new Vector3(x,1.63f,3.86f),
+                    new Vector3(.49f,1.15f,.035f), DevelopmentVisual.Tint.Cyan);
+                Part(shell, PrimitiveType.Cube, "WindowSill", new Vector3(x,1.02f,3.9f),
+                    new Vector3(.66f,.08f,.16f), DevelopmentVisual.Tint.DarkWood);
+            }
+            Part(shell, PrimitiveType.Cube, "DoorLintel", new Vector3(.75f,2.77f,3.78f),
+                new Vector3(2.3f,.46f,.14f), DevelopmentVisual.Tint.Green, true);
+            Part(shell, PrimitiveType.Cube, "Roof", new Vector3(.75f,3.12f,1.3f),
+                new Vector3(4.02f,.22f,5.3f), DevelopmentVisual.Tint.Green);
+            Part(shell, PrimitiveType.Cube, "SignBoard", new Vector3(.75f,3.04f,3.92f),
+                new Vector3(2.2f,.52f,.10f), DevelopmentVisual.Tint.Cream);
+            Text(shell, "FishShopSign", new Vector3(.75f,3.04f,3.985f), "BALIKCI");
+
+            // Working area and cold display, deliberately out of the central
+            // door-to-counter corridor. Existing counter is the ONLY sales collider.
+            Part(shell, PrimitiveType.Cube, "ColdDisplayBase", new Vector3(2.19f,.43f,.55f),
+                new Vector3(.60f,.86f,1.40f), DevelopmentVisual.Tint.Steel, true);
+            Part(shell, PrimitiveType.Cube, "IceBed", new Vector3(2.19f,.89f,.55f),
+                new Vector3(.55f,.10f,1.30f), DevelopmentVisual.Tint.Cyan);
+            for (var i=0;i<4;i++)
+            {
+                var z=.10f+i*.28f;
+                Part(shell, PrimitiveType.Sphere, "DisplayFish"+i, new Vector3(2.19f,.99f,z),
+                    new Vector3(.38f,.12f,.13f), DevelopmentVisual.Tint.Steel);
+                Part(shell, PrimitiveType.Cube, "IceBlock"+i, new Vector3(2.40f,.95f,z+.07f),
+                    new Vector3(.11f,.10f,.11f), DevelopmentVisual.Tint.Cream);
+            }
+            for (var i=0;i<3;i++)
+            {
+                Part(shell, PrimitiveType.Cube, "BackShelf"+i, new Vector3(.65f,.55f+i*.55f,-1.03f),
+                    new Vector3(2.7f,.075f,.30f), DevelopmentVisual.Tint.DarkWood);
+                Part(shell, PrimitiveType.Cube, "BackCrate"+i, new Vector3(-.25f+i*.75f,.30f,-.95f),
+                    new Vector3(.54f,.50f,.32f), DevelopmentVisual.Tint.Crate);
+            }
+            // Visible waiting spots are purely decorative, not colliders.
+            foreach (var x in new[] { .1f, 1.25f })
+                foreach (var z in new[] { 1.8f, 2.85f })
+                    Part(shell, PrimitiveType.Cube, "QueueMark", new Vector3(x,.029f,z),
+                        new Vector3(.55f,.008f,.12f), DevelopmentVisual.Tint.Green);
+            if (lamp != null)
+            {
+                lamp.transform.localPosition = new Vector3(.75f,2.5f,2.65f);
+                lamp.range = 5f; // existing replicated day/night source, no new clock
+            }
+            return shell;
+        }
+
+        private void OnDestroy()
+        {
+            if (FishShopShell == null) return;
+            if (Application.isPlaying) Destroy(FishShopShell.gameObject);
+            else DestroyImmediate(FishShopShell.gameObject);
         }
 
         private static DevelopmentVisual.Tint Accent(ServicePointType type) => type switch
@@ -240,7 +340,7 @@ namespace DeepDive.Composition
         // ---- helpers ------------------------------------------------------------------------------------------------------
 
         // Decoration has no collider (it must never block a walk, an aim ray or the boat); the counter adds its own.
-        private static GameObject Part(Transform parent, PrimitiveType primitive, string name, Vector3 localPosition, Vector3 localScale, DevelopmentVisual.Tint tint)
+        private static GameObject Part(Transform parent, PrimitiveType primitive, string name, Vector3 localPosition, Vector3 localScale, DevelopmentVisual.Tint tint, bool solid = false)
         {
             var go = GameObject.CreatePrimitive(primitive);
             go.name = name;
@@ -248,7 +348,11 @@ namespace DeepDive.Composition
             go.transform.localPosition = localPosition;
             go.transform.localScale = localScale;
             var collider = go.GetComponent<Collider>();
-            if (collider != null) { if (Application.isPlaying) Destroy(collider); else DestroyImmediate(collider); }
+            if (collider != null && !solid)
+            {
+                collider.enabled = false;
+                if (Application.isPlaying) Destroy(collider); else DestroyImmediate(collider);
+            }
             var renderer = go.GetComponent<Renderer>();
             // CreatePrimitive's default material loses its shader in a built player (magenta): real material assets under Resources
             // (DevelopmentMaterialSetup), with a tinted property block as the fallback.

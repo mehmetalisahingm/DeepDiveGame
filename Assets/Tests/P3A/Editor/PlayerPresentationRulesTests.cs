@@ -7,6 +7,27 @@ namespace DeepDive.P3A.Tests
     public sealed class PlayerPresentationRulesTests
     {
         [Test]
+        public void JumpPresentationUsesOnlyGroundContactAndHostVerticalMotion()
+        {
+            Assert.AreEqual(LandAirPhase.Rising, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, false, 2f));
+            Assert.AreEqual(LandAirPhase.Falling, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, false, -2f));
+            Assert.AreEqual(LandAirPhase.Falling, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, false, 0f));
+            Assert.AreEqual(LandAirPhase.Grounded, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, true, -2f));
+            Assert.AreEqual(LandAirPhase.Grounded, PlayerPresentationRules.ResolveLandAirPhase(LocomotionMode.Land, false, float.NaN));
+            foreach(var mode in new[] { LocomotionMode.Surface, LocomotionMode.Underwater, LocomotionMode.Seated, LocomotionMode.Passive })
+                Assert.AreEqual(LandAirPhase.Grounded, PlayerPresentationRules.ResolveLandAirPhase(mode, false, 2f));
+        }
+
+        [Test]
+        public void OnlyHandHeldRecordingDrivesCameraGripAnimator()
+        {
+            Assert.IsTrue(PlayerPresentationRules.UsesHandRecordingPose(new PlayerPresentationState(LocomotionMode.Underwater,HeldEquipmentMode.Camera,true),false));
+            Assert.IsFalse(PlayerPresentationRules.UsesHandRecordingPose(new PlayerPresentationState(LocomotionMode.Underwater,HeldEquipmentMode.Harpoon,true),true));
+            Assert.IsFalse(PlayerPresentationRules.UsesHandRecordingPose(new PlayerPresentationState(LocomotionMode.Underwater,HeldEquipmentMode.Camera,true),true));
+            Assert.IsFalse(PlayerPresentationRules.UsesHandRecordingPose(new PlayerPresentationState(LocomotionMode.Underwater,HeldEquipmentMode.Camera,false),false));
+        }
+
+        [Test]
         public void HeadCameraRecordingKeepsHarpoonButHandRecordingStillForcesCamera()
         {
             Assert.AreEqual(HeldEquipmentMode.Harpoon, PlayerPresentationRules.ResolveHeldEquipment(
@@ -40,6 +61,90 @@ namespace DeepDive.P3A.Tests
         public void ActiveLocomotionMapsEnvironment(EnvironmentLocomotion environment, LocomotionMode expected)
         {
             Assert.That(PlayerPresentationRules.ResolveLocomotion(environment, false, false), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void FootstepCadenceUsesGroundTravelAndStopsOnJumpSwimOrSeat()
+        {
+            float travelled = 0f;
+            for (var i = 0; i < 9; i++)
+                Assert.IsFalse(FootstepRules.Advance(ref travelled, LocomotionMode.Land, true, false, .08f, 1d));
+            Assert.IsTrue(FootstepRules.Advance(ref travelled, LocomotionMode.Land, true, false, .09f, 1d));
+            Assert.AreEqual(0f, travelled);
+            foreach (var mode in new[] { LocomotionMode.Surface, LocomotionMode.Underwater, LocomotionMode.Seated, LocomotionMode.Passive })
+            {
+                travelled = .79f;
+                Assert.IsFalse(FootstepRules.Advance(ref travelled, mode, true, false, .1f, 1d));
+                Assert.AreEqual(0f, travelled);
+            }
+            travelled = .79f;
+            Assert.IsFalse(FootstepRules.Advance(ref travelled, LocomotionMode.Land, false, false, .1f, 1d));
+            Assert.AreEqual(0f, travelled);
+            Assert.IsFalse(FootstepRules.Advance(ref travelled, LocomotionMode.Land, true, false, 8f, 1d));
+            Assert.IsFalse(FootstepRules.Advance(ref travelled, LocomotionMode.Land, true, false, float.NaN, 1d));
+        }
+
+        [Test]
+        public void FootstepSurfaceNamesOverrideSharedPlaceholderMaterial()
+        {
+            Assert.AreEqual(FootstepSurface.Wood, FootstepRules.Classify("Dock_Town", "Sand", true));
+            Assert.AreEqual(FootstepSurface.Wood, FootstepRules.Classify("HomePlot", "Sand", false));
+            Assert.AreEqual(FootstepSurface.Stone, FootstepRules.Classify("MainStreet", "Sand", false));
+            Assert.AreEqual(FootstepSurface.Sand, FootstepRules.Classify("Beach_Platform", "", false));
+            Assert.AreEqual(FootstepSurface.WetSand, FootstepRules.Classify("Shore_Ramp", "", true));
+            Assert.AreEqual(FootstepSurface.Stone, FootstepRules.Classify("Unknown", "", false));
+        }
+
+        [Test]
+        public void FootstepPulseReplicatesSurfaceAndSequenceTogetherIncludingWrap()
+        {
+            var first = FootstepRules.NextPulse(0, FootstepSurface.Wood);
+            var second = FootstepRules.NextPulse(first, FootstepSurface.Wood);
+            Assert.AreNotEqual(first, second);
+            Assert.AreEqual(FootstepSurface.Wood, FootstepRules.SurfaceOf(second));
+            var wrapped = FootstepRules.NextPulse(uint.MaxValue, FootstepSurface.WetSand);
+            Assert.AreEqual(FootstepSurface.WetSand, FootstepRules.SurfaceOf(wrapped));
+        }
+
+        [Test]
+        public void LandJumpRequiresGroundedActivePlayerAndNeverAllowsDoubleJump()
+        {
+            Assert.IsTrue(LandJumpRules.CanJump(LocomotionMode.Land, true, false, false, -2f));
+            Assert.IsFalse(LandJumpRules.CanJump(LocomotionMode.Land, false, false, false, -2f));
+            Assert.IsFalse(LandJumpRules.CanJump(LocomotionMode.Land, true, false, false, 2f));
+            Assert.IsFalse(LandJumpRules.CanJump(LocomotionMode.Land, true, true, false, -2f));
+            Assert.IsFalse(LandJumpRules.CanJump(LocomotionMode.Land, true, false, true, -2f));
+            foreach (var mode in new[] { LocomotionMode.Surface, LocomotionMode.Underwater, LocomotionMode.Seated, LocomotionMode.Passive })
+                Assert.IsFalse(LandJumpRules.CanJump(mode, true, false, false, -2f));
+        }
+
+        [Test]
+        public void LandJumpUsesOneBoundedImpulseAndReturnsToGround()
+        {
+            const float dt = .02f;
+            var velocity = LandJumpRules.StepVelocity(-2f, true, true, .8f, dt);
+            Assert.That(velocity, Is.EqualTo(Mathf.Sqrt(2f * 9.81f * .8f)).Within(.001f));
+            var y = velocity * dt;
+            var peak = y;
+            for (var i = 0; i < 100 && y > 0f; i++)
+            {
+                velocity = LandJumpRules.StepVelocity(velocity, false, true, .8f, dt);
+                y += velocity * dt;
+                peak = Mathf.Max(peak, y);
+            }
+            Assert.That(peak, Is.InRange(.75f, .9f));
+            Assert.LessOrEqual(y, 0f);
+            Assert.AreEqual(-2f, LandJumpRules.StepVelocity(velocity, true, false, .8f, dt));
+        }
+
+        [Test]
+        public void LandJumpRejectsExpiredAndInvalidRequestTimes()
+        {
+            Assert.IsTrue(LandJumpRules.IsFresh(10d, 10.1d));
+            Assert.IsFalse(LandJumpRules.IsFresh(10d, 10.2d));
+            Assert.IsFalse(LandJumpRules.IsFresh(10d, 9d));
+            Assert.IsFalse(LandJumpRules.IsFresh(-1d, 0d));
+            Assert.IsFalse(LandJumpRules.IsFresh(double.NaN, 10d));
         }
 
         [Test]

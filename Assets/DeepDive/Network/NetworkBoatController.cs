@@ -137,16 +137,16 @@ namespace DeepDive.Network
         // Hull proximity must not depend on which seats are occupied: two aft passengers
         // cannot prevent the next divers on the same dock from using the free fore seats.
         public static int ResolveBoardingSeat(Vector3 player, IReadOnlyList<Vector3> seats,
-            IReadOnlyList<bool> occupied, float range)
+            IReadOnlyList<bool> occupied, float range, Vector3? dockAccess = null)
         {
             if (seats == null || occupied == null || seats.Count != occupied.Count || range <= 0f) return -1;
-            var nearHull = false;
+            var nearHull = dockAccess.HasValue && Vector3.Distance(player, dockAccess.Value) <= range;
             var best = -1;
             var bestDistance = float.PositiveInfinity;
             for (var i = 0; i < seats.Count; i++)
             {
                 var distance = Vector3.Distance(player, seats[i]);
-                nearHull |= distance <= range;
+                if (!dockAccess.HasValue) nearHull |= distance <= range;
                 if (occupied[i] || distance >= bestDistance) continue;
                 best = i;
                 bestDistance = distance;
@@ -198,6 +198,7 @@ namespace DeepDive.Network
         public BoatHullKind HullKind => hullKind;
         public BoatTripState AppliedState => state;
         public float CurrentLegSpeed => manualHelmReader != null ? Mathf.Abs(manualSpeed) : legSpeed;
+        public Vector3 ActualPlanarVelocity { get; private set; }
         public bool IsHostAuthority => networkManager != null && networkManager.IsServer;
 
         // Opt-in only after a real world validator and the manual trip lifecycle
@@ -214,6 +215,29 @@ namespace DeepDive.Network
             routeActive = arrivalPending = false;
             path.Clear();
             return true;
+        }
+
+        public bool TryGetDockPose(out Vector3 position, out float yaw)
+        {
+            position = default;
+            yaw = 0f;
+            if (!IsHostAuthority || routeSource == null) return false;
+            var points = new List<Vector3>();
+            if (!routeSource.TryGetRoute(dockRouteId, points, out _, out _) || points.Count < 2) return false;
+            ApplyDockOffset(points);
+            var forward = Vector3.ProjectOnPlane(points[1] - points[0], Vector3.up);
+            if (forward.sqrMagnitude <= .0001f) return false;
+            position = points[0];
+            yaw = Quaternion.LookRotation(forward.normalized, Vector3.up).eulerAngles.y;
+            return true;
+        }
+
+        public bool IsStoppedForManualAction => manualHelmReader != null && Mathf.Abs(manualSpeed) <= .05f;
+
+        public static bool IsWithinManualBerth(Vector3 position, float yaw, Vector3 berth, float berthYaw)
+        {
+            return Vector3.Distance(position, berth) <= .25f &&
+                   Mathf.Abs(Mathf.DeltaAngle(yaw, berthYaw)) <= 10f;
         }
 
         public void Initialize(NetworkManager manager, IBoatRoutePathSource source)
@@ -239,6 +263,7 @@ namespace DeepDive.Network
 
             ReleaseAllPlayers();
             manualSpeed = 0f;
+            ActualPlanarVelocity = Vector3.zero;
             routeActive = false;
             arrivalPending = false;
             path.Clear();
@@ -256,6 +281,7 @@ namespace DeepDive.Network
             ReleaseAllPlayers();
             BoatApprovedPositions.Unbind(this);
             manualSpeed = 0f;
+            ActualPlanarVelocity = Vector3.zero;
             manualHelmReader = null;
             manualWaterCheck = null;
             routeActive = false;
@@ -279,7 +305,11 @@ namespace DeepDive.Network
             if (next.Revision == appliedRevision) return;
 
             var previousPhase = state.Phase;
-            if (previousPhase != next.Phase) manualSpeed = 0f;
+            if (previousPhase != next.Phase)
+            {
+                manualSpeed = 0f;
+                ActualPlanarVelocity = Vector3.zero;
+            }
             state = next;
             appliedRevision = next.Revision;
             SyncSeatBindings(next);
@@ -315,7 +345,12 @@ namespace DeepDive.Network
                 positions[i] = transform.TransformPoint(localOffset);
                 occupied[i] = IsSeatOccupied(seatId);
             }
-            var bestIndex = BoatSeatLayoutRules.ResolveBoardingSeat(networkPlayer.transform.position, positions, occupied, boardingRange);
+            Vector3? dockAccess = null;
+            if (manualHelmReader != null && state.Phase == BoatTripPhase.Docked &&
+                BoatHullSeatRules.TryGetDimensions(hullKind, out var dimensions))
+                dockAccess = transform.TransformPoint(DockAccess(dimensions));
+            var bestIndex = BoatSeatLayoutRules.ResolveBoardingSeat(networkPlayer.transform.position,
+                positions, occupied, boardingRange, dockAccess);
             if (bestIndex < 0) return TransactionResult.Reject(requestId, "OutOfRange", state.Revision);
             return BoatBoarding.TryBoard(player, activeBoatId, BoatSeatLayoutRules.SeatIds[bestIndex], requestId);
         }
@@ -330,11 +365,13 @@ namespace DeepDive.Network
         private void FixedUpdate()
         {
             if (!IsHostAuthority) return;
+            var before = transform.position;
 
             if (manualHelmReader != null)
             {
                 if (IsMovingPhase(state.Phase)) AdvanceManualHelm(Time.fixedDeltaTime);
                 else manualSpeed = 0f;
+                SampleActualVelocity(before, Time.fixedDeltaTime);
                 KeepSeatedPlayersAttached();
                 return; // Never fall back to the automatic mover in manual mode.
             }
@@ -345,7 +382,15 @@ namespace DeepDive.Network
             if (routeActive) AdvanceRoute(Time.fixedDeltaTime);
             else if (arrivalPending && Time.unscaledTime >= nextArrivalRetry) ReportArrival();
 
+            SampleActualVelocity(before, Time.fixedDeltaTime);
             KeepSeatedPlayersAttached();
+        }
+
+        private void SampleActualVelocity(Vector3 before, float dt)
+        {
+            ActualPlanarVelocity = IsMovingPhase(state.Phase) && dt > 0f
+                ? Vector3.ProjectOnPlane(transform.position - before, Vector3.up) / dt
+                : Vector3.zero;
         }
 
         private void LateUpdate()
@@ -355,7 +400,7 @@ namespace DeepDive.Network
 
         private void AdvanceManualHelm(float deltaTime)
         {
-            var inputValid = manualHelmReader(Time.unscaledTimeAsDouble, out var throttle, out var steering);
+            var inputValid = manualHelmReader(Time.realtimeSinceStartupAsDouble, out var throttle, out var steering);
             if (BoatManualMotion.TryStep(hullKind, transform.position, transform.eulerAngles.y, manualSpeed,
                 inputValid, throttle, steering, deltaTime, manualWaterCheck,
                 out var position, out var yaw, out var velocity))
@@ -503,20 +548,29 @@ namespace DeepDive.Network
 
         private void ReleasePlayer(PlayerId playerId)
         {
-            if (!boundSeats.Remove(playerId)) return;
+            if (!boundSeats.Remove(playerId, out var seatId)) return;
             if (!TryGetPlayer(playerId, out var player)) return;
             player.SetSeatedServer(false);
 
             BoatHullSeatRules.TryGetDimensions(hullKind, out var dimensions);
             var localExit = state.Phase == BoatTripPhase.Docked
-                ? new Vector3(0f, Mathf.Max(0.4f, dimensions.SeatHeight), -Mathf.Max(3.3f, dimensions.Length * 0.66f))
+                ? DockAccess(dimensions)
                 // Step off just outside the hull, not a hull-width fraction away from its centre.
                 // On the research vessel the old 0.85 * width offset put the diver beyond the
                 // 2.75 m boarding radius, making a legitimate anchor re-board impossible.
                 : new Vector3(dimensions.Width * 0.5f + 0.55f, 0f, dimensions.Length * 0.1f);
+            if (manualHelmReader != null && state.Phase == BoatTripPhase.Docked &&
+                BoatHullSeatRules.TryResolveLocalOffset(hullKind, seatId, out var seat))
+            {
+                localExit.x = Mathf.Sign(seat.x) * .48f;
+                if (seat.z > 0f) localExit.z -= .85f;
+            }
             var exitPosition = transform.TransformPoint(localExit);
             player.Teleport(new Pose(exitPosition, transform.rotation));
         }
+
+        private static Vector3 DockAccess(BoatHullDimensions hull) =>
+            new Vector3(0f, Mathf.Max(.4f, hull.SeatHeight), -Mathf.Max(3.3f, hull.Length * .66f));
 
         private void ReleaseAllPlayers()
         {

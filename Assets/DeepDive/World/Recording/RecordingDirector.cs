@@ -40,6 +40,10 @@ namespace DeepDive.World
         public bool TryGetBestClaim(PlayerId player, string subjectId, out RecordingTake take) =>
             ledger.TryGetBest(player, subjectId, out take);
 
+        public bool TryRebindUnsettledTakes(string diveId, PlayerId previous, PlayerId replacement,
+            Func<bool> rebindCompanionState) =>
+            ledger.TryRebindUnsettledTakes(diveId, previous, replacement, rebindCompanionState);
+
         public PlayerActionResult TryStart(RecordingCandidate candidate)
         {
             if (!TryResolve(candidate, out var subject, out var refusal)) return refusal;

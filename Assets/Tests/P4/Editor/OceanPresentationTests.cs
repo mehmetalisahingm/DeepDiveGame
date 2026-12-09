@@ -1,5 +1,6 @@
 using System.Linq;
 using DeepDive.Composition;
+using DeepDive.Core.Contracts;
 using DeepDive.Network;
 using NUnit.Framework;
 using UnityEditor;
@@ -10,6 +11,90 @@ namespace DeepDive.P4.Tests
 {
     public sealed class OceanPresentationTests
     {
+        [Test]
+        public void UnderwaterPassExcludesMirroredCamerasButKeepsWaterlineAndCapture()
+        {
+            Assert.IsFalse(OceanUnderwaterFeature.ShouldRender(CameraType.Reflection, 6f, 8f));
+            Assert.IsFalse(OceanUnderwaterFeature.ShouldRender(CameraType.Game, 9f, 8f));
+            Assert.IsTrue(OceanUnderwaterFeature.ShouldRender(CameraType.Game, 8.3f, 8f));
+            Assert.IsTrue(OceanUnderwaterFeature.ShouldRender(CameraType.Game, 5f, 8f));
+            Assert.IsTrue(OceanUnderwaterFeature.ShouldRender(CameraType.SceneView, 5f, 8f));
+            Assert.IsFalse(OceanUnderwaterFeature.ShouldRender(CameraType.Game, float.NaN, 8f));
+        }
+
+        [Test]
+        public void WaterContactIsBoundedAndDoesNotTreatSeatingOrTeleportAsSplash()
+        {
+            Assert.IsTrue(OceanVisualMath.TryWaterContact(LocomotionMode.Land, LocomotionMode.Surface, .4f, 1f, out var entering));
+            Assert.IsTrue(entering);
+            Assert.IsTrue(OceanVisualMath.TryWaterContact(LocomotionMode.Underwater, LocomotionMode.Land, .5f, 1f, out entering));
+            Assert.IsFalse(entering);
+            Assert.IsFalse(OceanVisualMath.TryWaterContact(LocomotionMode.Surface, LocomotionMode.Underwater, .3f, 1f, out _));
+            Assert.IsFalse(OceanVisualMath.TryWaterContact(LocomotionMode.Seated, LocomotionMode.Surface, .3f, 1f, out _));
+            Assert.IsFalse(OceanVisualMath.TryWaterContact(LocomotionMode.Land, LocomotionMode.Surface, 3f, 1f, out _));
+            Assert.IsFalse(OceanVisualMath.TryWaterContact(LocomotionMode.Land, LocomotionMode.Surface, .2f, .2f, out _));
+        }
+
+        [Test]
+        public void UnderwaterAudioFollowsRealFootprintAndSmoothDepthAndWindBoundsParticles()
+        {
+            Assert.AreEqual(0f, OceanVisualMath.UnderwaterAudioMix(7f, 8f, false));
+            Assert.AreEqual(0f, OceanVisualMath.UnderwaterAudioMix(8.2f, 8f, true));
+            Assert.That(OceanVisualMath.UnderwaterAudioMix(8f, 8f, true), Is.InRange(.001f, .99f));
+            Assert.AreEqual(1f, OceanVisualMath.UnderwaterAudioMix(7f, 8f, true));
+            Assert.AreEqual(0f, OceanVisualMath.UnderwaterAudioMix(float.NaN, 8f, true));
+            Assert.AreEqual(8, OceanVisualMath.ContactParticleCount(-1f));
+            Assert.AreEqual(16, OceanVisualMath.ContactParticleCount(2f));
+        }
+
+        [Test]
+        public void AtmosphereBlendChangesContinuouslyAcrossWaterline()
+        {
+            Assert.AreEqual(0f, OceanVisualMath.AtmosphereWaterBlend(8.1f, 8f));
+            Assert.AreEqual(0f, OceanVisualMath.AtmosphereWaterBlend(8f, 8f));
+            Assert.AreEqual(1f, OceanVisualMath.AtmosphereWaterBlend(7.5f, 8f));
+            Assert.AreEqual(0f, OceanVisualMath.AtmosphereWaterBlend(float.NaN, 8f));
+            var prior = 0f;
+            for (var i = 0; i <= 50; i++)
+            {
+                var value = OceanVisualMath.AtmosphereWaterBlend(8f - i * .01f, 8f);
+                Assert.That(value, Is.GreaterThanOrEqualTo(prior));
+                Assert.That(value - prior, Is.LessThan(.05f));
+                prior = value;
+            }
+        }
+
+        [Test]
+        public void AtmosphereDepthAttenuationKeepsShallowsReadableAndDeepAmbientBounded()
+        {
+            Assert.AreEqual(1f, OceanVisualMath.AtmosphereAmbientScale(-2f));
+            Assert.AreEqual(1f, OceanVisualMath.AtmosphereAmbientScale(0f));
+            Assert.That(OceanVisualMath.AtmosphereAmbientScale(6f), Is.GreaterThan(.9f));
+            Assert.That(OceanVisualMath.AtmosphereAmbientScale(12f), Is.InRange(.8f, .85f));
+            Assert.That(OceanVisualMath.AtmosphereAmbientScale(80f), Is.EqualTo(.65f).Within(.0001f));
+            Assert.AreEqual(1f, OceanVisualMath.AtmosphereAmbientScale(float.PositiveInfinity));
+        }
+
+        [Test]
+        public void BoatWakeUsesHullSizeAndActualHostVelocity()
+        {
+            Assert.IsTrue(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Outbound, Vector3.forward, out var small));
+            Assert.IsTrue(OceanVisualMath.TryBoatWake(BoatHullKind.ResearchVessel, BoatTripPhase.Inbound, -Vector3.forward * 4f, out var large));
+            Assert.Greater(large.x, small.x);
+            Assert.Greater(large.y, small.y);
+            Assert.Greater(large.z, small.z);
+            Assert.LessOrEqual(large.z, 1f);
+        }
+
+        [Test]
+        public void BoatWakeStopsAtRestAnchorDockAndInvalidVelocity()
+        {
+            Assert.IsFalse(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Outbound, Vector3.zero, out _));
+            Assert.IsFalse(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Docked, Vector3.forward, out _));
+            Assert.IsFalse(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Anchored, Vector3.forward, out _));
+            Assert.IsFalse(OceanVisualMath.TryBoatWake(BoatHullKind.Rowboat, BoatTripPhase.Inbound, new Vector3(float.NaN, 0f, 0f), out _));
+        }
+
         [Test]
         public void WavesStayFiniteAndBoundedAcrossCoastAndOpenWater()
         {

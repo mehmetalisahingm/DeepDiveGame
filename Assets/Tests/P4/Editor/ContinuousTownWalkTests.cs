@@ -84,10 +84,11 @@ namespace DeepDive.P4.Tests
         // Rota 36: house -> side corridor -> along the bed ends -> door -> approach -> square -> street
         // -> coast walk -> beach -> top of the wade -> down the wade into the sea.
         // From the street on, the points sit on the scene-authored coast (beach, wade) and stay written.
-        private const int DoorWaypoint = 3;
+        private const int DoorWaypoint = 4;
+        private const int SquareWaypoint = 6;
         private static readonly Vector2[] HomeToWater =
         {
-            HomeInside, HomeLocal(-4.7f, -2f), HomeLocal(-4.7f, 5f), XZ(ContinuousTownLayout.HomeRig.Door),
+            HomeInside, HomeLocal(-4.7f, -2f), HomeLocal(-4.7f, 5f), XZ(HomeEntrance.InsideLanding), XZ(ContinuousTownLayout.HomeRig.Door),
             XZ(ContinuousTownLayout.TownSquareCenter) + new Vector2(0f, -7f), Square, new Vector2(0f, -16f),
             new Vector2(0f, -12.5f), new Vector2(-6.5f, -11.2f), new Vector2(-6.5f, -5f)
         };
@@ -234,7 +235,7 @@ namespace DeepDive.P4.Tests
 
                 var start = XZ(anchor.transform.position);
                 var route = new List<Vector2> { start, HomeInside };
-                route.AddRange(HomeToWater.Skip(1).Take(5)); // room corridor -> home door -> town square
+                route.AddRange(HomeToWater.Skip(1).Take(SquareWaypoint)); // room corridor -> home door -> town square
                 for (var shop = 0; shop < ContinuousTownLayout.StorefrontPositions.Length; shop++)
                 {
                     if (shop == 0)
@@ -252,12 +253,12 @@ namespace DeepDive.P4.Tests
                     else route.Add(Customer(ContinuousTownLayout.StorefrontPositions[shop]));
                     route.Add(Square); // no jumps between distant customer points
                 }
-                route.Add(HomeToWater[6]); // main street -> coast
-                route.Add(HomeToWater[7]); // physical beach
+                route.Add(HomeToWater[SquareWaypoint + 1]); // main street -> coast
+                route.Add(HomeToWater[SquareWaypoint + 2]); // physical beach
                 route.AddRange(BeachToDock.Skip(1)); // authored ledge -> pier
                 route.AddRange(BeachToDock.Reverse().Skip(1)); // walk back, not a scene teleport
-                route.Add(HomeToWater[6]);
-                route.AddRange(HomeToWater.Take(6).Reverse()); // square -> door -> room
+                route.Add(HomeToWater[SquareWaypoint + 1]);
+                route.AddRange(HomeToWater.Take(SquareWaypoint + 1).Reverse()); // square -> door -> room
                 route.Add(start);
 
                 Assert.AreEqual(PlayerZone.Town, zones.ResolveZone(ContinuousTownLayout.TownSquareCenter));

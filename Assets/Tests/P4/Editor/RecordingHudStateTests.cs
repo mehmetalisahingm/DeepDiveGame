@@ -26,6 +26,16 @@ public sealed class RecordingHudStateTests
         Assert.AreEqual(expected,RecordingNetworkBridge.CanReceiveRecordingResult(listening,diving,hasOwner,authority));
     }
 
+    [TestCase(true, true, "V  KAYDI DURDUR")]
+    [TestCase(true, false, "V  KAFA KAYDINI BASLAT")]
+    [TestCase(false, true, "R  KAYDI DURDUR")]
+    [TestCase(false, false, "R  KAYDI BASLAT")]
+    public void HudShowsTheActualKeyboardControlForTheSelectedCamera(bool headMounted, bool recording, string expected)
+    {
+        StringAssert.StartsWith(expected, RecordingHudControls.Hint(headMounted, recording));
+        if (headMounted) StringAssert.DoesNotContain("C  KAMERAYI KAPAT", RecordingHudControls.Hint(headMounted, recording));
+    }
+
     [Test] public void LostOwnerResetClearsTimerAndStatus()
     {
         Reply(1,RecordingCommand.Start,PlayerActionResult.Accepted,true);

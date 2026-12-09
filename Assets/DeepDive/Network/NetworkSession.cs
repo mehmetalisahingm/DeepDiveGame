@@ -11,6 +11,27 @@ using UnityEngine.SceneManagement;
 
 namespace DeepDive.Network
 {
+    // The first product campaign must not start on the strength of an
+    // approval reservation or a stale roster entry alone.
+    public static class CampaignStartNetworkRules
+    {
+        // NGO's connection callback precedes scene synchronization and authoritative
+        // spawn confirmation. All three stages must be clear before a scene transition.
+        public static bool HasPendingJoin(int approvals, int approvedPoses, int syncDeadlines) =>
+            approvals != 0 || approvedPoses != 0 || syncDeadlines != 0;
+
+        public static bool CanStart(IEnumerable<PlayerId> roster, int required, bool pendingJoin,
+            Func<PlayerId, bool> isSynchronizedLivePlayer)
+        {
+            if (pendingJoin || required != AdmissionPolicy.MaxPlayers ||
+                roster == null || isSynchronizedLivePlayer == null) return false;
+            var seen = new HashSet<PlayerId>();
+            foreach (var player in roster)
+                if (!seen.Add(player) || !isSynchronizedLivePlayer(player)) return false;
+            return seen.Count == required && seen.Contains(new PlayerId(NetworkManager.ServerClientId));
+        }
+    }
+
     [RequireComponent(typeof(NetworkManager), typeof(UnityTransport))]
     public sealed class NetworkSession : MonoBehaviour, INetworkSession
     {
@@ -22,7 +43,7 @@ namespace DeepDive.Network
         // P4-1 keeps the daily session in one world and uses its home spawn contract.
         // P4-2 retains authored fish across dives; older clients would leave despawned visuals active.
         // P4-6 adds the host-written, unpaid shelf selection to NetworkPlayer.
-        public const string Protocol = "DeepDive-P4-8";
+        public const string Protocol = "DeepDive-P4-11-Helm1";
         [SerializeField] private string offlineScene = "";
         private NetworkManager manager;
         private UnityTransport transport;
@@ -35,6 +56,7 @@ namespace DeepDive.Network
         // Connection approval alone is earlier than the first authoritative transform snapshot.
         private readonly Dictionary<ulong, Pose> approvedJoinPoses = new Dictionary<ulong, Pose>();
         private readonly HashSet<ulong> synchronizedJoiners = new HashSet<ulong>();
+        private readonly Dictionary<ulong, double> joinSyncDeadlines = new Dictionary<ulong, double>();
         private readonly List<ulong> expiredConnections = new List<ulong>();
         private bool joinAllowed;
         private bool manualLeave;
@@ -71,6 +93,24 @@ namespace DeepDive.Network
         public bool TryGetPlayerSpawnPose(ulong clientId, out Pose pose) =>
             TryGetSpawnPose(admission.SlotOf(clientId), out pose);
 
+        private bool HasPendingJoin => CampaignStartNetworkRules.HasPendingJoin(
+            pendingConnections.Count, approvedJoinPoses.Count, joinSyncDeadlines.Count);
+
+        public bool CanStartProductCampaign(IEnumerable<PlayerId> roster)
+        {
+            if (!IsHost || Status != ConnectionStatus.Connected || IsSceneLoading ||
+                manager.ConnectedClients.Count != AdmissionPolicy.MaxPlayers ||
+                admission.Count != AdmissionPolicy.MaxPlayers) return false;
+            return CampaignStartNetworkRules.CanStart(roster, AdmissionPolicy.MaxPlayers,
+                HasPendingJoin,
+                id => admission.SlotOf(id.Value) >= 0 &&
+                    manager.ConnectedClients.TryGetValue(id.Value, out var client) &&
+                    client.PlayerObject != null &&
+                    players.TryGetValue(id.Value, out var player) &&
+                    player != null && player.IsSpawned && player.IsServer &&
+                    player.OwnerClientId == id.Value && player.NetworkObject == client.PlayerObject);
+        }
+
         private void Awake()
         {
             manager = GetComponent<NetworkManager>();
@@ -94,7 +134,7 @@ namespace DeepDive.Network
         private bool Prepare(ConnectionStatus status)
         {
             if (Status != ConnectionStatus.Offline || returningOffline || manager.IsListening || manager.ShutdownInProgress) return false;
-            admission.Clear(); players.Clear(); pendingConnections.Clear(); approvedJoinPoses.Clear(); synchronizedJoiners.Clear(); completedLoads.Clear();
+            admission.Clear(); players.Clear(); pendingConnections.Clear(); approvedJoinPoses.Clear(); synchronizedJoiners.Clear(); joinSyncDeadlines.Clear(); completedLoads.Clear();
             LastError = ""; manualLeave = false; joinAllowed = true; IsSceneLoading = false; DiveActive = false;
             activeRequest = 0; activeScene = null;
             Status = status; connectDeadline = Time.realtimeSinceStartupAsDouble + 12;
@@ -162,6 +202,9 @@ namespace DeepDive.Network
                     response.Position = pose.position; response.Rotation = pose.rotation;
                     pendingConnections[request.ClientNetworkId] = Time.realtimeSinceStartupAsDouble + 15;
                     approvedJoinPoses[request.ClientNetworkId] = pose;
+                    // Approval/Connected precedes the authoritative scene sync.
+                    // Keep a separate deadline until the actual join pose is confirmed.
+                    joinSyncDeadlines[request.ClientNetworkId] = Time.realtimeSinceStartupAsDouble + 30d;
                     synchronizedJoiners.Remove(request.ClientNetworkId);
                 }
                 else
@@ -181,6 +224,7 @@ namespace DeepDive.Network
             if (id == manager.LocalClientId)
             {
                 approvedJoinPoses.Remove(id); // The local host never needs remote spawn confirmation.
+                joinSyncDeadlines.Remove(id);
                 Status = ConnectionStatus.Connected;
             }
             Debug.Log($"P1_CONNECTED id={id}");
@@ -189,7 +233,7 @@ namespace DeepDive.Network
 
         private void Disconnected(ulong id)
         {
-            admission.Release(id); pendingConnections.Remove(id); approvedJoinPoses.Remove(id); synchronizedJoiners.Remove(id); players.Remove(id);
+            admission.Release(id); pendingConnections.Remove(id); approvedJoinPoses.Remove(id); synchronizedJoiners.Remove(id); joinSyncDeadlines.Remove(id); players.Remove(id);
             if (!manager.IsServer && id == manager.LocalClientId && !manualLeave)
             {
                 LastError = string.IsNullOrEmpty(manager.DisconnectReason) ? "HostDisconnected" : manager.DisconnectReason;
@@ -218,7 +262,7 @@ namespace DeepDive.Network
         private void Stopped(bool wasHost)
         {
             UnsubscribeScenes();
-            admission.Clear(); pendingConnections.Clear(); approvedJoinPoses.Clear(); synchronizedJoiners.Clear(); players.Clear();
+            admission.Clear(); pendingConnections.Clear(); approvedJoinPoses.Clear(); synchronizedJoiners.Clear(); joinSyncDeadlines.Clear(); players.Clear();
             completedLoads.Clear(); activeRequest = 0; activeScene = null; IsSceneLoading = false; DiveActive = false;
             joinAllowed = false; Status = ConnectionStatus.Offline;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
@@ -264,7 +308,7 @@ namespace DeepDive.Network
             }
             if (IsSceneLoading) return activeRequest == requestId && activeScene == sceneName;
             if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName)) return Fail("InvalidScene");
-            if (pendingConnections.Count > 0) return Fail("PlayerConnecting");
+            if (HasPendingJoin) return Fail("PlayerConnecting");
             var previousJoinPolicy = joinAllowed;
             joinAllowed = false; IsSceneLoading = true; activeRequest = requestId; activeScene = sceneName;
             var progress = manager.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
@@ -330,7 +374,9 @@ namespace DeepDive.Network
             player.Teleport(pose); // Host only; clears stale input and synchronizes via NGO, not a test fixture.
             approvedJoinPoses.Remove(clientId);
             synchronizedJoiners.Remove(clientId);
+            joinSyncDeadlines.Remove(clientId);
             Debug.Log($"P207_JOIN_POSE_CONFIRMED client={clientId} networkObject={player.NetworkObjectId} before={before} approved={pose.position}");
+            Changed?.Invoke();
         }
 
         internal void Register(NetworkPlayer player)
@@ -350,8 +396,16 @@ namespace DeepDive.Network
             expiredConnections.Clear();
             foreach (var pair in pendingConnections)
                 if (Time.realtimeSinceStartupAsDouble > pair.Value) expiredConnections.Add(pair.Key);
+            foreach (var pair in joinSyncDeadlines)
+                if (Time.realtimeSinceStartupAsDouble > pair.Value && !expiredConnections.Contains(pair.Key))
+                    expiredConnections.Add(pair.Key);
             foreach (var id in expiredConnections)
-            { manager.DisconnectClient(id, "ConnectionTimeout"); pendingConnections.Remove(id); admission.Release(id); }
+            {
+                manager.DisconnectClient(id, "ConnectionTimeout");
+                // Also release if NGO has not yet delivered its disconnect callback.
+                pendingConnections.Remove(id); admission.Release(id); approvedJoinPoses.Remove(id);
+                synchronizedJoiners.Remove(id); joinSyncDeadlines.Remove(id);
+            }
         }
 
         private void OnDestroy()

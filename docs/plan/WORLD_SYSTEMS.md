@@ -47,6 +47,7 @@ Görevler oyuncuyu sırayla bilgilendirir; kıyı avını, serbest keşfi veya d
 
 - Başlangıçta ortak bir kıyı evi, dört yatak, ortak ekipman dolabı/depo, gün/iş panosu vardır. P4.2'de kullanılabilir PC/arşiv/kanal açılır. Evin ilk kullanımı satın alma istemez.
 - Oyuncular eve yürüyerek gelir; yatağa yatma, kalkma, PC'ye oturma ve depodan eşya alma arkadaşları tarafından görülür. Menü kısayolu fiziksel eve dönüş şartını atlamaz.
+- Ortak evin ön cephesinde iki duvar kanadı, pencereler ve ortada çift kanatlı bir giriş bulunur. Kapı içeriden ve dışarıdan yaklaşan oyunculara açılır ve son oyuncu geçtikten sonra kapanır.
 - Ortak para/ekipman/ev/kanal/tekne kampanyaya aittir; kişisel oksijen ve eldeki çanta oyuncudadır. Tekil eşya aynı anda iki çantada veya depoda olamaz.
 - Güvenli av kasabadaki depoya bırakılabilir. Balıkçıya satmak için seçilen av yeniden çantaya alınır; taşıma kapasitesi geçerlidir. İlk sürümde balığın gün geçince bozulması eklenmez.
 - Fotoğraf/trofe duvarı ansiklopedi, ilk yayın ve boss başarısıyla dolar. İki ev iyileştirmesi daha düzenli arşiv/sergi/depo görünümü verir; büyük oda inşa editörü kurulmaz.
@@ -122,7 +123,9 @@ Görüntü alıcısına hemen satmak ile daha yüksek ama gecikmeli kanal beklen
 
 Üçü de en fazla dört oyuncu taşır; daha büyük tekne daha çok insan slotu demek değildir. Satın alınanlar kampanyanın liman koleksiyonunda kalır; **aynı anda denizde bir aktif tekne** bulunur. Değişim yalnız bütün oyuncular güvenle dönmüşken yapılır; sandıktaki av/eşya tekil olarak devredilir veya liman deposuna bırakılır. Satın alma tekneyi iki kez oluşturmaz; eski sandal silinip borç kilidi yaratılmaz.
 
-P4.11'de rota üstünde otomatik yol yerine ön koltuktan elle sürüş, güvenli suda demirleme ve elle dönüş teslim edilir. Fiziksel dalga simülasyonu, tekne batırma/satın alma kaybı, yakıt borcu ve çok araçlı filo yönetimi ayrı kapsamdır. Canlı harita aktif boatId ve konumunu gösterir; limanda bekleyen tekneler aktif ikon olarak kopyalanmaz.
+P4.11'de rota üstünde otomatik yol yerine ön koltuktan elle sürüş, güvenli suda demirleme ve elle dönüş teslim edilir. Fiziksel dalga simülasyonu, tekne batırma/satın alma kaybı, yakıt borcu ve çok araçlı filo yönetimi ayrı kapsamdır. Canlı harita aktif boatId ve konumunu gösterir. Limanda bekleyen tekneler aktif ikon olarak kopyalanmaz.
+
+Kıyıda **B** ile binilir. Koltuk boşsa **U** ön dümeni alır. Sürücü **O** ile kalkar, **W/S** ile ileri/geri gider ve **A/D** ile yön verir. **N** dönüş moduna geçer. Oyuncu iskeleye elle yaklaşır, durur ve **L** ile yanaşır. **G** karaya indirir. **M** limanı, teknenin konumunu ve mevcut dalış noktalarını gösterir.
 
 ## Efsanevi canlı ve gerçek boss — P4.4
 

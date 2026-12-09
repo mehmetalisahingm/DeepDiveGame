@@ -60,6 +60,9 @@ namespace DeepDive.Composition
         private RecordingCameraHud cameraHud;
 
         public bool IsRecordingLocal => localRecording;
+        // Read-only host migration preflight. A live take must close before any
+        // completed recording ownership can be rebound to another connection.
+        public bool HasActiveRecording(PlayerId player) => activeTargetByPlayer.ContainsKey(player.Value);
         public string CurrentStatus => Time.unscaledTime < localStatusUntil ? localStatus : string.Empty;
         public float RecordingElapsedSeconds => localRecording
             ? (float)System.Math.Max(0, Time.unscaledTimeAsDouble - recordingStartedAt) : 0f;
@@ -182,7 +185,7 @@ namespace DeepDive.Composition
                 if (cameraHud == null) cameraHud = gameObject.AddComponent<RecordingCameraHud>();
                 cameraHud.Show(OwnerCamera(player), localRecording, RecordingElapsedSeconds,
                     headCameraMode ? HeadCameraEquipment.RecordingTier : player.CurrentCameraTier,
-                    Time.unscaledTime < localStatusUntil ? localStatus : string.Empty);
+                    Time.unscaledTime < localStatusUntil ? localStatus : string.Empty, headCameraMode);
             }
             else if (cameraHud != null) cameraHud.Hide();
         }

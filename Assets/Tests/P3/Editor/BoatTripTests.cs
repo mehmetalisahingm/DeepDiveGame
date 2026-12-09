@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DeepDive.Core.Contracts;
 using DeepDive.Trip;
+using DeepDive.Network;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -26,6 +27,52 @@ namespace DeepDive.P3.Tests
         private BoatRepairStatus repairStatus;
         private PlayerId alice, bob, carol, dave;
         private ulong nextRequestId;
+
+        [TestCase(true, true, true, false, false, true)]
+        [TestCase(false, true, true, false, false, false)]
+        [TestCase(true, false, true, false, false, false)]
+        [TestCase(true, true, false, false, false, false)]
+        [TestCase(true, true, true, true, false, false)]
+        [TestCase(true, true, true, false, true, false)]
+        public void ManualBoatKeyboardRequiresLiveCapturedGameplayInput(bool keyboard,
+            bool focused, bool captured, bool passive, bool busy, bool expected)
+        {
+            Assert.AreEqual(expected, ManualBoatInputRules.CanUseKeyboard(keyboard, focused, captured, passive, busy));
+            Assert.AreEqual(expected ? 1f : 0f, ManualBoatInputRules.Axis(expected, true, false));
+            Assert.AreEqual(expected ? -1f : 0f, ManualBoatInputRules.Axis(expected, false, true));
+            Assert.AreEqual(0f, ManualBoatInputRules.Axis(expected, true, true));
+        }
+
+        [Test]
+        public void PassengerPresentationUsesHostSpeedAndHullAndStopsAtRest()
+        {
+            Assert.IsTrue(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Rowboat, BoatTripPhase.Outbound, true, Vector3.forward * 2.5f, out var row));
+            Assert.IsTrue(BoatPassengerPresentationRules.TryProfile(BoatHullKind.ResearchVessel, BoatTripPhase.Inbound, true, -Vector3.forward * 6f, out var research));
+            Assert.AreEqual(1f, row.x);
+            Assert.AreEqual(1f, research.x);
+            Assert.Greater(row.y, research.y);
+            Assert.Greater(row.z, research.z);
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Docked, true, Vector3.forward, out _));
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Anchored, true, Vector3.forward, out _));
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Outbound, false, Vector3.forward, out _));
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Outbound, true, Vector3.zero, out _));
+            Assert.IsFalse(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Motorboat, BoatTripPhase.Outbound, true, new Vector3(float.NaN,0,0), out _));
+        }
+
+        [Test]
+        public void PassengerCameraIsBoundedAndWindAndTurningAffectIt()
+        {
+            Assert.IsTrue(BoatPassengerPresentationRules.TryProfile(BoatHullKind.Rowboat, BoatTripPhase.Outbound, true, Vector3.forward * 3f, out var profile));
+            for (var i = 0; i < 200; i++)
+            {
+                var offset = BoatPassengerPresentationRules.CameraOffset(profile, i * .05f, 100f, true);
+                Assert.That(offset.x, Is.InRange(-.8f, .8f));
+                Assert.That(offset.y, Is.InRange(-1.5f, 1.5f));
+            }
+            Assert.Greater(BoatPassengerPresentationRules.CameraOffset(profile, 0f, 75f, false).y,
+                BoatPassengerPresentationRules.CameraOffset(profile, 0f, -75f, false).y);
+            Assert.AreEqual(Vector2.zero, BoatPassengerPresentationRules.CameraOffset(Vector3.zero, 1f, 75f, true));
+        }
 
         [SetUp]
         public void SetUp()
@@ -164,6 +211,33 @@ namespace DeepDive.P3.Tests
         }
 
         [Test]
+        public void ManualHelmRejectsDockedAndAnchoredInputAndRequiresFreshVoyageRevision()
+        {
+            Assert.IsTrue(trip.EnableManualTrips(_ => true));
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat2).Accepted);
+            var dockedRevision = trip.State.Revision;
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, dockedRevision, 1, 1f, 0f, 10d));
+            Assert.IsFalse(trip.TryReadHelmInput(10d, out _, out _));
+
+            Assert.IsTrue(trip.TryManualDeparture(alice, NextId()).Accepted);
+            var outboundRevision = trip.State.Revision;
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, dockedRevision, 2, 1f, 0f, 10.1d));
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, outboundRevision, 2, 1f, 0f, 10.1d));
+            Assert.IsTrue(trip.TryReadHelmInput(10.2d, out _, out _));
+
+            Assert.IsTrue(trip.TryManualAnchor(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryReadHelmInput(10.3d, out _, out _));
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, trip.State.Revision, 3, 1f, 0f, 10.3d));
+            Assert.IsTrue(trip.TryManualReturn(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryReadHelmInput(10.4d, out _, out _));
+            Assert.IsTrue(trip.TrySubmitHelmInput(alice, trip.State.Revision, 4, 1f, 0f, 10.4d));
+
+            Assert.IsTrue(trip.TryManualDock(alice, NextId()).Accepted);
+            Assert.IsFalse(trip.TryReadHelmInput(10.5d, out _, out _));
+            Assert.IsFalse(trip.TrySubmitHelmInput(alice, trip.State.Revision, 5, 1f, 0f, 10.5d));
+        }
+
+        [Test]
         public void ManualTripRequiresPhysicalClearanceAndOnlyTheHelmDriver()
         {
             var safe = false;
@@ -247,6 +321,27 @@ namespace DeepDive.P3.Tests
             Assert.IsTrue(trip.TryManualAnchor(alice, NextId()).Accepted);
             Assert.IsTrue(trip.TryManualReturn(alice, NextId()).Accepted);
             Assert.IsTrue(trip.TryManualDock(alice, NextId()).Accepted);
+        }
+
+        [Test]
+        public void ManualHelmSeatCanBeClaimedAtRestAfterDriverDisconnect()
+        {
+            var stopped = true;
+            Assert.IsTrue(trip.EnableManualTrips(_ => stopped));
+            Assert.IsTrue(Board(alice, BoatTripIds.Seat0).Accepted);
+            Assert.IsTrue(trip.TryClaimManualHelm(alice, NextId()).Accepted);
+            Assert.IsTrue(Board(bob, BoatTripIds.Seat3).Accepted);
+            Assert.IsFalse(trip.TryClaimManualHelm(bob, NextId()).Accepted);
+            Assert.IsTrue(trip.TryManualDeparture(alice, NextId()).Accepted);
+            roster.Disconnect(alice);
+            trip.HandlePlayerDisconnected(alice);
+            stopped = false;
+            Assert.IsFalse(trip.TryClaimManualHelm(bob, NextId()).Accepted);
+            stopped = true;
+            Assert.IsTrue(trip.TryClaimManualHelm(bob, NextId()).Accepted);
+            Assert.IsTrue(trip.TryGetHelmDriver(out var driver));
+            Assert.AreEqual(bob, driver);
+            Assert.AreEqual(1, trip.State.Seats.Count);
         }
 
         [Test]

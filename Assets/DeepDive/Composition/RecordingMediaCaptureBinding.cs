@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using DeepDive.Core.Contracts;
+using DeepDive.Economy;
 using DeepDive.Media;
 using DeepDive.Network;
 using DeepDive.Session;
@@ -129,6 +130,83 @@ namespace DeepDive.Composition
                 foreach (var result in new List<RecordingResult>(waiting.Values)) TrySubmit(result);
             }
             PruneSettledFootage();
+        }
+
+        // Host-only narrow pre-settlement migration. Active recordings and archived
+        // commercial rights are deliberately excluded, not guessed or duplicated.
+        // Invoke only with authenticated, isolated identities and the same live dive.
+        // Composition entry point for the isolated reconnect transaction.
+        // Neither this method nor its helpers admit a network connection.
+        public bool TryRebindDisconnectedDiverState(string diveId, PlayerId previous, PlayerId replacement)
+        {
+            var economy = GetComponent<EconomyManager>();
+            var bridge = GetComponent<RecordingNetworkBridge>();
+            if (economy == null || bridge == null || bridge.HasActiveRecording(previous) ||
+                bridge.HasActiveRecording(replacement)) return false;
+            return TryRebindCompletedFootage(diveId, previous, replacement,
+                () => economy.TryRebindDisconnectedPlayer(previous, replacement));
+        }
+
+        public bool TryRebindCompletedFootage(string diveId, PlayerId previous, PlayerId replacement) =>
+            TryRebindCompletedFootage(diveId, previous, replacement, () => true);
+
+        private bool TryRebindCompletedFootage(string diveId, PlayerId previous, PlayerId replacement,
+            Func<bool> commitCompanionState)
+        {
+            if (adapter == null || manager == null || !adapter.IsAuthority || !manager.IsServer ||
+                adapter.Session.State.Phase != SessionPhase.Dive || adapter.Session.State.DiveId != diveId ||
+                adapter.Session.Roster.ContainsKey(previous) || adapter.Session.Roster.ContainsKey(replacement) ||
+                previous.Equals(replacement) || DayLock.IsLocked || commitCompanionState == null ||
+                active.ContainsKey(previous.Value) || active.ContainsKey(replacement.Value)) return false;
+            if (observed == null || observed.Director == null || !observed.IsActive) return false;
+            if (exploration == null) exploration = GetComponent<ExplorationNetworkBinding>();
+            if (exploration == null) return false;
+            foreach (var result in waiting.Values)
+                if (result.PlayerId.Equals(previous) || result.PlayerId.Equals(replacement)) return false;
+
+            var oldPrefix = Key(diveId, previous, "");
+            var newPrefix = Key(diveId, replacement, "");
+            var moves = new List<(string Old, string New)>();
+            foreach (var pair in pending)
+            {
+                if (pair.Value.DiveId != diveId) continue;
+                if (pair.Key.StartsWith(newPrefix, StringComparison.Ordinal)) return false;
+                if (pair.Key.StartsWith(oldPrefix, StringComparison.Ordinal))
+                    moves.Add((pair.Key, newPrefix + pair.Key.Substring(oldPrefix.Length)));
+            }
+
+            return observed.Director.TryRebindUnsettledTakes(diveId, previous, replacement, () =>
+            {
+                // All collision checks precede mutation. No file writes or new
+                // recording IDs: move existing frame references, not copies.
+                if (!exploration.TryRebindRecordingPositions(diveId, previous, replacement)) return false;
+                foreach (var move in moves)
+                {
+                    var media = pending[move.Old];
+                    pending.Remove(move.Old);
+                    pending.Add(move.New, media);
+                }
+                // A false persistence result restores the original media keys
+                // and original observation context before the ledger can move.
+                // This callback is synchronous; neither identity is exposed to
+                // gameplay during the operation.
+                var committed = false;
+                try { committed = commitCompanionState(); return committed; }
+                finally
+                {
+                    if (!committed)
+                    {
+                        foreach (var move in moves)
+                        {
+                            var media = pending[move.New];
+                            pending.Remove(move.New);
+                            pending.Add(move.Old, media);
+                        }
+                        if (!exploration.TryRebindRecordingPositions(diveId, replacement, previous))
+                            Debug.LogError("Reconnect recording context rollback failed");
+                    }
+                }
+            });
         }
 
         private void PruneSettledFootage()

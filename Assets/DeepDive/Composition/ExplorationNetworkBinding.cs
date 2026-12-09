@@ -165,6 +165,28 @@ namespace DeepDive.Composition
             recording = null;
         }
 
+        // Used by the host's completed-footage migration before settlement.
+        // Retain the original recording location rather than substituting the
+        // reconnect spawn point (which would falsify the discovery context).
+        public bool TryRebindRecordingPositions(string diveId, PlayerId previous, PlayerId replacement)
+        {
+            if (!IsHostAuthority() || string.IsNullOrWhiteSpace(diveId) || previous.Equals(replacement)) return false;
+            var moving = new List<(string DiveId, ulong Player, string Subject)>();
+            foreach (var key in recordingPositions.Keys)
+            {
+                if (!string.Equals(key.DiveId, diveId, StringComparison.Ordinal)) continue;
+                if (key.Player == replacement.Value) return false;
+                if (key.Player == previous.Value) moving.Add(key);
+            }
+            foreach (var key in moving)
+            {
+                var position = recordingPositions[key];
+                recordingPositions.Remove(key);
+                recordingPositions.Add((key.DiveId, replacement.Value, key.Subject), position);
+            }
+            return true;
+        }
+
         private void RecordingTakeRegistered(RecordingTake take)
         {
             if (!IsHostAuthority()) return;

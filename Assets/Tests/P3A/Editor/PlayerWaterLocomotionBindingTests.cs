@@ -8,6 +8,42 @@ namespace DeepDive.Tests.P3A
 {
     public sealed class PlayerWaterLocomotionBindingTests
     {
+        [Test]
+        public void ManualAnchorRespectsFleetDepthAccess()
+        {
+            Assert.IsTrue(BoatNavigationClearance.TryResolveAnchorRoute(BoatHullKind.Rowboat, 8f, out _));
+            Assert.IsFalse(BoatNavigationClearance.TryResolveAnchorRoute(BoatHullKind.Rowboat, 8.1f, out _));
+            Assert.IsTrue(BoatNavigationClearance.TryResolveAnchorRoute(BoatHullKind.Motorboat, 19f, out _));
+            Assert.IsFalse(BoatNavigationClearance.TryResolveAnchorRoute(BoatHullKind.Motorboat, 20f, out _));
+            Assert.IsTrue(BoatNavigationClearance.TryResolveAnchorRoute(BoatHullKind.ResearchVessel, 20f, out _));
+            Assert.IsFalse(BoatNavigationClearance.TryResolveAnchorRoute(BoatHullKind.ResearchVessel, 36f, out _));
+            Assert.IsFalse(BoatNavigationClearance.TryResolveAnchorRoute(BoatHullKind.Rowboat, .2f, out _));
+        }
+
+        [Test]
+        public void ManualAnchorNeedsRealSolidBottomAndIgnoresTriggers()
+        {
+            var surface = new Vector3(1000f, 1000f, 1000f);
+            var bottom = new GameObject("ManualAnchorBottomTest");
+            try
+            {
+                bottom.transform.position = surface - Vector3.up * 4f;
+                var collider = bottom.AddComponent<BoxCollider>();
+                Physics.SyncTransforms();
+                var clearance = new BoatNavigationClearance();
+                Assert.IsTrue(clearance.TryFindAnchorBottom(surface, out var point));
+                Assert.AreEqual(surface.y - 3.5f, point.y, .001f);
+                collider.isTrigger = true;
+                Physics.SyncTransforms();
+                Assert.IsFalse(clearance.TryFindAnchorBottom(surface, out _));
+            }
+            finally
+            {
+                Object.DestroyImmediate(bottom);
+                Physics.SyncTransforms();
+            }
+        }
+
         [TestCase(BoatHullKind.Rowboat)]
         [TestCase(BoatHullKind.Motorboat)]
         [TestCase(BoatHullKind.ResearchVessel)]

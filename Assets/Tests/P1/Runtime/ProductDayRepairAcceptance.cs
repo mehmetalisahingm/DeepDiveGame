@@ -162,6 +162,16 @@ namespace DeepDive.P1.Lab
                 stand.y = ContinuousTownLayout.WalkSurfaceY;
                 if (route == null) SetRoute(new[] { P(RepairRaceLane(report.slot), -24), P(RepairRaceLane(report.slot), -16), P(stand.x, -16), stand });
                 if (!Follow()) return false;
+                // QA artifact 15843886122: both contenders reported the final
+                // waypoint consumed, but subsequent capsule displacement left
+                // them outside the host's unchanged 0.4 m race-start radius.
+                // Revalidate actual position every tick, including after arrival.
+                if (Vector3.Distance(local.transform.position, stand) >= .28f)
+                {
+                    aimAt = 0;
+                    MoveToward(StoreAware(Around(stand)));
+                    return false;
+                }
                 Aim(source.transform.position);
                 if (repairPhase == 1 && !raceSent && Settled())
                 { raceSent = true; local.SubmitPickupLocal(); }
@@ -196,7 +206,13 @@ namespace DeepDive.P1.Lab
                 return true;
             }
             var park = P(10 + report.slot * 1.2f, -23);
-            if (route == null) SetRoute(new[] { P(RepairRaceLane(report.slot), -24), park });
+            // The observer in launch slot 3 stopped against the equipment-store
+            // east wall at (-6.01,-24). It does not need to enter the race lane;
+            // clear the front of the store along the open north street first.
+            if (route == null)
+                SetRoute(report.slot == 3 && repairPhase <= 1
+                    ? new[] { P(RepairRaceLane(3), -16f), P(0f, -16f), P(8f, -16f), park }
+                    : new[] { P(RepairRaceLane(report.slot), -24), park });
             Follow(); return false;
         }
     }
