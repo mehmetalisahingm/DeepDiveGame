@@ -99,7 +99,8 @@ namespace DeepDive.P1.Lab
             var right = 0.4f + (report.slot / 2) * 0.5f;
             // Out of the house by its side corridors (even slots west, odd slots east), clear of the beds.
             var corridor = report.slot % 2 == 0 ? -4.7f : 4.7f;
-            var points = new List<Vector3> { H(corridor, -2f), H(corridor, 5f) };
+            // #400's entrance: through the inside landing, square to the doorway, never diagonally past the facade wings.
+            var points = new List<Vector3> { H(corridor, -2f), H(corridor, 5f), HomeEntrance.InsideLanding };
             townLineFirst = points.Count;
             for (var i = 0; i < raw.Count; i++)
             {
@@ -126,7 +127,7 @@ namespace DeepDive.P1.Lab
             townLineLast = points.Count - 1;
             // Back in by the same corridor to this slot's own spawn point, so nobody waits on another's spot.
             var spawn = ContinuousTownLayout.HomeRig.SpawnLocal[report.slot];
-            points.Add(H(corridor, 5f)); points.Add(H(corridor, spawn.z)); points.Add(ContinuousTownLayout.HomeRig.Spawn(report.slot));
+            points.Add(HomeEntrance.InsideLanding); points.Add(H(corridor, 5f)); points.Add(H(corridor, spawn.z)); points.Add(ContinuousTownLayout.HomeRig.Spawn(report.slot));
             route = points; waypoint = 0;
             report.townLineFrames.Add($"start slot={report.slot} forward={forward} night={SharedDaylight.Night():0.00} points={points.Count}");
         }

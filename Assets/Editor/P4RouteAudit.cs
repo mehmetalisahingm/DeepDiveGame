@@ -375,7 +375,7 @@ namespace DeepDive.Editor
             f.AddRange(ContinuousTownLayout.PedestrianLine.Outbound.Skip(1).Select(XZ));
             yield return Drive(ctx, "f", "#354 town line out: home -> east court -> store street -> store -> west terrace -> pier", f, false);
             var g = ContinuousTownLayout.PedestrianLine.Return.Select(XZ).ToList();
-            g.AddRange(new[] { Corridor(-1f, bedNorth), Corridor(-1f, A(WorldAnchorIds.HomeSpawn(0)).y), A(WorldAnchorIds.HomeSpawn(0)) });
+            g.AddRange(new[] { inside, Corridor(-1f, inside.y), Corridor(-1f, A(WorldAnchorIds.HomeSpawn(0)).y), A(WorldAnchorIds.HomeSpawn(0)) });
             yield return Drive(ctx, "g", "#354 town line home: pier -> fish -> recording -> home", g, false);
         }
 
