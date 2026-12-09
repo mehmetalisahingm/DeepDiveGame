@@ -57,11 +57,11 @@ namespace DeepDive.EditorTools
                 Lamp(props, "LampEastStall", new Vector2(7.2f, -27.0f), 180f);
                 Lamp(props, "LampWestStall", new Vector2(-5.2f, -33.0f), 0f);
                 Lamp(props, "LampEastFar", new Vector2(11.9f, -26.5f), 180f);
-                Lamp(props, "LampApproachEast", new Vector2(1.7f, -40.0f), 180f);
-                Lamp(props, "LampApproachWest", new Vector2(-1.7f, -39.2f), 0f);
+                Lamp(props, "LampApproachEast", new Vector2(2.1f, -40.3f), 180f);
+                Lamp(props, "LampApproachWest", new Vector2(-2.5f, -39.6f), 0f);
                 Bunting(props, new Vector3(-3.7f, G + 3.1f, -18.1f), new Vector3(2.9f, G + 3.1f, -17.5f));
                 Bunting(props, new Vector3(-3.9f, G + 3.1f, -23.8f), new Vector3(3.9f, G + 3.1f, -23.8f));
-                Bunting(props, new Vector3(-1.7f, G + 3.1f, -39.2f), new Vector3(1.7f, G + 3.1f, -40.0f));
+                Bunting(props, new Vector3(-2.5f, G + 3.1f, -39.6f), new Vector3(2.1f, G + 3.1f, -40.3f));
 
                 Palm(props, "shore-palm-1", new Vector2(10.4f, -17.1f), 20f);
                 Shore(props, "shore-palm-2", new Vector2(-11.7f, -17.1f), 140f, 0.7f);   // smaller: a full palm's fronds reach route b at this corner
