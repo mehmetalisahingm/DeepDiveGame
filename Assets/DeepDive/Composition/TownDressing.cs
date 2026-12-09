@@ -12,6 +12,7 @@ namespace DeepDive.Composition
         public const string Resource = "CityKit/TownDressing";
         public const string Name = "TownDressing";
         public const string ArchitectureName = "VillageArchitecture";
+        public const string FrontsName = "StreetFronts";
         public const string FenceMaterial = "CityKit/Materials/Home_FencePlanks";
         public const string MissingCode = "P171_TOWN_DRESSING_MISSING";
 
@@ -44,6 +45,13 @@ namespace DeepDive.Composition
                     var fishAwning = village.transform.Find("FishMarketAwning");
                     if (fishAwning != null) fishAwning.gameObject.SetActive(false);
                 }
+            }
+            // #358: window-lit side walls, blade signs and roof lines of the trade street (baked in world coordinates, collider-free)
+            var fronts = Resources.Load<GameObject>("CityKit/" + FrontsName);
+            if (fronts != null)
+            {
+                var frontsInstance = Object.Instantiate(fronts, dressing.transform, false);
+                frontsInstance.name = FrontsName;
             }
             return dressing;
         }
