@@ -72,5 +72,31 @@
    5
   ],
   "sold": 5
+ },
+ "1p-perf-before": {
+  "passed": true,
+  "caught": [
+   "sea_bass oxygen=118 at=(-4.74, 3.63, 6.60) shallow grams=936 t=12,8",
+   "tuna oxygen=112 at=(-1.25, 2.86, 9.45) shallow grams=2330 t=18,5",
+   "red_snapper oxygen=99 at=(2.39, -2.66, 29.29) reef grams=2199 t=31,9",
+   "grouper oxygen=85 at=(-9.26, -3.39, 27.05) reef grams=2909 t=45,5",
+   "lanternfish oxygen=61 at=(-8.78, -18.14, 57.77) deep grams=715 t=69,5"
+  ],
+  "returned": [
+   "returned oxygen=34 at=(-7.61, 5.59, -4.52) shore grams=0 t=99,1"
+  ]
+ },
+ "1p-perf-after": {
+  "passed": true,
+  "caught": [
+   "sea_bass oxygen=118 at=(-3.21, 2.74, 3.92) shallow grams=2198 t=11,1",
+   "tuna oxygen=114 at=(-2.71, 4.20, 6.82) shallow grams=1144 t=15,2",
+   "red_snapper oxygen=96 at=(6.28, -2.80, 30.48) reef grams=1027 t=33,0",
+   "grouper oxygen=79 at=(-9.02, -4.50, 32.69) reef grams=2240 t=49,5",
+   "lanternfish oxygen=57 at=(-8.06, -19.37, 58.27) deep grams=842 t=71,7"
+  ],
+  "returned": [
+   "returned oxygen=30 at=(-7.60, 5.59, -4.52) shore grams=0 t=101,9"
+  ]
  }
 }
