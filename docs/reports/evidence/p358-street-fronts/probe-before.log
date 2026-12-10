@@ -1,0 +1,3 @@
+renderers=2245 developmentVisuals=4 store=True house=True
+overview_frames=300 mean_ms=1,90 p95_ms=2,26 max_ms=6,14
+gpu=NVIDIA GeForce RTX 4050 Laptop GPU api=Direct3D11 quality=Ultra
