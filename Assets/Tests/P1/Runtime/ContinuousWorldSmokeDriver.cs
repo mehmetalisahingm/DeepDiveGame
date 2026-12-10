@@ -33,7 +33,13 @@ namespace DeepDive.P1.Lab
             public int anchorSites, anchorDives, anchorReboards;
             public bool anchorRejectSeen, anchorLanded;
             public float anchorMaxDrift, anchorDeepest;
-            public List<string> anchorLog = new List<string>();
+            public List<string> anchorLog = new List<string>(), anchorHuntLog = new List<string>();
+            public bool anchorCaught, anchorPaidOnce;
+            public int anchorCatchItems, anchorSaleAmount;
+            public string anchorSaleReason;
+            // The host's sold captures and balance when the run ends, and the same read back by a fresh host (-p361-anchor-reload).
+            public List<string> anchorSoldIds = new List<string>();
+            public int anchorBalance = -1;
             public int players, worldLoads, completedStep, firstDay, morningDay;
             // #326: which pier-end stop this player took (0/1 far row, 2/3 near row), when it got there and how.
             public int dockIndex = -1;
@@ -201,6 +207,13 @@ namespace DeepDive.P1.Lab
                 }
                 firstDay = sync.DayNumber.Value;
                 report.firstDay = firstDay;
+                if (Arg("-p361-anchor-reload") == "1")
+                {
+                    // #361: the reopened campaign keeps the sale: the same sold capture ids and the same balance.
+                    RecordAnchorEconomy();
+                    report.reloadClean = true;
+                    Finish(); return;
+                }
                 if (int.TryParse(Arg("-p46-world-reload-day"), out var reloadDay))
                 {
                     var summary = adapter.GetComponent<DayNetworkBinding>().Engine.LastSummary;
@@ -249,6 +262,8 @@ namespace DeepDive.P1.Lab
                 case 2:
                     Stop();
                     if (adapter.IsAuthority && AllAt(2) && state.Phase == SessionPhase.Prep) adapter.AdvancePhase();
+                    // #361: the anchor-dive mode closes the dive itself once everyone is safely back, then sells ashore.
+                    if (anchorDive && state.Phase == SessionPhase.Return) { AnchorDiveTick(); break; }
                     if (state.Phase == SessionPhase.Dive)
                     {
                         if (anchorDive) { AnchorDiveTick(); break; }
@@ -883,6 +898,9 @@ namespace DeepDive.P1.Lab
             report.passed = step == 9 && report.players == expected && report.worldLoads == 1 && report.homeSpawn &&
                 report.shopOpened && report.dockReached && report.swam && report.pcOpened && report.slept && report.morningHome &&
                 report.distance > 120f && report.errors.Count == 0;
+            if (anchorDive && slot == 0) RecordAnchorEconomy();   // the host, after its room has closed
+            if (Arg("-p361-anchor-reload") == "1")
+                report.passed = report.reloadClean && report.homeSpawn && report.players == 1 && report.worldLoads == 1 && report.errors.Count == 0;
             if (Arg("-p46-world-reload-day").Length > 0)
                 report.passed = report.reloadClean && report.homeSpawn && report.players == 1 && report.worldLoads == 1 && report.errors.Count == 0;
             if (manualHelm)
@@ -894,7 +912,8 @@ namespace DeepDive.P1.Lab
                 report.passed = step == 9 && report.players == expected && report.worldLoads == 1 && report.homeSpawn &&
                     report.dockReached && report.manualBoat && report.anchorSites == AnchorSites.Length &&
                     report.anchorDives == AnchorSites.Length && report.anchorReboards == AnchorSites.Length &&
-                    report.anchorMaxDrift <= AnchorDriftLimit && report.anchorLanded && report.errors.Count == 0;
+                    report.anchorMaxDrift <= AnchorDriftLimit && report.anchorLanded && report.errors.Count == 0 &&
+                    (slot != AnchorHunter || (report.anchorCaught && report.anchorPaidOnce));
             if (helmDisconnect)
                 report.passed = report.players == expected && report.worldLoads == 1 && report.homeSpawn && report.dockReached &&
                     report.manualBoat && report.helmAboard && report.errors.Count == 0 &&

@@ -65,7 +65,25 @@ try {
     if ($AnchorDive) {
         $anchorReports = @($worldProcesses | ForEach-Object { Get-Content -LiteralPath $_.Report -Raw | ConvertFrom-Json })
         if (@($anchorReports | Where-Object anchorRejectSeen).Count -lt 1) { throw 'The helm was not refused while a diver was still outside.' }
-        Write-Output ('Anchor dive PASS: sites=' + $anchorReports[0].anchorSites + ' maxDrift=' + (($anchorReports | ForEach-Object anchorMaxDrift | Measure-Object -Maximum).Maximum))
+        if (@($anchorReports | Where-Object { $_.anchorCaught -and $_.anchorPaidOnce }).Count -ne 1) { throw 'Expected one diver with a real catch at anchor, sold ashore and paid once.' }
+        # The reopened campaign keeps the same sale: a fresh host restores it and reads the same sold captures and balance.
+        $anchorHost = $anchorReports[0]
+        $anchorReloadReport = Join-Path $worldRun 'anchor-reload.json'
+        Copy-Item -LiteralPath (Join-Path $worldRun 'player0.json.campaign.json') -Destination ($anchorReloadReport + '.campaign.json')
+        $anchorReloadArgs = @('-batchmode') + $(if ($worldIsWindows -and -not $Render) { @('-nographics') } else { @('-screen-width', '320', '-screen-height', '200', '-screen-fullscreen', '0') }) +
+            @('-p46-world-role', 'host', '-p46-world-count', 1, '-p46-world-slot', 0, '-p46-world-port', ($Port + 2), '-p361-anchor-reload', 1, '-p46-mute', 1,
+              '-p1-report', ('"{0}"' -f $anchorReloadReport), '-logFile', ('"{0}"' -f (Join-Path $worldRun 'anchor-reload.log')))
+        if ($worldIsWindows) { $anchorReload = Start-Process -FilePath $worldBuild -ArgumentList $anchorReloadArgs -WindowStyle Hidden -PassThru }
+        else { $anchorReload = Start-Process -FilePath $worldBuild -ArgumentList $anchorReloadArgs -PassThru }
+        if (-not $anchorReload.WaitForExit(60000)) { Stop-Process -Id $anchorReload.Id -Force; throw 'Anchor reload process timed out.' }
+        $anchorReopened = Get-Content -LiteralPath $anchorReloadReport -Raw | ConvertFrom-Json
+        if (-not $anchorReopened.passed) { throw ('Anchor reload failed: ' + ($anchorReopened.errors -join '; ')) }
+        if (($anchorReopened.anchorSoldIds -join ',') -ne ($anchorHost.anchorSoldIds -join ',') -or $anchorReopened.anchorBalance -ne $anchorHost.anchorBalance) {
+            throw ("Reopened campaign differs: sold=" + ($anchorReopened.anchorSoldIds -join ',') + " balance=" + $anchorReopened.anchorBalance +
+                   " vs run sold=" + ($anchorHost.anchorSoldIds -join ',') + " balance=" + $anchorHost.anchorBalance)
+        }
+        Write-Output ('Anchor dive PASS: sites=' + $anchorHost.anchorSites + ' maxDrift=' + (($anchorReports | ForEach-Object anchorMaxDrift | Measure-Object -Maximum).Maximum) +
+            ' sold=' + $anchorHost.anchorSoldIds.Count + ' balance=' + $anchorHost.anchorBalance + ' reopened: same sale and balance')
         return
     }
     if ($ManualHelm) {
