@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using DeepDive.Composition;
 using DeepDive.Core.Contracts;
@@ -159,7 +160,7 @@ namespace DeepDive.P1.Lab
             if (!adAnchorPoseSet)
             {
                 adAnchorPose = pose; adAnchorPoseSet = true;
-                if (adStage == 0) { report.anchorSites++; adStage = 1; adOut = adHeldDeep = adRejectTried = adSawEmpty = adHelmTried = false; adBoardTries = 0; Log($"anchored site {adSite} at {pose:F2} rope={trip.ManualAnchorDeployed.Value}"); }
+                if (adStage == 0) { AnchorShot($"anchored-site{adSite}"); report.anchorSites++; adStage = 1; adOut = adHeldDeep = adRejectTried = adSawEmpty = adHelmTried = false; adBoardTries = 0; Log($"anchored site {adSite} at {pose:F2} rope={trip.ManualAnchorDeployed.Value}"); }
             }
             report.anchorMaxDrift = Mathf.Max(report.anchorMaxDrift, Vector3.Distance(pose, adAnchorPose));
             if (trip.SeatedCount.Value == 0) adSawEmpty = true;
@@ -180,6 +181,7 @@ namespace DeepDive.P1.Lab
                 {
                     // The hunter dives for a real fish near the anchored boat instead of a plain dive.
                     if (!HuntNearAnchor(pose)) return;
+                    AnchorShot("catch");
                     adHuntDone = true; adHeldDeep = true; report.anchorDives++;
                     Log($"dived and hunted site {adSite}: caught={report.anchorCaught} bag={local.GetComponent<InventoryPlayerSync>().BagItemCount.Value}");
                 }
@@ -188,7 +190,8 @@ namespace DeepDive.P1.Lab
                     if (!SwimToward(spot, .6f)) return;
                     if (adDeepSince <= 0f) adDeepSince = Time.realtimeSinceStartup;
                     report.anchorDeepest = Mathf.Max(report.anchorDeepest, pose.y - local.transform.position.y);
-                    if (Time.realtimeSinceStartup - adDeepSince < 2f + adLateUntil) { Stop(); return; }
+                    if (Time.realtimeSinceStartup - adDeepSince < 2f + adLateUntil) { Aim(pose + Vector3.up * .3f); return; }
+                    AnchorShot($"under-site{adSite}");
                     adHeldDeep = true; report.anchorDives++;
                     Log($"dived site {adSite} at {local.transform.position:F2} depth={pose.y - local.transform.position.y:F2}");
                 }
@@ -209,6 +212,7 @@ namespace DeepDive.P1.Lab
                     return;
                 }
                 report.anchorReboards++; adStage = 2;
+                AnchorShot($"aboard-site{adSite}");
                 Log($"aboard again site {adSite} seat={trip.MySeatId.Value}");
                 return;
             }
@@ -336,9 +340,28 @@ namespace DeepDive.P1.Lab
             if (economy.LastServiceRequestId.Value == adSaleRequest) return false;   // the second answer has not arrived yet
             report.anchorPaidOnce = adPaid > 0 &&
                 economy.SharedBalance.Value - adBalanceBefore == adPaid && !economy.LastServiceAccepted.Value;
+            AnchorShot("sold");
             Log($"sold: +{adPaid} once={report.anchorPaidOnce} balance={economy.SharedBalance.Value} last={economy.LastServiceReason.Value}");
             adSold = true;
             return true;
+        }
+
+        // A frame from this player's own camera (rendered runs only, -Render): <report>.anchor-<name>.png.
+        private void AnchorShot(string name)
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+            var camera = local.GetComponentInChildren<Camera>(true);
+            if (camera == null) return;
+            var previous = camera.targetTexture; var active = RenderTexture.active;
+            var target = new RenderTexture(1280, 720, 24); var pixels = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            try
+            {
+                target.Create(); camera.targetTexture = target;
+                UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
+                RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); pixels.Apply();
+                File.WriteAllBytes(output + ".anchor-" + name + ".png", pixels.EncodeToPNG());
+            }
+            finally { camera.targetTexture = previous; RenderTexture.active = active; target.Release(); Destroy(target); Destroy(pixels); }
         }
 
         private void RecordAnchorEconomy()
