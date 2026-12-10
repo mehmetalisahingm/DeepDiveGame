@@ -33,7 +33,8 @@ namespace DeepDive.P1.Lab
         private readonly HashSet<string> closeUpTaken = new HashSet<string>();
         private bool habitatStageExtended;
         private int habitatIndex;
-        private float nextHabitatSample;
+        private float nextHabitatSample, habitatStartedAt;
+        private bool habitatReturnNoted;
 
         // True when this player has finished the habitats and is back at the shore.
         private bool HabitatTick()
@@ -41,6 +42,7 @@ namespace DeepDive.P1.Lab
             if (!habitatStageExtended)
             {
                 habitatStageExtended = true;
+                habitatStartedAt = Time.realtimeSinceStartup;   // #355: catch times are measured from here
                 stageDeadline = Time.realtimeSinceStartup + HabitatStageSeconds;
                 // #355: -WreckNight makes the host hold the LABELLED 22:00 clock fixture for the habitat visits too.
                 WreckNightFixture(true);
@@ -51,7 +53,14 @@ namespace DeepDive.P1.Lab
             NoteFishInView();
             if (Host && habitatIndex < HabitatOrder.Length) { HuntNextSpecies(); return false; }
             if (!Host && report.habitatSeen.Count < HabitatOrder.Length) { VisitNextSpecies(); return false; }
-            return SwimBackToShore();
+            if (!SwimBackToShore()) return false;
+            // #355: the margin the deepest catch leaves for the swim home, and the whole lap.
+            if (Host && !habitatReturnNoted)
+            {
+                habitatReturnNoted = true;
+                report.habitatViews.Add($"returned oxygen={local.Oxygen.Value:0} at={local.transform.position} shore grams=0 t={Time.realtimeSinceStartup - habitatStartedAt:0.0}");
+            }
+            return true;
         }
 
         private void HuntNextSpecies()
@@ -62,7 +71,7 @@ namespace DeepDive.P1.Lab
                 bag.Items.Any(item => item.SpeciesId == species))
             {
                 var caught = bag.Items.First(item => item.SpeciesId == species);
-                report.habitatCaught.Add($"{species} oxygen={local.Oxygen.Value:0} at={local.transform.position} {BandAt(local.transform.position.y)} grams={caught.WeightGrams}");
+                report.habitatCaught.Add($"{species} oxygen={local.Oxygen.Value:0} at={local.transform.position} {BandAt(local.transform.position.y)} grams={caught.WeightGrams} t={Time.realtimeSinceStartup - habitatStartedAt:0.0}");
                 habitatIndex++;
                 aimAt = 0;
                 return;
