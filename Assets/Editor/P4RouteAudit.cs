@@ -209,6 +209,10 @@ namespace DeepDive.Editor
                     var building = s.GetComponentInChildren<EquipmentStoreLayout>(true);
                     if (building != null && building.CustomerPoint != null)
                         list.Add(P(ctx, id + ":customer", "serviceCustomer", "EquipmentStoreLayout.CustomerPoint", building.CustomerPoint.position));
+                    // #357: the fish shop, likewise.
+                    var serviceBuilding = s.GetComponentInChildren<ServiceBuildingLayout>(true);
+                    if (building == null && serviceBuilding != null && serviceBuilding.CustomerPoint != null)
+                        list.Add(P(ctx, id + ":customer", "serviceCustomer", "ServiceBuildingLayout.CustomerPoint", serviceBuilding.CustomerPoint.position));
                 }
             }
             foreach (var name in new[] { "Dock_Town_Anchor", "DiveExit", "Beach_TownGate" })
@@ -328,7 +332,12 @@ namespace DeepDive.Editor
             var bed3 = A(DayIds.Beds[3] + ":exit");
             var fishCustomer = Customer("buyer-fish");
             var recCustomer = Customer("buyer-recording");
-            var c = new List<Vector2> { dock, exit, ledgeTurn, fishCustomer, recCustomer,
+            // #357: the fish buyer is the fish shop on the east block: in by its door to the counter and out again, then west along the street
+            // (x 2.6, clear of the shop's corner and the recording stall's lamp) down to the recording counter.
+            var fishOutside = XZ(ContinuousTownLayout.FishShopDoorOutside);
+            var fishInside = XZ(ContinuousTownLayout.FishShopDoorInside);
+            var c = new List<Vector2> { dock, exit, ledgeTurn, fishOutside, fishInside, fishCustomer, fishInside, fishOutside,
+                new Vector2(2.6f, fishOutside.y), new Vector2(2.6f, recCustomer.y + 1.1f), recCustomer,
                 new Vector2(0.5f, recCustomer.y), approach, inside, Corridor(1f, bedNorth), Corridor(1f, pcStand.y), pcStand, bed3 };
             yield return Drive(ctx, "c", "selling: pier/DiveExit -> fish -> recording -> home PC -> bed", c, false);
 
@@ -351,7 +360,10 @@ namespace DeepDive.Editor
                 new Vector2(-3.2f, -35.4f), outside, inside, Corridor(-1f, inside.y), Corridor(-1f, -50.5f),
                 new Vector2(-2.5f, -50.5f), new Vector2(-2.5f, -53f), new Vector2(2.5f, -53f), new Vector2(2.5f, -50.5f),
                 Corridor(1f, -50.5f), Corridor(1f, inside.y), inside, outside, new Vector2(3.2f, -35.4f),
-                new Vector2(13.4f, -35.4f), new Vector2(13.4f, -15.2f), new Vector2(13.8f, -13.8f), ledgeTurn, exit, dock,
+                // #357: the east edge is the fish shop now: to the east corner along the south edge, back to the lane, up it and along the
+                // street side of the shop to the east end of the street.
+                new Vector2(13.4f, -35.4f), new Vector2(0.8f, -35.4f), new Vector2(0.8f, -20.6f), new Vector2(13.4f, -20.6f),
+                new Vector2(13.4f, -15.2f), new Vector2(13.8f, -13.8f), ledgeTurn, exit, dock,
                 exit, ledgeTurn, beach
             };
             yield return Drive(ctx, "e", "optional walk: reachable town perimeter + pier spur", e, false);

@@ -28,9 +28,11 @@ namespace DeepDive.Composition
         public static readonly Vector3[] StorefrontPositions =
         {
             new Vector3(-10f, WalkSurfaceY, -29f),
-            new Vector3(-3.3f, WalkSurfaceY, -29f),
+            // #357: the fish buyer (slot 1) is the enterable fish shop on the east block now, mirroring the equipment store; the harbour
+            // vendor's stall (slot 3) took the fish stall's old place. Service ids and slots are unchanged, only these two positions swapped.
+            new Vector3(10.1f, WalkSurfaceY, -29f),
             new Vector3(3.4f, WalkSurfaceY, -29f),
-            new Vector3(10.1f, WalkSurfaceY, -29f)
+            new Vector3(-3.3f, WalkSurfaceY, -29f)
         };
 
         // #249: the real, enterable equipment store (Resources/CityKit/EquipmentStore) replaces the equipment stall. It is placed as a child of the
@@ -55,6 +57,15 @@ namespace DeepDive.Composition
             new Vector3(0f, WalkSurfaceY, -29f), new Vector3(-2.5f, WalkSurfaceY, -24f), new Vector3(-3.2f, WalkSurfaceY, -20f),
             EquipmentStoreDoorOutside
         };
+
+        // #357: the real fish shop (Resources/CityKit/FishShop), a child of the fish buyer service point like the equipment store is of its own:
+        // the clerk stands on the anchor, the customer 1.7 m in front (+Z), the 2.6 m door faces the main street.
+        public const string FishShopResource = "CityKit/FishShop";
+        public const string FishShopName = "FishShop";
+        public static readonly Vector3 FishShopOffset = new Vector3(0f, 0f, 7.15f);
+        public const float FishShopYaw = 180f;
+        public static readonly Vector3 FishShopDoorOutside = new Vector3(10.1f, WalkSurfaceY, -19.6f);
+        public static readonly Vector3 FishShopDoorInside = new Vector3(10.1f, WalkSurfaceY, -23.2f);
 
         public const string AnchorsName = "Anchors";
         public const string ZonesName = "Zones";
@@ -339,7 +350,10 @@ namespace DeepDive.Composition
             if (moved != StorefrontPositions.Length)
                 Debug.LogError($"P46_SHOP_ANCHORS_INCOMPLETE moved={moved}/{StorefrontPositions.Length}");
             foreach (var anchor in anchors)
+            {
                 if (anchor.Definition.ServiceId == "shop-equipment") PlaceEquipmentStore(anchor);
+                else if (anchor.Definition.ServiceId == "buyer-fish") PlaceFishShop(anchor);
+            }
 
             Debug.Log($"P46_CONTINUOUS_TOWN_READY shops={moved} home={HomeOrigin} scene={scene.name}");
         }
@@ -359,6 +373,24 @@ namespace DeepDive.Composition
             store.transform.localPosition = EquipmentStoreOffset;
             store.transform.localRotation = Quaternion.Euler(0f, EquipmentStoreYaw, 0f);
             // The clerk's old colour plate hangs 2.9 m up: inside the store it would float under the ceiling.
+            var oldSign = anchor.transform.Find("Sign");
+            if (oldSign != null) foreach (var r in oldSign.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+        }
+
+        // Idempotent, like the store: an existing building under the fish buyer is kept.
+        private static void PlaceFishShop(ServicePointAnchor anchor)
+        {
+            if (anchor.GetComponentInChildren<ServiceBuildingLayout>(true) != null) return;
+            var prefab = Resources.Load<GameObject>(FishShopResource);
+            if (prefab == null)
+            {
+                Debug.LogError("P357_FISH_SHOP_MISSING " + FishShopResource);
+                return;
+            }
+            var shop = UnityEngine.Object.Instantiate(prefab, anchor.transform);
+            shop.name = FishShopName;
+            shop.transform.localPosition = FishShopOffset;
+            shop.transform.localRotation = Quaternion.Euler(0f, FishShopYaw, 0f);
             var oldSign = anchor.transform.Find("Sign");
             if (oldSign != null) foreach (var r in oldSign.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
         }

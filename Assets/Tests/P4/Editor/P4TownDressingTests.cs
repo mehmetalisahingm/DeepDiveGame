@@ -126,6 +126,7 @@ namespace DeepDive.P4.Tests
                     Assert.IsTrue(evidence.bounds.Any(b => b.kind == "walk" && b.name != "Beach_Wade" && b.name != "Shore_Ramp" && p.x > b.min.x && p.x < b.max.x && p.y > b.min.z && p.y < b.max.z),
                         $"{prop.name} at ({p.x:0.0}, {p.y:0.0}) stands on a walk slab");
                     Assert.IsFalse(p.x > -15.5f && p.x < -4.5f && p.y > -30.4f && p.y < -21.2f, $"{prop.name} is inside the equipment store");
+                    Assert.IsFalse(p.x > 5.5f && p.x < 14.7f && p.y > -30.4f && p.y < -21.2f, $"{prop.name} is inside the fish shop");
                     Assert.IsFalse(p.x > -7.9f && p.x < 7.9f && p.y > -55.9f && p.y < -41.5f, $"{prop.name} is inside the house plot");
                 }
             }
@@ -139,10 +140,12 @@ namespace DeepDive.P4.Tests
             try
             {
                 var store = new Bounds(new Vector3(-10f, G + 1.5f, -25.8f), new Vector3(10.1f, 3f, 8.5f));   // inside the store's walls (x -15..-5, z -30..-21.6)
+                var fishShop = new Bounds(new Vector3(10.1f, G + 1.5f, -25.8f), new Vector3(8.1f, 3f, 8.5f));   // #357: inside the fish shop's walls
                 var house = new Bounds(new Vector3(0f, G + 1.5f, -48f), new Vector3(11.4f, 3f, 11.4f));       // inside the house's walls
                 foreach (var r in dressing.GetComponentsInChildren<Renderer>())
                 {
                     Assert.IsFalse(r.bounds.Intersects(store), r.transform.parent.name + "/" + r.name + " stands inside the store");
+                    Assert.IsFalse(r.bounds.Intersects(fishShop), r.transform.parent.name + "/" + r.name + " stands inside the fish shop");
                     Assert.IsFalse(r.bounds.Intersects(house), r.transform.parent.name + "/" + r.name + " stands inside the house");
                 }
             }

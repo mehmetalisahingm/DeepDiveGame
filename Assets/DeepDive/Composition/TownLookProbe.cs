@@ -90,6 +90,11 @@ namespace DeepDive.Composition
                     new Shot("store-inside", new Vector3(store.x, G + 1.65f, -22.1f), new Vector3(store.x, G + 1.3f, -28.5f), 72f),
                     new Shot("store-till", new Vector3(store.x - 0.9f, G + 1.65f, -26.4f), new Vector3(store.x + 2f, G + 1.2f, -22.2f), 72f),
                     new Shot("store-shelves", new Vector3(store.x + 3.4f, G + 1.65f, -23.2f), new Vector3(store.x - 4.2f, G + 1.3f, -27.5f), 72f),
+                    // #357: the fish shop on the east block
+                    new Shot("fish-front", new Vector3(10.1f, G + 1.8f, -15.2f), new Vector3(10.1f, G + 2.0f, -25f), 62f),
+                    new Shot("fish-corner", new Vector3(1.5f, G + 4.0f, -15.5f), new Vector3(10.1f, G + 1.8f, -24f), 58f),
+                    new Shot("fish-inside", new Vector3(10.1f, G + 1.65f, -22.1f), new Vector3(10.1f, G + 1.2f, -28.5f), 72f),
+                    new Shot("fish-counter", new Vector3(8.6f, G + 1.65f, -26.2f), new Vector3(12.0f, G + 1.0f, -23.0f), 72f),
                     new Shot("street-north", new Vector3(0f, G + 1.8f, -17f), new Vector3(0f, G + 2.2f, -34f), 68f),
                     new Shot("street-south", new Vector3(0f, G + 1.8f, -38f), new Vector3(0f, G + 2.0f, -18f), 68f),
                     new Shot("town-overview", new Vector3(0f, 16f, -4f), new Vector3(0f, 8.4f, -30f), 64f),
@@ -112,7 +117,7 @@ namespace DeepDive.Composition
                         foreach (var lighting in FindObjectsByType<DressingLighting>(FindObjectsSortMode.None)) { lighting.enabled = false; lighting.Apply(d.NightFactor); }   // no network here: its own poll would read "day"
                         foreach (var shot in shots)
                         {
-                            if (state == 1 && !(shot.Name.StartsWith("house-inside") || shot.Name.StartsWith("store-inside") || shot.Name == "street-north" || shot.Name == "house-front")) continue;
+                            if (state == 1 && !(shot.Name.StartsWith("house-inside") || shot.Name.StartsWith("store-inside") || shot.Name.StartsWith("fish-inside") || shot.Name == "street-north" || shot.Name == "house-front")) continue;
                             if (m > 0 && !shot.NightToo) continue;
                             camera.transform.position = shot.From; camera.transform.LookAt(shot.To); camera.fieldOfView = shot.Fov;
                             yield return null; yield return null;
