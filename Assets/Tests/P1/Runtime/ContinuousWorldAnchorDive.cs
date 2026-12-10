@@ -1,5 +1,8 @@
 using System.Linq;
+using DeepDive.Composition;
 using DeepDive.Core.Contracts;
+using DeepDive.Economy;
+using DeepDive.Inventory;
 using DeepDive.Network;
 using DeepDive.Trip;
 using DeepDive.World;
@@ -78,7 +81,35 @@ namespace DeepDive.P1.Lab
             {
                 if (trip.IsSeated) { if (Time.realtimeSinceStartup >= adNext) { trip.RequestDisembarkLocal(); adNext = Time.realtimeSinceStartup + .5f; } return; }
                 report.anchorLanded = !local.Swimming.Value && local.transform.position.y > 8.25f;
-                if (report.anchorLanded) { Log("ashore"); SetStep(9); }
+                if (!report.anchorLanded) return;
+                // The dive ends once the whole crew is ashore: the host closes it (Dive -> Return) like the product day,
+                // which turns the safely returned catch into a pending item the fish buyer can pay for.
+                if (adapter.Session.State.Phase == DeepDive.Session.SessionPhase.Dive)
+                {
+                    // Into the dive exit at the pier root (the safe-return zone, 3.5 m square round (9, -9)), a spot each.
+                    var safeSpot = P(8.3f + (slot % 2) * 1.4f, -8.3f - (slot / 2) * 1.4f);
+                    if (route == null || adSafeRoute == false) { SetRoute(new[] { P(9f, -6.5f), safeSpot }); adSafeRoute = true; }
+                    if (!Follow()) return;
+                    Stop();
+                    if (adapter.IsAuthority && FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None).Where(p => p.IsSpawned)
+                            .All(p => !p.Seated.Value && !p.Swimming.Value && p.GetComponent<InventoryPlayerSync>().SafelyReturned.Value))
+                    {
+                        var inventory = adapter.GetComponent<InventoryManager>();
+                        var economy = adapter.GetComponent<EconomyManager>();
+                        void Summary(DiveSummary summary) =>
+                            Log($"dive summary safe={string.Join(",", summary.SafelyReturned.Select(x => x.Value))} " +
+                                $"preserved={string.Join(",", summary.PreservedCaptureIds)} lost={string.Join(",", summary.LostCaptureIds)}");
+                        inventory.OnDiveSummaryReady += Summary;
+                        try { adapter.AdvancePhase(); }
+                        finally { inventory.OnDiveSummaryReady -= Summary; }
+                        Log($"everyone safely back, dive closed: {adapter.Session.State.Phase} pending(hunter)=" +
+                            economy.PendingCountFor(new PlayerId((ulong)AnchorHunter), TurnInKind.Catch));
+                    }
+                    return;
+                }
+                if (adSafeRoute) { adSafeRoute = false; route = null; }
+                if (slot == AnchorHunter && report.anchorCaught && !SellAtFishBuyer()) return;
+                Log("ashore"); SetStep(9);
                 return;
             }
             if (!trip.IsAtHelm) return;   // passengers ride; only the helm drives
@@ -145,6 +176,13 @@ namespace DeepDive.P1.Lab
                 var angle = (slot * 90f + 45f) * Mathf.Deg2Rad;
                 var spot = pose + new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * AnchorSwimOut + Vector3.down * AnchorDiveDepth;
                 spot.y = Mathf.Max(spot.y, SeabedProfile.FloorHeight(spot.x, spot.z) + 1f);   // never into a shallow bed
+                if (!adHeldDeep && adSite == 0 && slot == AnchorHunter && !adHuntDone)
+                {
+                    // The hunter dives for a real fish near the anchored boat instead of a plain dive.
+                    if (!HuntNearAnchor(pose)) return;
+                    adHuntDone = true; adHeldDeep = true; report.anchorDives++;
+                    Log($"dived and hunted site {adSite}: caught={report.anchorCaught} bag={local.GetComponent<InventoryPlayerSync>().BagItemCount.Value}");
+                }
                 if (!adHeldDeep)
                 {
                     if (!SwimToward(spot, .6f)) return;
@@ -193,6 +231,122 @@ namespace DeepDive.P1.Lab
             trip.RequestManualPhaseLocal(BoatTripPhase.Inbound);
             adNext = Time.realtimeSinceStartup + 1f;
             Log($"weigh anchor after site {adSite}");
+        }
+
+        // ---- #361: a real catch at anchor, sold ashore, paid once ------------------------------------------------------
+        private int AnchorHunter => expected > 1 ? 1 : 0;   // a guest: the catch belongs to whoever caught it
+        private bool adHuntDone, adSold;
+        private float adHuntUntil, adShot, adSellAt;
+        private int adBalanceBefore = -1, adPaid;
+        private Vector3 adBuyer;
+        private bool adSafeRoute;
+        private ulong adSaleRequest;
+        private float adResendAt;
+
+        // Harpoon the nearest fish with a clear line within 20 m of the anchored boat and pick it up. True when done
+        // (caught, or given up after 70 s so the crew still returns; the run then fails on anchorCaught).
+        private bool HuntNearAnchor(Vector3 boat)
+        {
+            if (adHuntUntil <= 0f) adHuntUntil = Time.realtimeSinceStartup + 70f;
+            var bag = local.GetComponent<InventoryPlayerSync>().BagItemCount.Value;
+            if (bag > 0) { report.anchorCaught = true; report.anchorCatchItems = bag; return true; }
+            if (Time.realtimeSinceStartup > adHuntUntil) { Log("hunt gave up after 70 s"); return true; }
+            var eye = local.RecordingEyePosition;
+            var fish = FindObjectsByType<FishActor>(FindObjectsSortMode.None)
+                .Where(f => f.IsSpawned && (!f.IsDead || f.GetComponent<CatchObject>().IsAvailable))
+                .Where(f => new Vector2(f.transform.position.x - boat.x, f.transform.position.z - boat.z).magnitude < 20f)
+                .Where(f => ClearLine(eye, f))
+                .OrderByDescending(f => f.GetComponent<CatchObject>().IsAvailable)
+                .ThenBy(f => (f.transform.position - eye).sqrMagnitude).FirstOrDefault();
+            if (fish == null) { SwimToward(boat + Vector3.down * 3f + Vector3.forward * 4f, .8f); return false; }
+            local.SetHeldEquipmentLocal(HeldEquipmentMode.Harpoon);
+            var available = fish.GetComponent<CatchObject>().IsAvailable;
+            var target = fish.GetComponent<Collider>().bounds.center;
+            if (available && Vector3.Distance(target, eye) > 2.2f)
+            {
+                var stand = target - (eye - local.transform.position);
+                stand.y = Mathf.Max(SeabedProfile.FloorHeight(stand.x, stand.z) + .3f, stand.y);
+                SwimToward(stand, .3f); return false;
+            }
+            Aim(target);
+            if (Time.realtimeSinceStartup < adShot) return false;
+            adShot = Time.realtimeSinceStartup + .9f;
+            if (available) local.SubmitPickupLocal(); else local.SubmitHarpoonLocal();
+            if (report.anchorHuntLog.Count < 12)
+                report.anchorHuntLog.Add($"t={Time.realtimeSinceStartup:0.0} {(available ? "pickup" : "harpoon")} {fish.name} at {target:F1} d={Vector3.Distance(target, eye):F1}");
+            return false;
+        }
+
+        private bool ClearLine(Vector3 eye, FishActor fish)
+        {
+            var target = fish.GetComponent<Collider>().bounds.center;
+            var line = target - eye;
+            return !EyeRay.Raycast(eye, line.normalized, line.magnitude, QueryTriggerInteraction.Ignore,
+                local.GetComponent<CharacterController>(), out var blocker) || blocker.collider.GetComponentInParent<FishActor>() == fish;
+        }
+
+        // Ashore with the catch: up the pier, across the beach to the fish buyer, sell. The shared balance must rise by
+        // the sale exactly once; a second interaction with an empty bag pays nothing.
+        private bool SellAtFishBuyer()
+        {
+            var economy = local.GetComponent<EconomyPlayerSync>();
+            if (adSold) return true;
+            if (route == null || adSellAt <= 0f)
+            {
+                adSellAt = Time.realtimeSinceStartup;
+                // Through the dive exit (the safe-return zone at the pier root), then the service's own customer point.
+                var buyer = FindObjectsByType<ServicePointAnchor>(FindObjectsSortMode.None).Single(a => a.Definition.ServiceId == TownServiceCatalog.FishBuyerId);
+                adBuyer = buyer.WorldPosition;
+                var stand = buyer.WorldPosition + buyer.transform.forward * 1.6f;
+                SetRoute(new[] { P(9f, -9f), P(8.6f, -12.6f), P(7.8f, -15.9f), P(0.3f, -16.5f), P(0f, -24.5f), P(-2.6f, -26.6f), stand });
+                Log($"to the fish buyer with bag={local.GetComponent<InventoryPlayerSync>().BagItemCount.Value} safe={local.GetComponent<InventoryPlayerSync>().SafelyReturned.Value}");
+            }
+            if (!Follow()) return false;
+            Aim(adBuyer + Vector3.up);
+            if (Time.realtimeSinceStartup < adShot) return false;
+            adShot = Time.realtimeSinceStartup + 1f;
+            var inventory = local.GetComponent<InventoryPlayerSync>();
+            if (report.anchorHuntLog.Count < 24)
+                report.anchorHuntLog.Add($"t={Time.realtimeSinceStartup:0.0} sell at {local.transform.position:F1} bag={inventory.BagItemCount.Value} " +
+                    $"safe={inventory.SafelyReturned.Value} pending={economy.PendingCatches.Value} service={economy.ActiveServiceId.Value} " +
+                    $"last={economy.LastServiceAccepted.Value}/{economy.LastServiceReason.Value}/{economy.LastServiceAmount.Value} balance={economy.SharedBalance.Value}");
+            if (adBalanceBefore < 0) { adBalanceBefore = economy.SharedBalance.Value; adSaleRequest = economy.LastServiceRequestId.Value; local.SubmitServiceInteractionLocal(); return false; }
+            // The buyer's own answer decides (the client's bag counter is not cleared by a sale).
+            // No answer yet (the first press can go out before the aim settles): press again every 2 s.
+            if (adPaid == 0 && economy.LastServiceRequestId.Value == adSaleRequest)
+            {
+                if (Time.realtimeSinceStartup >= adResendAt) { adResendAt = Time.realtimeSinceStartup + 2f; local.SubmitServiceInteractionLocal(); }
+                return false;
+            }
+            if (adPaid == 0 && !(economy.LastServiceAccepted.Value && economy.LastServiceAmount.Value > 0))
+            {
+                if (economy.PendingCatches.Value > 0) { adSaleRequest = economy.LastServiceRequestId.Value; local.SubmitServiceInteractionLocal(); }
+                return false;
+            }
+            if (adPaid == 0)
+            {
+                adPaid = economy.SharedBalance.Value - adBalanceBefore;
+                adSaleRequest = economy.LastServiceRequestId.Value;
+                report.anchorSaleAmount = adPaid;
+                report.anchorSaleReason = economy.LastServiceReason.Value.ToString();
+                local.SubmitServiceInteractionLocal();   // again, with nothing left to sell
+                adShot = Time.realtimeSinceStartup + 2f;
+                return false;
+            }
+            if (economy.LastServiceRequestId.Value == adSaleRequest) return false;   // the second answer has not arrived yet
+            report.anchorPaidOnce = adPaid > 0 &&
+                economy.SharedBalance.Value - adBalanceBefore == adPaid && !economy.LastServiceAccepted.Value;
+            Log($"sold: +{adPaid} once={report.anchorPaidOnce} balance={economy.SharedBalance.Value} last={economy.LastServiceReason.Value}");
+            adSold = true;
+            return true;
+        }
+
+        private void RecordAnchorEconomy()
+        {
+            var economy = adapter != null ? adapter.GetComponent<EconomyManager>() : null;
+            if (economy == null) return;
+            report.anchorSoldIds = economy.ExportSaveData("read-only", "read-only").SoldCaptureIds.OrderBy(x => x).ToList();
+            report.anchorBalance = economy.SharedBalance;
         }
 
         private void BoardOrWait(BoatTripPlayerSync trip)
