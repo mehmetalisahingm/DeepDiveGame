@@ -3313,7 +3313,7 @@
                 },
                 {
                     "x": -3.200000047683716,
-                    "y": -19.899999618530275
+                    "y": -19.700000762939454
                 },
                 {
                     "x": -10.0,
@@ -3384,10 +3384,10 @@
                     "y": -4.0
                 }
             ],
-            "plannedLength": 165.38099670410157,
-            "drivenLength": 165.58900451660157,
+            "plannedLength": 165.41400146484376,
+            "drivenLength": 165.6009979248047,
             "simSeconds": 41.619998931884769,
-            "secondsAtWalkSpeed": 41.39699935913086,
+            "secondsAtWalkSpeed": 41.400001525878909,
             "expectsSea": false,
             "reachedSea": false,
             "fell": false,

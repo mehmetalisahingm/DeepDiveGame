@@ -163,7 +163,7 @@ namespace DeepDive.Composition
                 HomeRig.Door, P(0f, -36f), P(3.2f, -35.4f), P(13.4f, -35.4f),
                 P(16f, -34.6f), P(19.5f, -34.6f), P(22.1f, -32.4f), P(22.1f, -30.5f),   // the south lane into the court, to the mast
                 P(19.5f, -33.6f), P(16f, -33.6f), P(13.4f, -34.4f),                       // and back out
-                P(0.8f, -34.4f), P(0.8f, -20.6f), P(-3.2f, -19.9f), EquipmentStoreDoorOutside,
+                P(0.8f, -34.4f), P(0.8f, -20.6f), P(-3.2f, -19.7f), EquipmentStoreDoorOutside,   // north of the store door line
                 P(-6f, -16f), P(-9.6f, -14.2f), P(-13f, -13.25f),
                 WestShoreWalk.LandingPoint, WestShoreWalk.RampFoot, WestShoreWalk.RampTop, TerraceStop,
                 WestShoreWalk.RampTop, WestShoreWalk.RampFoot, WestShoreWalk.LandingPoint, P(-13f, -13.25f),

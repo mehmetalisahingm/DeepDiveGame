@@ -113,7 +113,10 @@ namespace DeepDive.P1.Lab
                 var offset = raw[i].z > -9.6f && raw[i].x > 7f ? Mathf.Min(right, 0.3f)
                     : raw[i].z < -34.4f && raw[i].x > 2f && raw[i].x < 20f ? Mathf.Min(right, 0.15f)
                     // At the buyers' customer points the counters are 1.7 m ahead: no wide berth there.
-                    : raw[i].z < -26f && raw[i].z > -31f && Mathf.Abs(raw[i].x) < 6f ? Mathf.Min(right, 0.3f) : right;
+                    : raw[i].z < -26f && raw[i].z > -31f && Mathf.Abs(raw[i].x) < 6f ? Mathf.Min(right, 0.3f)
+                    // At the two shop doors everyone keeps to the line: TownStoreRoute turns a walker that drifts south of
+                    // the equipment store's door line back to the door, so a sideways berth there sends it to and fro.
+                    : NearShopDoor(raw[i]) ? 0f : right;
                 var p = raw[i];
                 // Narrow it wherever a diver would not fit off the line: a building corner, a fence, the unrepaired hull on
                 // the cradle (a runtime collider the route audit does not see).
@@ -131,6 +134,10 @@ namespace DeepDive.P1.Lab
             route = points; waypoint = 0;
             report.townLineFrames.Add($"start slot={report.slot} forward={forward} night={SharedDaylight.Night():0.00} points={points.Count}");
         }
+
+        private static bool NearShopDoor(Vector3 p) =>
+            Vector2.Distance(new Vector2(p.x, p.z), new Vector2(ContinuousTownLayout.EquipmentStoreDoorOutside.x, ContinuousTownLayout.EquipmentStoreDoorOutside.z)) < 7.5f ||
+            Vector2.Distance(new Vector2(p.x, p.z), new Vector2(ContinuousTownLayout.FishShopDoorOutside.x, ContinuousTownLayout.FishShopDoorOutside.z)) < 4f;
 
         // ... and all the way to it from the point before, every half metre.
         private static bool TownLinePathFree(Vector3 from, Vector3 to)
