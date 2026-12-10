@@ -42,6 +42,8 @@ namespace DeepDive.P1.Lab
             {
                 habitatStageExtended = true;
                 stageDeadline = Time.realtimeSinceStartup + HabitatStageSeconds;
+                // #355: -WreckNight makes the host hold the LABELLED 22:00 clock fixture for the habitat visits too.
+                WreckNightFixture(true);
             }
             SampleFishAgainstTheFloor();
             SampleFishBehaviour();
@@ -160,7 +162,7 @@ namespace DeepDive.P1.Lab
                 report.habitatSeen.Add(species);
                 report.habitatViews.Add($"{species} {fish.name} at={fish.transform.position} {BandAt(fish.transform.position.y)} " +
                                         $"from={eye} distance={Vector3.Distance(target, eye):0.0} size={fish.SizeScale:0.000}");
-                CaptureView((FishCloseUps && !Host ? ".closeup-live-" : ".habitat-") + species + ".png");
+                CaptureView((FishCloseUps && !Host ? ".closeup-live-" : ".habitat-") + species + (WreckNight ? "-night" : "") + ".png");
             }
         }
 
