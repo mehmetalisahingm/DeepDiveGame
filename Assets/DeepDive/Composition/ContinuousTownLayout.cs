@@ -150,20 +150,20 @@ namespace DeepDive.Composition
         // recording buyers. It is a line to walk, not a gate: every short way stays open. Walkers and tests follow it.
         public static class PedestrianLine
         {
-            public static readonly Vector3 TerraceStop = new Vector3(-16.2f, WestShoreWalk.TerraceY, -1.2f);
+            public static readonly Vector3 TerraceStop = new Vector3(-16.45f, WestShoreWalk.TerraceY, -4.05f);   // the terrace's near edge, over the harbour
 
             // Every leg keeps the town dressing's own placement rule (1.1 m + the prop's radius off a route) and 0.6 m off the
-            // props' drawn bounds: along the square's south edge (route e's line) into the south lane, into the court at its
-            // south-west corner and round its planter on the west, out of the north lane and along the main street north of
-            // the stalls, past the store corner lamp on its north side, from the store door the shopping route's leg (b)
-            // towards the beach and west past the bench to the fence opening.
+            // props' drawn bounds. Since #357's fish shop stands on the east block, the east court's north lane no longer
+            // opens onto the square: the line goes into the court and back by the south lane (the mast is the turn), north
+            // up route e's own x 0.8 to the main street, the store side street (#296) and the store door, from there the
+            // shopping route's leg (b) towards the beach and the west walk (#302), then across the beach 1.15 m south of
+            // the unrepaired hull to the pier.
             public static readonly Vector3[] Outbound =
             {
                 HomeRig.Door, P(0f, -36f), P(3.2f, -35.4f), P(13.4f, -35.4f),
-                P(16f, -34.6f), P(19.5f, -34.6f),   // the south lane
-                P(22.1f, -32.4f), P(22.1f, -28f), P(22.1f, -23.8f),   // into the court and round its planter on the west
-                P(20.5f, -22.6f), P(16f, -22.6f), P(12.4f, -21.95f),   // the north lane and its mouth
-                P(5f, -21f), P(0f, -20.4f), P(-3.2f, -19.9f), EquipmentStoreDoorOutside,
+                P(16f, -34.6f), P(19.5f, -34.6f), P(22.1f, -32.4f), P(22.1f, -30.5f),   // the south lane into the court, to the mast
+                P(19.5f, -33.6f), P(16f, -33.6f), P(13.4f, -34.4f),                       // and back out
+                P(0.8f, -34.4f), P(0.8f, -20.6f), P(-3.2f, -19.9f), EquipmentStoreDoorOutside,
                 P(-6f, -16f), P(-9.6f, -14.2f), P(-13f, -13.25f),
                 WestShoreWalk.LandingPoint, WestShoreWalk.RampFoot, WestShoreWalk.RampTop, TerraceStop,
                 WestShoreWalk.RampTop, WestShoreWalk.RampFoot, WestShoreWalk.LandingPoint, P(-13f, -13.25f),
@@ -175,12 +175,15 @@ namespace DeepDive.Composition
             public static int StoreIndex => System.Array.IndexOf(Outbound, EquipmentStoreDoorOutside);
             public static int TerraceIndex => System.Array.IndexOf(Outbound, TerraceStop);
 
+            // Home past the fish buyer (inside #357's fish shop, through its door and back out, the way route c goes) and the
+            // recording buyer.
             public static readonly Vector3[] Return =
             {
-                P(9f, -4f), P(9f, -9f), P(8.6f, -12.6f), P(7.8f, -15.9f), P(0.3f, -16.5f), P(0f, -24.5f), P(-2.6f, -26.6f),
-                StorefrontPositions[1] + Vector3.forward * 1.7f,   // the fish buyer's customer point
-                StorefrontPositions[2] + Vector3.forward * 1.7f,   // the recording buyer's
-                P(0.5f, -30f), P(0f, -36f), HomeRig.Door
+                P(9f, -4f), P(9f, -9f), P(9f, -12.5f),
+                FishShopDoorOutside, FishShopDoorInside, StorefrontPositions[1] + Vector3.forward * 1.7f,   // the fish buyer's counter
+                FishShopDoorInside, FishShopDoorOutside,
+                P(2.6f, -19.6f), P(2.6f, -26.2f), StorefrontPositions[2] + Vector3.forward * 1.7f,   // the recording buyer's
+                P(0.5f, -27.3f), P(0f, -36f), HomeRig.Door
             };
 
             public static float Length(Vector3[] line, int from = 0, int to = -1)

@@ -69,10 +69,10 @@ namespace DeepDive.EditorTools
 
                 Cluster(props, "StallCrates", new Vector2(12.6f, -31.8f), 0f);
                 // #398: EastBarrels dropped - the #357 fish shop and its door route leave no spot there clear of the routes.
-                Cluster(props, "MidCrates", new Vector2(6.8f, -33.3f), 15f);
+                Cluster(props, "MidCrates", new Vector2(6.7f, -32.3f), 15f);
                 Cluster(props, "WestCrates", new Vector2(-6.8f, -33.3f), -20f);
                 Shore(props, "shore-prop-anchor", new Vector2(8.2f, -17.6f), 120f, 0.9f);
-                Bench(props, "BenchEast", new Vector2(6.5f, -17.5f), 0f);
+                // #354: BenchEast dropped - between the unrepaired hull and the town there is no spot clear of the town line's beach leg and the other routes.
                 Bench(props, "BenchWest", new Vector2(-9.9f, -16.6f), 0f);
                 Planter(props, "PlanterEast", new Vector2(4.6f, -31.9f));
                 Planter(props, "PlanterWest", new Vector2(-4.4f, -31.9f));
@@ -94,7 +94,7 @@ namespace DeepDive.EditorTools
                 // court; a lamp on the beach where the line leaves for the west walk (whose beacon is WestShoreWalk's). Checked
                 // against the line by P354TownLineTests on their drawn bounds.
                 LandmarkMast(props, "LandmarkEastCourt", new Vector2(24.0f, -28.0f));
-                Lamp(props, "LampSouthLane", new Vector2(18.4f, -33.1f), 90f);   // against the building, arm over the lane
+                Lamp(props, "LampSouthLane", new Vector2(14.9f, -32.4f), 90f);   // at the lane mouth, arm over it
                 Lamp(props, "LampWestLanding", new Vector2(-14.0f, -11.5f), -90f);   // clear of the hull part pickup (-12, -12.5)
 
                 var lighting = root.AddComponent<DressingLighting>();

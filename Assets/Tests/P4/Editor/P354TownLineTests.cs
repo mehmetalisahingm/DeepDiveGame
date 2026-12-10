@@ -24,10 +24,12 @@ namespace DeepDive.P4.Tests
             Assert.Greater(ContinuousTownLayout.PedestrianLine.TerraceIndex, ContinuousTownLayout.PedestrianLine.StoreIndex, "then the west terrace");
             bool InLane(Vector3 p, float minZ, float maxZ) => p.x > ContinuousTownLayout.EastCourt.WestX && p.x < ContinuousTownLayout.EastCourt.CourtMinX && p.z > minZ && p.z < maxZ;
             Assert.IsTrue(Out.Any(p => InLane(p, ContinuousTownLayout.EastCourt.LaneSouthMinZ, ContinuousTownLayout.EastCourt.LaneSouthMaxZ)), "out by the south lane");
-            Assert.IsTrue(Out.Any(p => InLane(p, ContinuousTownLayout.EastCourt.LaneNorthMinZ, ContinuousTownLayout.EastCourt.LaneNorthMaxZ)), "back by the north lane");
+            // Since #357's fish shop covers the north lane's mouth on the square, the line goes in and out by the south lane.
+            Assert.GreaterOrEqual(Out.Count(p => InLane(p, ContinuousTownLayout.EastCourt.LaneSouthMinZ, ContinuousTownLayout.EastCourt.LaneSouthMaxZ)), 4, "into the court and back out by the south lane");
             Assert.IsTrue(Out.Any(p => p.x > ContinuousTownLayout.EastCourt.CourtMinX), "goes into the east court");
             Assert.IsTrue(Out.Contains(WestShoreWalk.RampTop), "climbs the west walk");
             Assert.IsTrue(Home.Contains(ContinuousTownLayout.StorefrontPositions[1] + Vector3.forward * 1.7f), "home past the fish buyer");
+            Assert.IsTrue(Home.Contains(ContinuousTownLayout.FishShopDoorOutside) && Home.Contains(ContinuousTownLayout.FishShopDoorInside), "through the fish shop door");
             Assert.IsTrue(Home.Contains(ContinuousTownLayout.StorefrontPositions[2] + Vector3.forward * 1.7f), "and the recording buyer");
         }
 
