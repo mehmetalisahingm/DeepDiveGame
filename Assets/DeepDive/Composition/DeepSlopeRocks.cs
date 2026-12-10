@@ -16,15 +16,15 @@ namespace DeepDive.Composition
         public const float TrailClearance = 3.5f, ArenaClearance = 5f, FishClearance = 3f, WallMargin = 1f;
         public const float MaxTilt = 35f, BuriedShare = 0.3f;
 
-        // x, z, yaw, scale, rock (shore-rock-1..5). Both flanks of the slope, beside the trail, the basin's edges.
+        // x, z, yaw, scale, rock (shore-rock-1..5); 2.6-3.6 so they read as boulders from a diver's distance, not pebbles. Both flanks of the slope, beside the trail, the basin's edges.
         public static readonly (float X, float Z, float Yaw, float Scale, int Rock)[] Placements =
         {
-            (9f, 39f, 20f, 2.0f, 1), (12f, 42.5f, 110f, 2.4f, 3), (8.5f, 45.5f, 200f, 1.6f, 5), (11.5f, 48.5f, 300f, 2.2f, 2),
-            (12.8f, 51f, 60f, 1.5f, 4),
-            (-7.5f, 40.5f, 150f, 2.2f, 3), (-12.5f, 42.5f, 40f, 1.8f, 1), (-10f, 46f, 260f, 2.0f, 5), (-12.5f, 49f, 90f, 2.4f, 2),
-            (-11f, 53f, 330f, 1.6f, 4),
-            (4f, 41f, 70f, 1.4f, 2), (4.5f, 46.5f, 180f, 1.5f, 1),
-            (12.5f, 63f, 240f, 2.0f, 3), (-12.5f, 62.5f, 120f, 1.8f, 5), (2.5f, 63f, 10f, 1.6f, 4)
+            (9f, 39f, 20f, 3.2f, 1), (12f, 42.5f, 110f, 3.6f, 3), (8.5f, 45.5f, 200f, 2.8f, 5), (11.5f, 48.5f, 300f, 3.4f, 2),
+            (12.8f, 51f, 60f, 2.7f, 4),
+            (-7.5f, 40.5f, 150f, 3.4f, 3), (-12.5f, 42.5f, 40f, 3.0f, 1), (-10f, 46f, 260f, 3.2f, 5), (-12.5f, 49f, 90f, 3.6f, 2),
+            (-11f, 53f, 330f, 2.8f, 4),
+            (4f, 41f, 70f, 2.6f, 2), (4.5f, 46.5f, 180f, 2.7f, 1),
+            (12.5f, 63f, 240f, 3.2f, 3), (-12.5f, 62.5f, 120f, 3.0f, 5), (2.5f, 63f, 10f, 2.8f, 4)
         };
 
         public static string RockId(int rock) => "shore-rock-" + rock;
