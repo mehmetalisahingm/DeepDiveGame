@@ -142,6 +142,62 @@ namespace DeepDive.Composition
             public static readonly Vector3[] Loop = { NorthMouth, NorthLane, CourtNorth, CourtMiddle, CourtSouth, SouthLane, SouthMouth };
         }
 
+        // #354 (option A, Mehmet 4 Dec): one walkable town line through the pieces that already exist, with no new
+        // coordinates for the scene, the home or the service anchors. Out of the house, round the east neighbourhood
+        // (#301) back into the main street, along it into the store side street (#296) to the equipment store door, out of
+        // the beach's west fence onto the west walk (#302) and up to its terrace for the view over the harbour, back down
+        // and across the beach south of the repair cradle onto the pier. Home again the short way past the fish and the
+        // recording buyers. It is a line to walk, not a gate: every short way stays open. Walkers and tests follow it.
+        public static class PedestrianLine
+        {
+            public static readonly Vector3 TerraceStop = new Vector3(-16.45f, WestShoreWalk.TerraceY, -4.05f);   // the terrace's near edge, over the harbour
+
+            // Every leg keeps the town dressing's own placement rule (1.1 m + the prop's radius off a route) and 0.6 m off the
+            // props' drawn bounds. Since #357's fish shop stands on the east block, the east court's north lane no longer
+            // opens onto the square: the line goes into the court and back by the south lane (the mast is the turn), north
+            // up route e's own x 0.8 to the main street, the store side street (#296) and the store door, from there the
+            // shopping route's leg (b) towards the beach and the west walk (#302), then across the beach 1.15 m south of
+            // the unrepaired hull to the pier.
+            public static readonly Vector3[] Outbound =
+            {
+                HomeRig.Door, P(0f, -36f), P(3.2f, -35.4f), P(13.4f, -35.4f),
+                P(16f, -34.6f), P(19.5f, -34.6f), P(22.1f, -32.4f), P(22.1f, -30.5f),   // the south lane into the court, to the mast
+                P(19.5f, -33.6f), P(16f, -33.6f), P(13.4f, -34.4f),                       // and back out
+                P(0.8f, -34.4f), P(0.8f, -20.6f), P(-3.2f, -19.7f), EquipmentStoreDoorOutside,   // north of the store door line
+                P(-6f, -16f), P(-9.6f, -14.2f), P(-13f, -13.25f),
+                WestShoreWalk.LandingPoint, WestShoreWalk.RampFoot, WestShoreWalk.RampTop, TerraceStop,
+                WestShoreWalk.RampTop, WestShoreWalk.RampFoot, WestShoreWalk.LandingPoint, P(-13f, -13.25f),
+                P(0.3f, -15.9f), P(7.8f, -15.9f),   // the beach 1.15 m south of the unrepaired hull on the cradle
+                P(8.6f, -12.6f), P(9f, -9f), P(9f, -4f)
+            };
+
+            // Index of the store door in Outbound: home -> store -> pier is the walk Mehmet's 130-150 m / 35-40 s target reads.
+            public static int StoreIndex => System.Array.IndexOf(Outbound, EquipmentStoreDoorOutside);
+            public static int TerraceIndex => System.Array.IndexOf(Outbound, TerraceStop);
+
+            // Home past the fish buyer (inside #357's fish shop, through its door and back out, the way route c goes) and the
+            // recording buyer.
+            public static readonly Vector3[] Return =
+            {
+                P(9f, -4f), P(9f, -9f), P(9f, -12.5f),
+                FishShopDoorOutside, FishShopDoorInside, StorefrontPositions[1] + Vector3.forward * 1.7f,   // the fish buyer's counter
+                FishShopDoorInside, FishShopDoorOutside,
+                P(2.6f, -19.6f), P(2.6f, -26.2f), StorefrontPositions[2] + Vector3.forward * 1.7f,   // the recording buyer's
+                P(0.5f, -27.3f), P(0f, -36f), HomeRig.Door
+            };
+
+            public static float Length(Vector3[] line, int from = 0, int to = -1)
+            {
+                if (to < 0) to = line.Length - 1;
+                var length = 0f;
+                for (var i = from + 1; i <= to; i++)
+                    length += Vector2.Distance(new Vector2(line[i - 1].x, line[i - 1].z), new Vector2(line[i].x, line[i].z));
+                return length;
+            }
+
+            private static Vector3 P(float x, float z) => new Vector3(x, WalkSurfaceY, z);
+        }
+
         public enum BlockMaterial { Sand, Building }
 
         // #153: one built cube, world center and size. Build() creates exactly these rows in list order;

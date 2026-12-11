@@ -65,7 +65,7 @@ namespace DeepDive.P4.Tests
         public void RecordedRoutesAreCleanAndTheirLengthsMatchTheirWaypoints()
         {
             var evidence = Load();
-            CollectionAssert.AreEquivalent(new[] { "a0", "a1", "a2", "a3", "b", "c", "d1", "d2", "e" }, evidence.routes.Select(r => r.id));
+            CollectionAssert.AreEquivalent(new[] { "a0", "a1", "a2", "a3", "b", "c", "d1", "d2", "e", "f", "g" }, evidence.routes.Select(r => r.id));
             foreach (var route in evidence.routes)
             {
                 Assert.IsFalse(route.fell, route.id + " fell");
@@ -123,6 +123,8 @@ namespace DeepDive.P4.Tests
         [TestCase("d1")]
         [TestCase("d2")]
         [TestCase("e")]
+        [TestCase("f")]   // #354 town line out
+        [TestCase("g")]   // #354 town line home
         public void RecordedRouteStillWalksWithTheRealController(string id)
         {
             var route = RouteOf(Load(), id);

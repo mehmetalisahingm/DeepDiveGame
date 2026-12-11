@@ -26,6 +26,9 @@ namespace DeepDive.Composition
         public static readonly Vector3 RampTop = new Vector3(-16.5f, TerraceY, RampMaxZ - 0.6f);
         public static readonly Vector3 TerraceMiddle = new Vector3(-17.5f, TerraceY, -1f);
         public static readonly Vector3 ViewPoint = new Vector3(-15.9f, TerraceY, 0.5f);
+        // #354: the beacon mast stands on shore-rock-3 west of the ramp, outside its rail.
+        public static readonly Vector3 BeaconBase = new Vector3(-19.4f, BeachY - 0.4f, -8.5f);
+        public const float BeaconHeight = 5.6f;
 
         public static float RampSlopeDegrees => Mathf.Atan2(TerraceY - BeachY, RampMaxZ - RampMinZ) * Mathf.Rad2Deg;
 
@@ -106,7 +109,46 @@ namespace DeepDive.Composition
             lantern.range = 7f;
             lantern.shadows = LightShadows.None;
             lantern.enabled = false;
-            root.AddComponent<LanternDriver>().Lantern = lantern;
+            // #354: the headland's beacon, the town line's west landmark. A tall mast on the rock west of the ramp, outside
+            // the rail, with a lantern on top: from the main street and the beach it marks where the line turns up onto the
+            // walk, by day as a mast and a pennant, by night as a light. Collider-free, like the rest of the dressing.
+            var top = BeaconBase.y + BeaconHeight;
+            Decor(dressing, "WestWalk_BeaconMast", new Vector3(BeaconBase.x, (BeaconBase.y + top) / 2f, BeaconBase.z), new Vector3(0.22f, BeaconHeight, 0.22f), wood);
+            // An open lantern: corner posts round a bulb that glows at night.
+            foreach (var (cx, cz) in new[] { (-0.22f, -0.22f), (0.22f, -0.22f), (-0.22f, 0.22f), (0.22f, 0.22f) })
+                Decor(dressing, "WestWalk_BeaconPost", new Vector3(BeaconBase.x + cx, top + 0.25f, BeaconBase.z + cz), new Vector3(0.05f, 0.5f, 0.05f), wood);
+            var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            bulb.name = "WestWalk_BeaconBulb";
+            bulb.transform.SetParent(dressing, false);
+            bulb.transform.SetPositionAndRotation(new Vector3(BeaconBase.x, top + 0.25f, BeaconBase.z), Quaternion.identity);
+            bulb.transform.localScale = Vector3.one * 0.32f;
+            Discard(bulb.GetComponent<Collider>());
+            var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var bulbOff = new Material(lit) { color = new Color(0.9f, 0.86f, 0.72f) };
+            var bulbOn = new Material(lit) { color = new Color(1f, 0.92f, 0.7f) };
+            bulbOn.EnableKeyword("_EMISSION");
+            bulbOn.SetColor("_EmissionColor", new Color(2.2f, 1.75f, 1.1f));
+            bulb.GetComponent<Renderer>().sharedMaterial = bulbOff;
+            Decor(dressing, "WestWalk_BeaconCap", new Vector3(BeaconBase.x, top + 0.55f, BeaconBase.z), new Vector3(0.62f, 0.1f, 0.62f), wood);
+            var pennant = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pennant.name = "WestWalk_BeaconPennant";
+            pennant.transform.SetParent(dressing, false);
+            pennant.transform.SetPositionAndRotation(new Vector3(BeaconBase.x + 0.55f, top - 0.6f, BeaconBase.z), Quaternion.identity);
+            pennant.transform.localScale = new Vector3(0.9f, 0.45f, 0.03f);
+            Discard(pennant.GetComponent<Collider>());
+            var red = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard")) { color = new Color(0.85f, 0.25f, 0.2f) };
+            pennant.GetComponent<Renderer>().sharedMaterial = red;
+            var beacon = new GameObject("WestWalk_BeaconLight").AddComponent<Light>();
+            beacon.transform.SetParent(dressing, false);
+            beacon.transform.position = new Vector3(BeaconBase.x, top + 0.25f, BeaconBase.z);
+            beacon.type = LightType.Point;
+            beacon.color = new Color(1f, 0.8f, 0.5f);
+            beacon.range = 9f;
+            beacon.shadows = LightShadows.None;
+            beacon.enabled = false;
+            var driver = root.AddComponent<LanternDriver>();
+            driver.Lanterns = new[] { lantern, beacon };
+            driver.Bulb = bulb.GetComponent<Renderer>(); driver.BulbOn = bulbOn; driver.BulbOff = bulbOff;
             Debug.Log("P302_WEST_WALK_READY slope=" + RampSlopeDegrees.ToString("0.0"));
         }
 
@@ -142,18 +184,25 @@ namespace DeepDive.Composition
 
         private sealed class LanternDriver : MonoBehaviour
         {
-            public Light Lantern;
+            public Light[] Lanterns;
+            public Renderer Bulb;
+            public Material BulbOn, BulbOff;
             private float next, current = -1f;
 
             private void Update()
             {
-                if (Lantern == null || Time.unscaledTime < next) return;
+                if (Lanterns == null || Time.unscaledTime < next) return;
                 next = Time.unscaledTime + 0.5f;
                 var intensity = LanternIntensity(SharedDaylight.Night());
                 if (Mathf.Abs(intensity - current) < 0.01f) return;
                 current = intensity;
-                Lantern.intensity = intensity;
-                Lantern.enabled = intensity > 0.02f;
+                foreach (var lantern in Lanterns)
+                {
+                    if (lantern == null) continue;
+                    lantern.intensity = intensity;
+                    lantern.enabled = intensity > 0.02f;
+                }
+                if (Bulb != null) Bulb.sharedMaterial = intensity > 0.02f ? BulbOn : BulbOff;
             }
         }
     }

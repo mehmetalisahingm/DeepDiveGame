@@ -50,35 +50,35 @@ namespace DeepDive.EditorTools
                 Fences(Group(root.transform, "Fences"));
                 Paving(Group(root.transform, "Paving"));
                 var props = Group(root.transform, "Props");
-                Lamp(props, "LampEastNear", new Vector2(3.7f, -18.2f), 180f);
-                Lamp(props, "LampWestNear", new Vector2(-3.7f, -18.2f), 0f);
-                Lamp(props, "LampEastMid", new Vector2(3.9f, -23.8f), 180f);
+                Lamp(props, "LampEastNear", new Vector2(3.7f, -18.1f), 180f);
+                Lamp(props, "LampWestNear", new Vector2(-3.7f, -18.1f), 0f);
+                Lamp(props, "LampEastMid", new Vector2(4.1f, -23.8f), 180f);
                 Lamp(props, "LampWestMid", new Vector2(-3.9f, -23.8f), 0f);
                 Lamp(props, "LampFishDoor", new Vector2(5.0f, -18.0f), 180f);   // #357: lights the fish shop door (the shop now stands where the east stall lamps were)
                 Lamp(props, "LampWestStall", new Vector2(-5.2f, -33.0f), 0f);
                 Lamp(props, "LampApproachEast", new Vector2(3.2f, -40.0f), 180f);
                 Lamp(props, "LampApproachWest", new Vector2(-3.0f, -39.2f), 0f);
-                Bunting(props, new Vector3(-3.7f, G + 3.1f, -18.2f), new Vector3(3.7f, G + 3.1f, -18.2f));
-                Bunting(props, new Vector3(-3.9f, G + 3.1f, -23.8f), new Vector3(3.9f, G + 3.1f, -23.8f));
+                Bunting(props, new Vector3(-3.7f, G + 3.1f, -18.1f), new Vector3(3.7f, G + 3.1f, -18.1f));
+                Bunting(props, new Vector3(-3.9f, G + 3.1f, -23.8f), new Vector3(4.1f, G + 3.1f, -23.8f));
                 Bunting(props, new Vector3(-3.0f, G + 3.1f, -39.2f), new Vector3(3.2f, G + 3.1f, -40.0f));
 
-                Palm(props, "shore-palm-1", new Vector2(12.7f, -17.0f), 20f);
-                Palm(props, "shore-palm-2", new Vector2(-11.7f, -17.0f), 140f);
+                Shore(props, "shore-palm-1", new Vector2(11.8f, -17.0f), 20f, 0.6f);   // 0.6: a larger palm reaches the route to the #357 fish shop door
+                Shore(props, "shore-palm-2", new Vector2(-11.7f, -17.1f), 140f, 0.7f);   // smaller: a full palm's fronds reach route b at this corner
                 // #301: was (12.8, -34.2), in the mouth of the south lane; now by the fence between the two lanes.
-                Palm(props, "shore-palm-2", new Vector2(-12.5f, -34.2f), 200f);
+                Palm(props, "shore-palm-2", new Vector2(-12.5f, -32.8f), 200f);
 
                 Cluster(props, "StallCrates", new Vector2(12.6f, -31.8f), 0f);
-                Cluster(props, "EastBarrels", new Vector2(12.6f, -19.6f), 90f);
-                Cluster(props, "MidCrates", new Vector2(6.8f, -34.4f), 15f);
-                Cluster(props, "WestCrates", new Vector2(-6.6f, -34.4f), -20f);
-                Shore(props, "shore-prop-anchor", new Vector2(8.4f, -17.6f), 120f, 0.9f);
-                Bench(props, "BenchEast", new Vector2(6.4f, -18.4f), 0f);
-                Bench(props, "BenchWest", new Vector2(-6.4f, -18.4f), 0f);
+                // #398: EastBarrels dropped - the #357 fish shop and its door route leave no spot there clear of the routes.
+                Cluster(props, "MidCrates", new Vector2(6.7f, -32.3f), 15f);
+                Cluster(props, "WestCrates", new Vector2(-6.8f, -33.3f), -20f);
+                Shore(props, "shore-prop-anchor", new Vector2(8.2f, -17.6f), 120f, 0.9f);
+                // #354: BenchEast dropped - between the unrepaired hull and the town there is no spot clear of the town line's beach leg and the other routes.
+                Bench(props, "BenchWest", new Vector2(-9.9f, -16.6f), 0f);
                 Planter(props, "PlanterEast", new Vector2(4.6f, -31.9f));
                 Planter(props, "PlanterWest", new Vector2(-4.4f, -31.9f));
-                Planter(props, "PlanterApproachEast", new Vector2(3.0f, -37.4f));
+                Planter(props, "PlanterApproachEast", new Vector2(2.2f, -40.8f));
                 // #296: light the store's corner where the side street turns, and point the way from the square.
-                Lamp(props, "LampStoreCorner", new Vector2(-1.5f, -21.3f), 180f);
+                Lamp(props, "LampStoreCorner", new Vector2(-1.5f, -22.1f), 180f);
                 Signpost(props, "SignStoreStreet", new Vector2(-4.0f, -25.6f), -90f);
                 // #301 east court: a planter in the middle to walk round, a lamp and a bench against its east fence, a palm in
                 // the far corner and crates in the other.
@@ -86,7 +86,16 @@ namespace DeepDive.EditorTools
                 Lamp(props, "LampEastCourt", new Vector2(26.0f, -26.2f), 180f);
                 Bench(props, "BenchEastCourt", new Vector2(25.4f, -29.8f), 270f);
                 Palm(props, "shore-palm-3", new Vector2(25.9f, -34.9f), 150f);
-                Cluster(props, "EastCourtCrates", new Vector2(22.7f, -34.3f), 10f);
+                Cluster(props, "EastCourtCrates", new Vector2(23.1f, -34.4f), 10f);
+                // #354 town line (ContinuousTownLayout.PedestrianLine), within the 14-light budget: the east landmark, a mast
+                // rising out of the court's planter with a pennant by day and a lantern by night, the first thing a walker sees
+                // coming out of either lane into the court (the east building hides it from the square; the north lane also has
+                // the court lamp); a lamp in the south lane, the line's darkest stretch between the square and the
+                // court; a lamp on the beach where the line leaves for the west walk (whose beacon is WestShoreWalk's). Checked
+                // against the line by P354TownLineTests on their drawn bounds.
+                LandmarkMast(props, "LandmarkEastCourt", new Vector2(24.0f, -28.0f));
+                Lamp(props, "LampSouthLane", new Vector2(14.9f, -32.4f), 90f);   // at the lane mouth, arm over it
+                Lamp(props, "LampWestLanding", new Vector2(-14.0f, -11.5f), -90f);   // clear of the hull part pickup (-12, -12.5)
 
                 var lighting = root.AddComponent<DressingLighting>();
                 lighting.Lamps = Lamps.ToArray(); lighting.Bulbs = Bulbs.ToArray();
@@ -108,7 +117,7 @@ namespace DeepDive.EditorTools
             var best = float.MaxValue;
             foreach (var route in evidence.routes)
                 for (var i = 0; i + 1 < route.waypoints.Length; i++)
-                    best = Mathf.Min(best, DistanceToSegment(p, new Vector2(route.waypoints[i].x, route.waypoints[i].z), new Vector2(route.waypoints[i + 1].x, route.waypoints[i + 1].z)));
+                    best = Mathf.Min(best, DistanceToSegment(p, new Vector2(route.waypoints[i].x, route.waypoints[i].y), new Vector2(route.waypoints[i + 1].x, route.waypoints[i + 1].y)));
             return best;
         }
 
@@ -264,6 +273,35 @@ namespace DeepDive.EditorTools
             light.type = LightType.Point;
             light.color = new Color(1f, 0.78f, 0.45f);
             light.range = 9f;
+            light.intensity = 0f;
+            light.shadows = LightShadows.None;
+            light.enabled = false;
+            Lamps.Add(light);
+        }
+
+        // #354: a landmark mast (6 m) with a pennant and a lantern cage on top whose light the night switches on like a lamp's.
+        private static void LandmarkMast(Transform parent, string name, Vector2 xz)
+        {
+            if (!Place(name, xz, 0.3f)) return;
+            var mast = Group(parent, name);
+            mast.position = new Vector3(xz.x, G, xz.y);
+            var wood = Kit("MI_WoodTrim");
+            var iron = Kit("MI_MetalOrnaments");
+            P410EquipmentStoreBuilder.Prim(mast, PrimitiveType.Cylinder, "Mast", new Vector3(0f, 3.0f, 0f), new Vector3(0.16f, 3.0f, 0.16f), wood);
+            // An open lantern: four thin corner posts round the bulb, so the light shows from every side.
+            foreach (var (cx, cz) in new[] { (-0.2f, -0.2f), (0.2f, -0.2f), (-0.2f, 0.2f), (0.2f, 0.2f) })
+                Cube(mast, "CagePost", new Vector3(cx, 6.2f, cz), new Vector3(0.04f, 0.5f, 0.04f), iron);
+            Cube(mast, "CageBase", new Vector3(0f, 5.94f, 0f), new Vector3(0.5f, 0.05f, 0.5f), iron);
+            Cube(mast, "Cap", new Vector3(0f, 6.5f, 0f), new Vector3(0.6f, 0.08f, 0.6f), iron);
+            Cube(mast, "Pennant", new Vector3(0.5f, 5.5f, 0f), new Vector3(0.85f, 0.42f, 0.03f), P4SharedHouseBuilder.Mat("LandmarkPennant", new Color(0.12f, 0.32f, 0.42f), 0.1f));
+            var bulb = P410EquipmentStoreBuilder.Prim(mast, PrimitiveType.Sphere, "Bulb", new Vector3(0f, 6.2f, 0f), new Vector3(0.3f, 0.3f, 0.3f), P4SharedHouseBuilder.Mat("BulbOff", new Color(0.9f, 0.86f, 0.72f), 0.5f));
+            Bulbs.Add(bulb.GetComponent<Renderer>());
+            var light = new GameObject("LampLight").AddComponent<Light>();
+            light.transform.SetParent(mast, false);
+            light.transform.localPosition = new Vector3(0f, 6.0f, 0f);
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.78f, 0.45f);
+            light.range = 12f;
             light.intensity = 0f;
             light.shadows = LightShadows.None;
             light.enabled = false;
