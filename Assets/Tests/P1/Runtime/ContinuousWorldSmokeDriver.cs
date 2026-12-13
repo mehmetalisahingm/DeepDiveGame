@@ -402,6 +402,18 @@ namespace DeepDive.P1.Lab
                 .Select(p => $"{p.OwnerClientId}:{p.transform.position.ToString("F3")}:swim={p.Swimming.Value}:seated={p.Seated.Value}");
             var sample = $"P46_WORLD_EVIDENCE reason={reason} t={Time.realtimeSinceStartup:F2} step={step} waypoint={waypoint} " +
                 $"position={PositionForReport(local)} target={target} dockIndex={report.dockIndex} peers=[{string.Join(";", peers)}]";
+            // Distinguish a peer still walking, a peer waiting for its PC panel,
+            // and a host blocked at the phase barrier. Preserve failure thresholds.
+            if (adapter != null && (step == 5 || step == 6))
+            {
+                var state = adapter.Session.State;
+                var barrier = adapter.IsAuthority && manager != null
+                    ? string.Join(";", manager.ConnectedClientsIds.OrderBy(id => id)
+                        .Select(id => progress.TryGetValue(id, out var value) ? $"{id}:{value}" : $"{id}:missing"))
+                    : "guest";
+                sample += $" phase={state.Phase} revision={state.Revision} pcOpened={report.pcOpened}" +
+                    $" pcPanel={HomePcView.PanelOpen} barrier=[{barrier}]";
+            }
             report.travelSamples.Add(sample);
             Debug.Log(sample);
         }
