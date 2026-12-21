@@ -86,7 +86,6 @@ namespace DeepDive.World
         private RecordingTuning tuning;
         private readonly List<ulong> recorders = new List<ulong>();
         private readonly RaycastHit[] occlusionBuffer = new RaycastHit[8];
-        private const float OwnCapsuleReach = 0.1f;
         private string resolvedSubjectId = "";
 
         // Light and depth for the camera tier's low-light rule (P4.3). The water is WaterField's
@@ -255,39 +254,13 @@ namespace DeepDive.World
         {
             if (!IsSpawned || !IsServer || session == null || recorders.Count == 0) return;
 
-            var deltaTime = Time.fixedDeltaTime;
             var subject = framingAnchor != null ? framingAnchor.position : transform.position;
 
             // The light belongs to the subject, not to whoever films it: resolved once per tick
             // at the subject's own depth, then judged per diver against their take's tier.
             var light01 = RecordingCameraRules.Light01(RecordingLight.Resolve(lightSource), SubjectDepth(subject));
-
-            for (var i = recorders.Count - 1; i >= 0; i--)
-            {
-                var player = new PlayerId(recorders[i]);
-                if (!session.IsRecording(player))
-                {
-                    recorders.RemoveAt(i);
-                    continue;
-                }
-
-                // A diver whose camera went away banks no time but does not fail retroactively -
-                // the take stays open and resumes if the camera comes back (IRecorderView).
-                if (!RecorderViews.TryGetActive(player, out var view)) continue;
-
-                var eye = view.EyePosition;
-                var framing = tuning;
-                if (view is IRecordingStabilityView stability && stability.ExtraOffAxisToleranceDegrees > 0f)
-                {
-                    framing = new RecordingTuning(tuning.MinDistanceMetres, tuning.MaxDistanceMetres,
-                        Mathf.Min(89f, tuning.MaxOffAxisDegrees + stability.ExtraOffAxisToleranceDegrees),
-                        tuning.MinFrameFill, tuning.IdealFrameFill, tuning.CenteringWeight);
-                }
-                var sample = RecordingCameraRules.Sample(eye, view.EyeForward, view.VerticalFieldOfViewDegrees,
-                    subject, subjectRadiusMetres, IsOccluded(eye, subject), framing, session.TierFor(player),
-                    light01);
-                session.Tick(player, deltaTime, sample);
-            }
+            RecordingSampling.Tick(session, recorders, tuning, subject, subjectRadiusMetres, light01,
+                occluderLayers, transform, occlusionBuffer, Time.fixedDeltaTime);
         }
 
         // Off the water (or with no WaterField at all) the subject counts as at the surface, which
@@ -295,31 +268,8 @@ namespace DeepDive.World
         private float SubjectDepth(Vector3 subject) =>
             WaterDepth.TryDepthAt(water, subject, out var depth) ? depth : 0f;
 
-        // Solid geometry between the camera and the subject makes the shot worthless. Hits on
-        // this subject's own hierarchy are skipped: its collider sits between the eye and its
-        // centre by definition, so counting it would refuse every shot. Anything else in the
-        // mask blocks. A buffer this size cannot realistically fill with self-hits alone, and a
-        // full buffer already contains a blocker, so overflow needs no separate case.
-        private bool IsOccluded(Vector3 eye, Vector3 subject)
-        {
-            var toSubject = subject - eye;
-            var distance = toSubject.magnitude;
-            if (distance <= 0.0001f) return false;
-
-            var hits = Physics.RaycastNonAlloc(eye, toSubject / distance, occlusionBuffer, distance,
-                occluderLayers, QueryTriggerInteraction.Ignore);
-
-            for (var i = 0; i < hits; i++)
-            {
-                var hit = occlusionBuffer[i].collider;
-                if (hit == null) continue;
-                if (hit.transform.IsChildOf(transform)) continue;
-                // Just under the water line the eye sits right above the diver's own capsule (#219). This check
-                // is given the eye, not the diver, but no other diver's capsule can be this close to it.
-                if (hit is CharacterController && occlusionBuffer[i].distance <= OwnCapsuleReach) continue;
-                return true;
-            }
-            return false;
-        }
+        // The occlusion rule itself is RecordingSampling's, shared with the boss (#403).
+        private bool IsOccluded(Vector3 eye, Vector3 subject) =>
+            RecordingSampling.IsOccluded(eye, subject, occluderLayers, transform, occlusionBuffer);
     }
 }
