@@ -1,6 +1,10 @@
 param(
     [string]$BuildPath = './Builds/P1-Integrated/DeepDiveGame-P1.x86_64',
-    [int]$Port = 18977
+    [int]$Port = 18977,
+    # #403: the guest films the live boss first; the host proves one recording right, one real clip that plays, published once.
+    [switch]$BossRecording,
+    # Real rendering (small visible windows) so the host can capture real clip frames. Needed with -BossRecording.
+    [switch]$Render
 )
 $ErrorActionPreference = 'Stop'
 $isWindowsPlatform = $env:OS -eq 'Windows_NT'
@@ -24,13 +28,15 @@ function Start-Game([string]$name, [string]$mode, [int]$count, [int]$port, [swit
         '-p46-mute', 1,
         '-logFile', $log
     )
-    if ($isWindowsPlatform) { $args += '-nographics' }
+    if ($Render) { $args += @('-screen-width', '640', '-screen-height', '360', '-screen-fullscreen', '0') }
+    elseif ($isWindowsPlatform) { $args += '-nographics' }
     else { $args += @('-screen-width', '320', '-screen-height', '200', '-screen-fullscreen', '0') }
+    if ($BossRecording) { $args += @('-p403-boss-recording', '1') }
     if ($Reload) { $args += @('-p4-boss-acceptance-reload', '1') }
     else { $args += @('-p4-boss-acceptance', '1') }
 
     $options = @{ FilePath=$BuildPath; ArgumentList=$args; PassThru=$true }
-    if ($isWindowsPlatform) { $options.WindowStyle = "Hidden" }
+    if ($isWindowsPlatform -and -not $Render) { $options.WindowStyle = "Hidden" }
     $p = Start-Process @options
     return [pscustomobject]@{ Name=$name; Process=$p; Report=$report; Log=$log }
 }
@@ -42,7 +48,7 @@ try {
     $client = Start-Game 'client1' 'client' 2 $Port
     $procs += $client
 
-    $deadline = (Get-Date).AddSeconds(390)
+    $deadline = (Get-Date).AddSeconds($(if ($BossRecording) { 550 } else { 390 }))
     while (@($procs | Where-Object { -not $_.Process.HasExited }).Count -gt 0 -and (Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 500
     }
@@ -73,6 +79,19 @@ try {
             ReadyReset=$r.readyReset
             Stopped=$r.stopped
             HostDone=$r.bossHostDone
+            Recorder=$r.bossRecRecorder
+            RecAimed=$r.bossRecAimed
+            RecStopped=$r.bossRecStopped
+            RecQueued=$r.bossRecQueued
+            RecQuality=$r.bossRecQuality
+            RecSeconds=$r.bossRecSeconds
+            RecClip=$r.bossRecClipReady
+            RecPlays=$r.bossRecPlays
+            RecFarRefused=$r.bossRecFarRefused
+            RecAtPc=$r.bossRecAtPc
+            RecPublished=$r.bossRecPublishAccepted
+            RecRepublishRefused=$r.bossRecRepublishRefused
+            RecOnce=$r.bossRecPublishedOnce
             Errors=($r.errors -join '; ')
         })
         if (-not $r.passed -or $entry.Process.ExitCode -ne 0) {
