@@ -18,6 +18,59 @@ namespace DeepDive.Core.Contracts
     {
     }
 
+    // #403: a filmable thing that is not its own NetworkObject. The live boss is one host authority on the
+    // session object (BossEncounterSessionBinding); every peer builds the same local body at the same place.
+    // Such a target carries a fixed key from the reserved range below. The client sends that key in the SAME
+    // targetId field a NetworkObject id travels in (wire format unchanged), and the host resolves it only from
+    // its own registry, never from anything the client claims about the target.
+    public interface IRecordingWorldTarget : IRecordingTarget
+    {
+        ulong WorldTargetKey { get; }
+    }
+
+    public static class RecordingWorldTargets
+    {
+        // NetworkObject ids count up from 1 and request ids stay below 2^63; bit 62 marks a world key.
+        public const ulong KeyFlag = 1UL << 62;
+
+        private static readonly System.Collections.Generic.Dictionary<ulong, IRecordingWorldTarget> Targets =
+            new System.Collections.Generic.Dictionary<ulong, IRecordingWorldTarget>();
+
+        public static bool IsWorldKey(ulong id) => (id & KeyFlag) != 0 && id < (1UL << 63);
+
+        public static ulong Key(uint localId) => KeyFlag | localId;
+
+        public static bool Register(IRecordingWorldTarget target)
+        {
+            if (target == null || !IsWorldKey(target.WorldTargetKey)) return false;
+            if (Targets.TryGetValue(target.WorldTargetKey, out var existing) && !ReferenceEquals(existing, target) &&
+                IsAlive(existing)) return false;
+            Targets[target.WorldTargetKey] = target;
+            return true;
+        }
+
+        public static void Unregister(IRecordingWorldTarget target)
+        {
+            if (target != null && Targets.TryGetValue(target.WorldTargetKey, out var existing) &&
+                ReferenceEquals(existing, target))
+                Targets.Remove(target.WorldTargetKey);
+        }
+
+        public static bool TryResolve(ulong key, out IRecordingTarget target)
+        {
+            target = null;
+            if (!IsWorldKey(key) || !Targets.TryGetValue(key, out var found) || !IsAlive(found)) return false;
+            target = found;
+            return true;
+        }
+
+        public static void Clear() => Targets.Clear();
+
+        // A destroyed Unity component compares equal to null only through UnityEngine.Object's operator.
+        private static bool IsAlive(IRecordingWorldTarget target) =>
+            target != null && (!(target is UnityEngine.Object unityObject) || unityObject != null);
+    }
+
     public readonly struct RecordingCandidate
     {
         public readonly ulong RequestId;

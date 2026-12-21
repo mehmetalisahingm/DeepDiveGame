@@ -248,6 +248,8 @@ namespace DeepDive.World
             boss.transform.position = DeepEncounterWorld.BossPosition;
             boss.transform.localScale = new Vector3(1.7f, 2.4f, 1.7f);
             boss.AddComponent<DeepBossHarpoonTarget>();
+            // #403: the same body is the boss's recording target; the host judges the shot, filmable only while Active.
+            boss.AddComponent<BossRecordingSubject>();
             bossRenderer = boss.GetComponent<Renderer>();
             bossCollider = boss.GetComponent<Collider>();
         }

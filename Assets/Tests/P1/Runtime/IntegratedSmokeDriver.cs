@@ -23,9 +23,9 @@ using UnityEngine.Rendering;
 namespace DeepDive.P1.Lab
 {
     // Opt-in automation only, never a scene component or a replacement game provider.
-    public sealed class IntegratedSmokeDriver : MonoBehaviour
+    public sealed partial class IntegratedSmokeDriver : MonoBehaviour
     {
-        [Serializable] public sealed class Result
+        [Serializable] public sealed partial class Result
         {
             public string mode, reason;
             public bool passed, connected, roster, ready, prep, dive, returned, readyReset;
@@ -252,7 +252,7 @@ namespace DeepDive.P1.Lab
             bool rejoinLeft = false, reconnectSent = false, sawOffline = false, lobbyLogged = false, unauthorizedSent = false, screenshot = false;
             bool diveScreenshot = false, shoreScreenshot = false;
             var leaveAt = 0f;
-            var duration = Shops ? 125f : LivingReload ? 40f : Living ? 230f : BossAcceptanceReload ? 50f : BossAcceptance ? 360f : RoleEffects ? 72f : WorldConditions ? 85f : DeepReload ? 40f : Deep ? 200f : FleetReload ? 40f : Fleet ? 200f : AcceptanceReload ? 40f : Acceptance ? 200f : MediaReload ? 40f : MediaFlow ? 120f : Explore ? 60f : Storage ? 100f : Home ? 96f : DayReload ? 40f : Day ? 90f : FleetRoute ? 260f : Trip ? 134f : Boat ? 78f : Town ? 76f : Event ? 114f : Record ? 100f : Hunt ? 58f + HuntExtra : 46f;
+            var duration = Shops ? 125f : LivingReload ? 40f : Living ? 230f : BossAcceptanceReload ? 50f : BossAcceptance ? (BossRecording ? 500f : 360f) : RoleEffects ? 72f : WorldConditions ? 85f : DeepReload ? 40f : Deep ? 200f : FleetReload ? 40f : Fleet ? 200f : AcceptanceReload ? 40f : Acceptance ? 200f : MediaReload ? 40f : MediaFlow ? 120f : Explore ? 60f : Storage ? 100f : Home ? 96f : DayReload ? 40f : Day ? 90f : FleetRoute ? 260f : Trip ? 134f : Boat ? 78f : Town ? 76f : Event ? 114f : Record ? 100f : Hunt ? 58f + HuntExtra : 46f;
             if (CoastParts) duration = 360f;
             else if (Trip && !FleetRoute) duration = 400f;
             else if (Boat && !FleetRoute) duration = 250f;
@@ -371,6 +371,8 @@ namespace DeepDive.P1.Lab
                 if (host && Day) HostDay(state);
                 if (host && Town) HostTown(state);
                 if (host && Record && !Town) SeedRecorderCamera(state);
+                if (host && BossRecording) SeedBossRecorderCamera(state);
+                if (BossRecording) { HostBossRecordingChecks(); GuestPublishBossClip(FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None).FirstOrDefault(p => p.IsOwner && p.IsSpawned)); }
                 if (host && Boat) HostSampleBoatRepair();
                 if (host && Record && (state.Phase == SessionPhase.Return || result.returned))
                     result.recordingPaid |= adapter.GetComponent<EconomyManager>().SharedBalance > 0;
@@ -403,7 +405,7 @@ namespace DeepDive.P1.Lab
                 // Plain -Record keeps the fixed P3 schedule relative to when Return REALLY began (20 s to walk to the buyer and hand in, +4 s to leave),
                 // because the dive now ends when the recorder is safe, not at a fixed second.
                 var recordRelative = Record && !MediaFlow && !Event && !Acceptance && returnPhaseAt > 0;
-                var lobbyDue = Living ? result.livingHostDone && Time.realtimeSinceStartup - livingDoneAt > 3f : BossAcceptance ? result.bossHostDone && returnPhaseAt > 0 && Time.realtimeSinceStartup - returnPhaseAt > 3f : Deep ? result.deepHostDone && Time.realtimeSinceStartup - deepDoneAt > 3f : Fleet ? result.fleetHostDone && Time.realtimeSinceStartup - fleetDoneAt > 3f : Acceptance ? AcceptanceLobbyReady() : FleetRoute ? result.tripDone && result.tripSaveReload : recordRelative ? Time.realtimeSinceStartup - returnPhaseAt > 20f : elapsed > (Shops ? 98 : MediaFlow ? 44 : Explore ? 48 : Storage ? 52 : Home ? 82 : Day ? 72 : Town ? 64 : Event ? 104 : Trip ? 124 : Boat ? 188 : Record ? 56 : Hunt ? 48 + HuntExtra : 36);
+                var lobbyDue = Living ? result.livingHostDone && Time.realtimeSinceStartup - livingDoneAt > 3f : BossAcceptance ? result.bossHostDone && returnPhaseAt > 0 && Time.realtimeSinceStartup - returnPhaseAt > 3f && (!BossRecording || result.bossRecHostDone || Time.realtimeSinceStartup - returnPhaseAt > 120f) : Deep ? result.deepHostDone && Time.realtimeSinceStartup - deepDoneAt > 3f : Fleet ? result.fleetHostDone && Time.realtimeSinceStartup - fleetDoneAt > 3f : Acceptance ? AcceptanceLobbyReady() : FleetRoute ? result.tripDone && result.tripSaveReload : recordRelative ? Time.realtimeSinceStartup - returnPhaseAt > 20f : elapsed > (Shops ? 98 : MediaFlow ? 44 : Explore ? 48 : Storage ? 52 : Home ? 82 : Day ? 72 : Town ? 64 : Event ? 104 : Trip ? 124 : Boat ? 188 : Record ? 56 : Hunt ? 48 + HuntExtra : 36);
                 if (CoastParts) lobbyDue = result.boatRepaired && result.boatPartsHidden && result.boatHintGone &&
                     boatFinalAt > 0 && Time.realtimeSinceStartup - boatFinalAt > 2f;
                 else if (Trip && !FleetRoute)
@@ -461,6 +463,7 @@ namespace DeepDive.P1.Lab
                 result.bossActiveSeen && result.bossShotSent && result.bossDefeatedPending && result.bossCompletedSeen &&
                 (!host || (result.bossSighting && result.bossDamageSeen && result.bossTwoAttackers && result.bossPartySafe &&
                     result.bossSaved && result.bossHostDone));
+            if (BossRecording) result.passed &= BossRecordingPassed(host);
             if (Living) result.passed &= result.livingFarRefused && result.livingBuildOk && (host || result.livingDuplicateRefused) && result.livingRolesOk && result.livingMirrorDev &&
                 result.livingEffectsMirrored && result.livingHomeVisual && result.livingSold && result.livingTownVisuals && result.livingOrderMirrored &&
                 (!host || (result.livingSeeded && result.livingSpendOk && result.livingEffectsHost && result.livingOrderPaidOnce && result.livingSavedOnDisk &&
@@ -776,6 +779,7 @@ namespace DeepDive.P1.Lab
                 nextInput = Time.realtimeSinceStartupAsDouble + 1.0 / 30;
                 if (result.dive && phase == SessionPhase.Lobby && (MediaFlow || Acceptance || Storage) &&
                     !WalkHomeAfterDive(local, players)) return;
+                if (WalkBossRecorderToPc(local, players, phase)) return;
                 // Legacy P4.5 role-effects room smoke: actual clients can spawn facing a
                 // forward-obstructed wall while the host can still travel +Z. Exercise a
                 // real owner-input lateral walk toward the ROOM CENTER before diving.
@@ -2099,6 +2103,7 @@ namespace DeepDive.P1.Lab
             var yaw = flat.sqrMagnitude > 0.0001f ? Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg : 0f;
             var pitch = -Mathf.Atan2(delta.y, Mathf.Max(0.01f, flat.magnitude)) * Mathf.Rad2Deg;
             local.SubmitLocalInput(Vector3.zero, yaw, pitch);
+            if (!BossFilmingAllowsFire(local, boss)) return;   // #403: the recorder films the live fight first
             if (boss.Phase == BossEncounterPhase.Active && Time.realtimeSinceStartup >= bossNextShot)
             {
                 bossNextShot = Time.realtimeSinceStartup + 0.9f;

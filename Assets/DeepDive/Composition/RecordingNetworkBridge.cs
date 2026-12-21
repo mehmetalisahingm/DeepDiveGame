@@ -252,7 +252,15 @@ namespace DeepDive.Composition
             if (!EyeRay.Raycast(ray.origin, ray.direction, TargetRange, QueryTriggerInteraction.Ignore,
                     player.GetComponent<CharacterController>(), out var hit)) return false;
             var networkObject = hit.collider.GetComponentInParent<NetworkObject>();
-            if (networkObject == null || !networkObject.IsSpawned || networkObject == player.NetworkObject)
+            // #403: a local world target (the boss body) sends its reserved key in the same field.
+            if (networkObject == null)
+            {
+                var world = hit.collider.GetComponentInParent<IRecordingWorldTarget>();
+                if (world == null || !RecordingWorldTargets.IsWorldKey(world.WorldTargetKey)) return false;
+                targetId = world.WorldTargetKey;
+                return true;
+            }
+            if (!networkObject.IsSpawned || networkObject == player.NetworkObject)
                 return false;
             if (!TryResolveRecordingTarget(networkObject, out _)) return false;
             targetId = networkObject.NetworkObjectId;
@@ -359,7 +367,16 @@ namespace DeepDive.Composition
 
             IRecordingTarget recordingTarget = null;
             var lockedNetworkObjectId = 0UL;
-            if (result == PlayerActionResult.Accepted && command == RecordingCommand.Start)
+            if (result == PlayerActionResult.Accepted && command == RecordingCommand.Start && hasTarget &&
+                RecordingWorldTargets.IsWorldKey(targetId))
+            {
+                // #403: only the host's own registry turns a world key into a target.
+                if (!RecordingWorldTargets.TryResolve(targetId, out recordingTarget) || !IsUsableTarget(recordingTarget))
+                    result = PlayerActionResult.InvalidTarget;
+                else
+                    lockedNetworkObjectId = targetId;
+            }
+            else if (result == PlayerActionResult.Accepted && command == RecordingCommand.Start)
             {
                 if (!hasTarget || !manager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out var targetObject) ||
                     targetObject == null || !targetObject.IsSpawned ||
