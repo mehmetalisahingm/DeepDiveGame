@@ -133,6 +133,11 @@ namespace DeepDive.Economy
             _subscribed = false;
         }
 
+        // Every subject a recording can be paid for. #403: the live boss films like any subject, on the same quality
+        // ladder (its channel value is D04/D09's balance, not a credit change here).
+        private static readonly string[] RecordingSubjects =
+            { "sea_bass", "tuna", "red_snapper", "grouper", "lanternfish", "event_bioluminescence", DeepProgressionIds.BossId };
+
         private void ConfigureDefaults()
         {
             if (_configured) return;
@@ -149,7 +154,7 @@ namespace DeepDive.Economy
             // Keep existing three prices unchanged for older saves/turn-ins.
             _priceBySpeciesId["grouper"] = 180;
             _priceBySpeciesId["lanternfish"] = 320;
-            foreach (var subject in new[] { "sea_bass", "tuna", "red_snapper", "grouper", "lanternfish", "event_bioluminescence" })
+            foreach (var subject in RecordingSubjects)
                 foreach (var price in _recordingRewardByQuality) _subjectRewards[(subject, price.Key)] = price.Value;
 
             _catalog["tube-1"] = new EquipmentDefinition("tube-1", "tube", 1, 100);
@@ -210,7 +215,7 @@ namespace DeepDive.Economy
             ConfigureDefaults();
             if (quality < 1 || quality > 4) throw new ArgumentOutOfRangeException(nameof(quality));
             _recordingRewardByQuality[quality] = Math.Max(0, credits);
-            foreach (var subject in new[] { "sea_bass", "tuna", "red_snapper", "grouper", "lanternfish", "event_bioluminescence" })
+            foreach (var subject in RecordingSubjects)
                 _subjectRewards[(subject, quality)] = Math.Max(0, credits);
         }
 
