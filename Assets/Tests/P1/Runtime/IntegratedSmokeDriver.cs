@@ -3942,6 +3942,23 @@ namespace DeepDive.P1.Lab
         }
 
         // The other player body is within a customer spot of the vendor counter (co-op visibility of the storefront).
+        // #357: the fish buyer's own building: one of it, sign, real materials, a solid counter between customer and clerk, no old stall.
+        private static bool FishShopStands(ServicePointAnchor buyer)
+        {
+            var buildings = buyer != null ? buyer.GetComponentsInChildren<ServiceBuildingLayout>(true) : new ServiceBuildingLayout[0];
+            if (buildings.Length != 1 || buyer.GetComponent<TownStorefront>() != null) return false;
+            var building = buildings[0];
+            var sign = building.transform.Find("Shell/SignText");
+            var counter = building.transform.Find("Collision/Counter");
+            if (building.Entrance == null || building.CustomerPoint == null || building.ShopkeeperPoint == null ||
+                sign == null || sign.GetComponent<TextMesh>() == null || sign.GetComponent<TextMesh>().text.Length == 0 ||
+                counter == null || !counter.TryGetComponent<Collider>(out var solid) || !solid.enabled) return false;
+            var chest = Vector3.up * 0.6f;
+            return building.GetComponentsInChildren<Renderer>().All(RendererSane) &&
+                   solid.Raycast(new Ray(building.CustomerPoint.position + chest, building.ShopkeeperPoint.position - building.CustomerPoint.position), out _,
+                       Vector3.Distance(building.CustomerPoint.position, building.ShopkeeperPoint.position));
+        }
+
         private void ShopsPeer(TownStorefront[] fronts)
         {
             var vendorFront = fronts.FirstOrDefault(f => f.ServiceType == ServicePointType.VehicleVendor);
@@ -3994,10 +4011,11 @@ namespace DeepDive.P1.Lab
             bool ok; string reason;
             switch (shopsStep)
             {
-                case 0:   // the four storefronts stand in this player's own scene: sign, lantern, real materials, an aimable counter
+                case 0:   // the stalls and the authored shop buildings stand in this player's own scene: sign, lantern, real materials, an aimable counter
                 {
-                    // The equipment service is now an authored building, not a fourth placeholder stall.
-                    var good = fronts.Length == TownServiceCatalog.All.Count - 1;
+                    // Two services are authored buildings, not placeholder stalls: the equipment store and, since #357, the fish shop.
+                    // Every other service still needs its stall, and each building is checked on its own below.
+                    var good = fronts.Length == TownServiceCatalog.All.Count - 2;
                     result.shopsStorefronts = fronts.Length;
                     foreach (var f in fronts)
                     {
@@ -4010,6 +4028,8 @@ namespace DeepDive.P1.Lab
                     var anchors = FindObjectsByType<ServicePointAnchor>(FindObjectsSortMode.None);
                     var shop = anchors.FirstOrDefault(a => a.Definition.ServiceId == TownServiceCatalog.EquipmentShopId);
                     var vendor = anchors.FirstOrDefault(a => a.Definition.ServiceId == TownServiceCatalog.VehicleVendorId);
+                    var fishBuyer = anchors.FirstOrDefault(a => a.Definition.ServiceId == TownServiceCatalog.FishBuyerId);
+                    good &= FishShopStands(fishBuyer);
                     var realStore = shop != null ? shop.GetComponentInChildren<EquipmentStoreLayout>(true) : null;
                     good &= shop != null && realStore != null && realStore.Register != null && realStore.CustomerPoint != null &&
                         shop.GetComponent<EquipmentStoreShopBinding>() != null && vendor != null &&
