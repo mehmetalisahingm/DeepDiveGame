@@ -255,6 +255,30 @@ namespace DeepDive.P4.Tests
             }, furnitureProxies: true);
         }
 
+        // CI run 51028638087: the guest carrying the engine touched the stern 10 cm past its stand, on the north half, and was
+        // sent round the bow again and again (samples (1.35, -13.23), (1.35, -13.13), (1.34, -12.50) from the same loop).
+        [Test]
+        public void OvershootingASternWorkPointNeverSendsTheWalkerRoundTheHull()
+        {
+            WithScenery(scene =>
+            {
+                var site = BuildSite(scene);
+                try
+                {
+                    Physics.SyncTransforms();
+                    var work = WorkPoints();
+                    foreach (var z in new[] { -13.55f, -13.23f, -13.13f, -12.9f, -12.5f })
+                        for (var i = 0; i < 2; i++)
+                        {
+                            var route = BoatRepairNetworkBinding.RouteAround(site.transform, P(1.35f, z), work[i]);
+                            Assert.IsTrue(route.All(w => w.x <= 1.36f), $"z={z} -> repair-work-{i}: " + string.Join(" ", route));
+                            Assert.IsTrue(WalkWithController(scene, new[] { P(1.3f, z) }.Concat(route).ToArray(), out var why), $"z={z} -> repair-work-{i}: {why}");
+                        }
+                }
+                finally { Object.DestroyImmediate(site); Physics.SyncTransforms(); }
+            }, furnitureProxies: true);
+        }
+
         [Test]
         public void FirstWorkPointWalksBackBehindSternAndSouthToRecoverCancelledMaterial()
         {

@@ -1170,6 +1170,10 @@ namespace DeepDive.P1.Lab
         private int boatOwnWorkMask;
         private readonly string[] boatOwnWorkPhases = new string[3];
 
+        private float boatHandsBusyAt = -10f;
+        // West of the stern, off the strip the host walks from its work point to the town side.
+        private static readonly Vector3 BoatGuestPark = new Vector3(-1.5f, 8.4f, -14.2f);
+
         private bool WalkRepair(NetworkPlayer local, Camera cam, Vector3 target, bool toDock)
         {
             var pos=local.transform.position; var next=target;
@@ -1287,6 +1291,9 @@ namespace DeepDive.P1.Lab
                 {boatNext=Time.realtimeSinceStartup+.8f;boatDuplicateRequest=local.LastActionRequestId.Value;local.SubmitPickupLocal();}
                 return;
             }
+            // The guest is done after its one part. Standing on at the stern it blocked the host face to face (0.78 m apart) for the
+            // rest of the run, so it steps aside like a person would.
+            if(!host && boatStep>=2 && site.OnCradle && !local.Swimming.Value){WalkRepair(local,cam,BoatGuestPark,false);return;}
             if(host && boatStep>=3 || !host && boatStep>=2){local.SubmitLocalInput(Vector3.zero,0);return;}
             if(sync!=null && (sync.BoatPartsMask.Value&(1<<index))!=0)
             {
@@ -1298,6 +1305,7 @@ namespace DeepDive.P1.Lab
             if(host && boatStep>=3 || !host && boatStep>=2){local.SubmitLocalInput(Vector3.zero,0);return;}
             if(local.RepairHandsBusy)
             {
+                boatHandsBusyAt=Time.realtimeSinceStartup;
                 var stand=site.StandPosition(index);stand.y=8.4f;
                 if(!WalkRepair(local,cam,stand,true))return;
                 AimAt(local,cam,site.SlotPosition(index),out var yaw,out var pitch);local.SubmitLocalInput(Vector3.zero,yaw,pitch);
@@ -1307,6 +1315,8 @@ namespace DeepDive.P1.Lab
                 if(local.RepairPlaced.Value)local.SubmitRepairHammerLocal();else local.SubmitPickupLocal();
                 return;
             }
+            // Hands empty after the last nail, but the finished part has not been replicated yet: wait, do not set off for a new one.
+            if((boatOwnWorkMask&(1<<index))!=0 && Time.realtimeSinceStartup-boatHandsBusyAt<2f){local.SubmitLocalInput(Vector3.zero,0);return;}
             if(boatWasAtDock)
             {
                 // Off the pier from the berth; from the beach cradle (#188) the next part walk starts on dry sand.
