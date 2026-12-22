@@ -3618,7 +3618,10 @@ namespace DeepDive.P1.Lab
                         var heading = target - local.transform.position;
                         var flat = heading; flat.y = 0;
                         var yaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
-                        local.SubmitLocalInput(Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * heading.normalized, yaw, 0);
+                        // Ease into the stand like the other drivers: at CI frame rates a full-speed walker overshot it by 0.45 m,
+                        // fell off the pier end (8.48 -> 7.73) and stood under the edge until the timeout (CI run 51082813298).
+                        var pace = tripOnBeach && target == stand ? TownStoreRoute.ApproachThrottle(flat.magnitude) : 1f;
+                        local.SubmitLocalInput(Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * heading.normalized * pace, yaw, 0);
                         return;
                     }
                     local.SubmitLocalInput(Vector3.zero, 0);
