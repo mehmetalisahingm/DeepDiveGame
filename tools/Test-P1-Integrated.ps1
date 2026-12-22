@@ -1,4 +1,4 @@
-param([ValidateSet(1,2,4)][int]$Players = 4, [int]$Port = 18777, [switch]$Capture, [switch]$Hunt, [switch]$Record, [switch]$Event, [switch]$Town, [switch]$Boat, [switch]$CoastParts, [switch]$Trip, [switch]$Day, [switch]$HomeSleep, [switch]$Storage, [switch]$Explore, [switch]$Media, [switch]$Acceptance, [switch]$Fleet, [switch]$Deep, [switch]$Living, [switch]$RoleEffects, [switch]$WorldConditions, [switch]$Shops, [switch]$Unified, [string]$BuildPath = '', [string]$TripVehicle = '', [string]$TripRoute = '', [string]$CampaignSeed = '', [string]$HuntFish = '', [int]$HuntExtra = 0)
+param([ValidateSet(1,2,4)][int]$Players = 4, [int]$Port = 18777, [switch]$Capture, [switch]$Hunt, [switch]$Record, [switch]$Event, [switch]$Town, [switch]$Boat, [switch]$CoastParts, [switch]$Trip, [switch]$Day, [switch]$HomeSleep, [switch]$Storage, [switch]$Explore, [switch]$Media, [switch]$Acceptance, [switch]$Fleet, [switch]$Deep, [switch]$Living, [switch]$RoleEffects, [switch]$WorldConditions, [switch]$Shops, [switch]$Unified, [string]$BuildPath = '', [string]$TripVehicle = '', [string]$TripRoute = '', [string]$CampaignSeed = '', [string]$HuntFish = '', [int]$HuntExtra = 0, [switch]$Mute)
 $ErrorActionPreference = 'Stop'
 if ($CoastParts -and $Players -ne 2) { throw 'CoastParts senaryosu host + guest (Players 2) gerektirir.' }
 $p1Root = Split-Path -Parent $PSScriptRoot
@@ -39,6 +39,7 @@ function Start-P1Integrated([string]$Name, [string]$Mode, [string]$Reason = '') 
         if ($p1IsWindows) { $p1Args += '-nographics' }
         else { $p1Args += @('-screen-width', '320', '-screen-height', '200', '-screen-fullscreen', '0') }
     }
+    if ($Mute) { $p1Args += @('-p46-mute', '1') }
     if (-not $Unified) {
         if ($Reason) { $p1Args += @('-p1-reason', $Reason) }
         if ($Hunt) { $p1Args += @('-p2-hunt', '1') }

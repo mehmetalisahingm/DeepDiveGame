@@ -160,7 +160,11 @@ namespace DeepDive.Composition
                 // #188: a work point straight behind an end (within the hull's width, between its rim and the lane), as
                 // the two stern points are. Racks and stands further out or to the side are not.
                 var behindEnd = Mathf.Abs(b.z) >= hitL && Mathf.Abs(b.z) < end && Mathf.Abs(b.x) < hitW;
-                if (Blocked(a, b, hitW, hitL))
+                // Already past the same end of the hull as that work point: the pad (not the hull) is all that is in between.
+                // A walker who overshot the stand by 10 cm and touched the stern on its north half was otherwise sent round
+                // the far end, came back, overshot again, and never placed the part (CI run 51028638087).
+                var atThatEnd = behindEnd && a.z * b.z > 0f && Mathf.Abs(a.z) >= size.Length * .5f;
+                if (!atThatEnd && Blocked(a, b, hitW, hitL))
                 {
                     // Local +x is the hull's south side at the S1 yaw (90); pick it from the cradle frame, not the world.
                     var side = Vector3.Dot(hull.right, Vector3.back) >= 0f ? 1f : -1f;

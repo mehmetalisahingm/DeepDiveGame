@@ -1170,6 +1170,10 @@ namespace DeepDive.P1.Lab
         private int boatOwnWorkMask;
         private readonly string[] boatOwnWorkPhases = new string[3];
 
+        private float boatHandsBusyAt = -10f;
+        // West of the stern, off the strip the host walks from its work point to the town side.
+        private static readonly Vector3 BoatGuestPark = new Vector3(-1.5f, 8.4f, -14.2f);
+
         private bool WalkRepair(NetworkPlayer local, Camera cam, Vector3 target, bool toDock)
         {
             var pos=local.transform.position; var next=target;
@@ -1287,6 +1291,9 @@ namespace DeepDive.P1.Lab
                 {boatNext=Time.realtimeSinceStartup+.8f;boatDuplicateRequest=local.LastActionRequestId.Value;local.SubmitPickupLocal();}
                 return;
             }
+            // The guest is done after its one part. Standing on at the stern it blocked the host face to face (0.78 m apart) for the
+            // rest of the run, so it steps aside like a person would.
+            if(!host && boatStep>=2 && site.OnCradle && !local.Swimming.Value){WalkRepair(local,cam,BoatGuestPark,false);return;}
             if(host && boatStep>=3 || !host && boatStep>=2){local.SubmitLocalInput(Vector3.zero,0);return;}
             if(sync!=null && (sync.BoatPartsMask.Value&(1<<index))!=0)
             {
@@ -1298,6 +1305,7 @@ namespace DeepDive.P1.Lab
             if(host && boatStep>=3 || !host && boatStep>=2){local.SubmitLocalInput(Vector3.zero,0);return;}
             if(local.RepairHandsBusy)
             {
+                boatHandsBusyAt=Time.realtimeSinceStartup;
                 var stand=site.StandPosition(index);stand.y=8.4f;
                 if(!WalkRepair(local,cam,stand,true))return;
                 AimAt(local,cam,site.SlotPosition(index),out var yaw,out var pitch);local.SubmitLocalInput(Vector3.zero,yaw,pitch);
@@ -1307,6 +1315,8 @@ namespace DeepDive.P1.Lab
                 if(local.RepairPlaced.Value)local.SubmitRepairHammerLocal();else local.SubmitPickupLocal();
                 return;
             }
+            // Hands empty after the last nail, but the finished part has not been replicated yet: wait, do not set off for a new one.
+            if((boatOwnWorkMask&(1<<index))!=0 && Time.realtimeSinceStartup-boatHandsBusyAt<2f){local.SubmitLocalInput(Vector3.zero,0);return;}
             if(boatWasAtDock)
             {
                 // Off the pier from the berth; from the beach cradle (#188) the next part walk starts on dry sand.
@@ -3608,7 +3618,10 @@ namespace DeepDive.P1.Lab
                         var heading = target - local.transform.position;
                         var flat = heading; flat.y = 0;
                         var yaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
-                        local.SubmitLocalInput(Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * heading.normalized, yaw, 0);
+                        // Ease into the stand like the other drivers: at CI frame rates a full-speed walker overshot it by 0.45 m,
+                        // fell off the pier end (8.48 -> 7.73) and stood under the edge until the timeout (CI run 51082813298).
+                        var pace = tripOnBeach && target == stand ? TownStoreRoute.ApproachThrottle(flat.magnitude) : 1f;
+                        local.SubmitLocalInput(Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * heading.normalized * pace, yaw, 0);
                         return;
                     }
                     local.SubmitLocalInput(Vector3.zero, 0);
@@ -3942,6 +3955,23 @@ namespace DeepDive.P1.Lab
         }
 
         // The other player body is within a customer spot of the vendor counter (co-op visibility of the storefront).
+        // #357: the fish buyer's own building: one of it, sign, real materials, a solid counter between customer and clerk, no old stall.
+        private static bool FishShopStands(ServicePointAnchor buyer)
+        {
+            var buildings = buyer != null ? buyer.GetComponentsInChildren<ServiceBuildingLayout>(true) : new ServiceBuildingLayout[0];
+            if (buildings.Length != 1 || buyer.GetComponent<TownStorefront>() != null) return false;
+            var building = buildings[0];
+            var sign = building.transform.Find("Shell/SignText");
+            var counter = building.transform.Find("Collision/Counter");
+            if (building.Entrance == null || building.CustomerPoint == null || building.ShopkeeperPoint == null ||
+                sign == null || sign.GetComponent<TextMesh>() == null || sign.GetComponent<TextMesh>().text.Length == 0 ||
+                counter == null || !counter.TryGetComponent<Collider>(out var solid) || !solid.enabled) return false;
+            var chest = Vector3.up * 0.6f;
+            return building.GetComponentsInChildren<Renderer>().All(RendererSane) &&
+                   solid.Raycast(new Ray(building.CustomerPoint.position + chest, building.ShopkeeperPoint.position - building.CustomerPoint.position), out _,
+                       Vector3.Distance(building.CustomerPoint.position, building.ShopkeeperPoint.position));
+        }
+
         private void ShopsPeer(TownStorefront[] fronts)
         {
             var vendorFront = fronts.FirstOrDefault(f => f.ServiceType == ServicePointType.VehicleVendor);
@@ -3994,10 +4024,11 @@ namespace DeepDive.P1.Lab
             bool ok; string reason;
             switch (shopsStep)
             {
-                case 0:   // the four storefronts stand in this player's own scene: sign, lantern, real materials, an aimable counter
+                case 0:   // the stalls and the authored shop buildings stand in this player's own scene: sign, lantern, real materials, an aimable counter
                 {
-                    // The equipment service is now an authored building, not a fourth placeholder stall.
-                    var good = fronts.Length == TownServiceCatalog.All.Count - 1;
+                    // Two services are authored buildings, not placeholder stalls: the equipment store and, since #357, the fish shop.
+                    // Every other service still needs its stall, and each building is checked on its own below.
+                    var good = fronts.Length == TownServiceCatalog.All.Count - 2;
                     result.shopsStorefronts = fronts.Length;
                     foreach (var f in fronts)
                     {
@@ -4010,6 +4041,8 @@ namespace DeepDive.P1.Lab
                     var anchors = FindObjectsByType<ServicePointAnchor>(FindObjectsSortMode.None);
                     var shop = anchors.FirstOrDefault(a => a.Definition.ServiceId == TownServiceCatalog.EquipmentShopId);
                     var vendor = anchors.FirstOrDefault(a => a.Definition.ServiceId == TownServiceCatalog.VehicleVendorId);
+                    var fishBuyer = anchors.FirstOrDefault(a => a.Definition.ServiceId == TownServiceCatalog.FishBuyerId);
+                    good &= FishShopStands(fishBuyer);
                     var realStore = shop != null ? shop.GetComponentInChildren<EquipmentStoreLayout>(true) : null;
                     good &= shop != null && realStore != null && realStore.Register != null && realStore.CustomerPoint != null &&
                         shop.GetComponent<EquipmentStoreShopBinding>() != null && vendor != null &&
