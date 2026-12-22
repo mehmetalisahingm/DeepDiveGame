@@ -781,6 +781,45 @@ namespace DeepDive.P4.Tests
             Assert.IsFalse(DeepDive.P1.Lab.TownStoreRoute.BlocksEntry(0, outside));
         }
 
+        // #207, CI run 51028638168: three guests locked at the shared (0, -24) on the way home.
+        [Test]
+        public void FourPlayersWalkHomeInSeparateClearLanes()
+        {
+            var zs = new[] { -16f, -24f, DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeDoorQueueZ };
+            foreach (var z in zs)
+            {
+                for (var slot = 1; slot < 4; slot++)
+                    Assert.GreaterOrEqual(DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeStreetStop(slot, 4, z).x -
+                        DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeStreetStop(slot - 1, 4, z).x, 2f * (Radius + Skin), "two bodies fit side by side");
+                Assert.AreEqual(0f, DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeStreetStop(1, 2, z).x, .001f, "two players keep the old line");
+            }
+            ContinuousTownScene.With(scene =>
+            {
+                for (var slot = 0; slot < 4; slot++)
+                {
+                    var route = new List<Vector2> { new Vector2(-6.5f, -11.2f) };
+                    route.AddRange(zs.Select(z => XZ(DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeStreetStop(slot, 4, z))));
+                    route.Add(XZ(HomeEntrance.InsideLanding));
+                    var walk = WalkWithRadius(Radius + Skin, route.ToArray());
+                    Assert.IsEmpty(walk.Failures, Report("home lane " + slot, walk));
+                }
+            }, furnitureProxies: true);
+        }
+
+        [Test]
+        public void TheHouseDoorTakesOneReturningDiverAtATime()
+        {
+            var queue = DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeDoorQueueZ;
+            Vector3 Head(int slot) => DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeStreetStop(slot, 4, queue);
+            bool Taken(int me, int peer, Vector3 at) => DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeDoorTaken(me, peer, at);
+            var inDoor = HomeEntrance.InsideLanding + Vector3.forward;
+            Assert.IsTrue(Taken(0, 3, inDoor)); Assert.IsTrue(Taken(3, 0, inDoor));
+            Assert.IsFalse(Taken(0, 3, ContinuousTownLayout.HomeOrigin + new Vector3(4.95f, 0f, 5f)), "past the landing the door is free");
+            // Everyone at the head of their lane at once: exactly the lowest slot goes.
+            for (var me = 0; me < 4; me++)
+                Assert.AreEqual(me != 0, Enumerable.Range(0, 4).Any(peer => peer != me && Taken(me, peer, Head(peer))), "slot " + me);
+        }
+
         [Test]
         public void FourPlayerDockQueueLeavesTheCentreLaneOpenUntilFrontArrives()
         {
