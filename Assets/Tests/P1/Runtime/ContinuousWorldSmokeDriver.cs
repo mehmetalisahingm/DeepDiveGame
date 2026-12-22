@@ -445,6 +445,7 @@ namespace DeepDive.P1.Lab
             report.trace.Add(value + " " + adapter.Session.State.Phase + " " + local.transform.position);
             Debug.Log("P46_WORLD_STEP " + report.trace.Last());
         }
+        private bool homeDoorWaiting, homeDoorEntered;
         private void SetRoute(IEnumerable<Vector3> points) { route = points.ToList(); waypoint = 0; }
         private static Vector3 P(float x, float z) => new Vector3(x, ContinuousTownLayout.WalkSurfaceY, z);
         private static Vector3 H(float x, float z) => ContinuousTownLayout.HomeOrigin + new Vector3(x, 0f, z);
@@ -475,7 +476,10 @@ namespace DeepDive.P1.Lab
         {
             yield return P(-6.5f, -8.7f); yield return P(-6.5f, -11.2f);
             // Return west of the cradle; do not cut through its collision hull at x=0, z=-12.5.
-            yield return P(0f, -16f); yield return P(0f, -24f); yield return P(0f, -36f);
+            // #207 (CI run 51028638168): three guests walked to the same (0, -24), met 0.74-0.77 m apart, 0.37-0.59 m from
+            // it, and stood there until the timeout: none could get within 0.3 m. Four divers now walk home side by side.
+            yield return HomeStreetStop(slot, expected, -16f); yield return HomeStreetStop(slot, expected, -24f);
+            yield return HomeStreetStop(slot, expected, HomeDoorQueueZ);
             yield return HomeEntrance.InsideLanding; yield return H(4.95f, 5f);
             if (expected == 4)
             {
@@ -492,6 +496,25 @@ namespace DeepDive.P1.Lab
                 yield return H(4.95f, -2.5f);
                 yield return HomeReturnStop(slot);
             }
+        }
+        public const float HomeDoorQueueZ = -36f;
+        // Lanes 0.9 m apart (a diver is 0.7 m wide), centred on the street. One or two players keep the old centre line.
+        public static Vector3 HomeStreetStop(int playerSlot, int players, float z) =>
+            P(players == 4 ? (playerSlot - 1.5f) * .9f : 0f, z);
+        // The house has one door, so the lanes meet there. A diver waits in its own lane while someone is between the queue
+        // line and the inside landing, or while a lower slot still stands at the head of its lane.
+        public static bool HomeDoorTaken(int playerSlot, int peerSlot, Vector3 peer)
+        {
+            var landing = HomeEntrance.InsideLanding;
+            if (Mathf.Abs(peer.x - landing.x) < 1.8f && peer.z < HomeDoorQueueZ - .5f && peer.z > landing.z - .8f) return true;
+            var head = HomeStreetStop(peerSlot, 4, HomeDoorQueueZ);
+            return peerSlot < playerSlot && Vector2.Distance(new Vector2(peer.x, peer.z), new Vector2(head.x, head.z)) < .5f;
+        }
+        private bool HomeDoorBusy()
+        {
+            foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
+                if (p.IsSpawned && p != local && HomeDoorTaken(slot, (int)p.OwnerClientId, p.transform.position)) return true;
+            return false;
         }
         public static Vector3 HomeReturnStop(int playerSlot) => H(2f + playerSlot * .8f, -2.4f);
         public static Vector3 HomeReturnApproach(int playerSlot) => H(2f + playerSlot * .8f, -.8f);
@@ -596,6 +619,17 @@ namespace DeepDive.P1.Lab
                 if (dockRearWaiting)
                     Debug.Log($"P207_DOCK_QUEUE_RELEASE slot={slot} position={local.transform.position}");
                 dockRearWaiting = false;
+            }
+            // #207: single file through the house door on the way home (see HomeDoorTaken).
+            if (step == 5 && expected == 4 && waypoint == 5 && !homeDoorEntered)
+            {
+                if (HomeDoorBusy())
+                {
+                    if (!homeDoorWaiting) Debug.Log($"P207_HOME_DOOR_WAIT slot={slot} at={local.transform.position}");
+                    homeDoorWaiting = true; Stop(); return false;
+                }
+                Debug.Log($"P207_HOME_DOOR_ENTER slot={slot} waited={homeDoorWaiting} at={local.transform.position}");
+                homeDoorEntered = true;
             }
             var target = route[waypoint];
             var heading = target - local.transform.position;
