@@ -1,4 +1,4 @@
-param([ValidateSet(1,2,4)][int]$Players = 2, [int]$Port = 19777, [string]$BuildPath = '', [switch]$Render, [switch]$Perf, [switch]$PerfProfile, [switch]$DockRush, [switch]$DockFixed, [switch]$DockReverse, [switch]$ManualHelm, [switch]$HelmDisconnect, [string]$CampaignSeed = '')
+param([ValidateSet(1,2,4)][int]$Players = 2, [int]$Port = 19777, [string]$BuildPath = '', [switch]$Render, [switch]$Perf, [switch]$PerfProfile, [switch]$DockRush, [switch]$DockFixed, [switch]$DockReverse, [switch]$ManualHelm, [switch]$HelmDisconnect, [switch]$AnchorDive, [string]$CampaignSeed = '')
 $ErrorActionPreference = 'Stop'
 if ($HelmDisconnect) { $ManualHelm = $true }
 $worldRoot = Split-Path -Parent $PSScriptRoot
@@ -9,8 +9,8 @@ else { $worldBuild = Join-Path $worldRoot 'Builds/P1-Integrated/DeepDiveGame-P1.
 if (-not (Test-Path -LiteralPath $worldBuild)) { throw "Integrated player missing: $worldBuild" }
 $worldRun = Join-Path $worldRoot ('Logs/P46-world-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + $Players)
 New-Item -ItemType Directory -Path $worldRun | Out-Null
-if ($ManualHelm) {
-    if ($Players -ne 4) { throw 'The manual helm check requires four players.' }
+if ($ManualHelm -or $AnchorDive) {
+    if ($Players -ne 4) { throw 'The manual helm and anchor-dive checks require four players (four-player campaign seed).' }
     if (-not $CampaignSeed) { $CampaignSeed = Join-Path $worldRoot 'docs/reports/evidence/p170-product/four-player0.json.campaign.json' }
     Copy-Item -LiteralPath $CampaignSeed -Destination (Join-Path $worldRun 'player0.json.campaign.json')
 }
@@ -30,7 +30,8 @@ try {
         if ($DockRush) { $worldArgs += @('-p326-dock-rush', 1) }
         if ($DockFixed) { $worldArgs += @('-p326-dock-fixed', 1) }
         if ($DockReverse) { $worldArgs += @('-p326-dock-reverse', 1) }
-        if ($ManualHelm) { $worldArgs += @('-p411-helm-check', 1) }
+        if ($ManualHelm -and -not $AnchorDive) { $worldArgs += @('-p411-helm-check', 1) }
+        if ($AnchorDive) { $worldArgs += @('-p361-anchor-dive', 1) }   # #361: anchor, dive from the boat, back aboard, two spots
         if ($HelmDisconnect) { $worldArgs += @('-p411-helm-disconnect', 1) }
         # #327: -PerfProfile also writes the host's development-player profiler capture (Unity's own .raw) for P327ProfileDigest.
         if ($PerfProfile -and $worldSlot -eq 0) { $worldArgs += @('-profiler-enable', '-profiler-log-file', ('"{0}"' -f (Join-Path $worldRun 'player0.raw')), '-profiler-maxusedmemory', '1073741824') }
@@ -46,7 +47,7 @@ try {
         } while (-not $worldConnected -and -not $worldProcess.HasExited -and (Get-Date) -lt $worldConnectLimit)
         if (-not $worldConnected) { throw "Player $worldSlot did not connect. $worldLog" }
     }
-    $worldLimit = (Get-Date).AddSeconds(240)
+    $worldLimit = (Get-Date).AddSeconds($(if ($AnchorDive) { 500 } else { 240 }))
     while (@($worldProcesses | Where-Object {-not $_.Process.HasExited}).Count -gt 0 -and (Get-Date) -lt $worldLimit) {
         Start-Sleep -Milliseconds 500
     }
@@ -61,6 +62,30 @@ try {
     }
     Write-Output "Evidence: $worldRun"
     if ($worldFailures.Count -gt 0) { throw ($worldFailures -join "`n") }
+    if ($AnchorDive) {
+        $anchorReports = @($worldProcesses | ForEach-Object { Get-Content -LiteralPath $_.Report -Raw | ConvertFrom-Json })
+        if (@($anchorReports | Where-Object anchorRejectSeen).Count -lt 1) { throw 'The helm was not refused while a diver was still outside.' }
+        if (@($anchorReports | Where-Object { $_.anchorCaught -and $_.anchorPaidOnce }).Count -ne 1) { throw 'Expected one diver with a real catch at anchor, sold ashore and paid once.' }
+        # The reopened campaign keeps the same sale: a fresh host restores it and reads the same sold captures and balance.
+        $anchorHost = $anchorReports[0]
+        $anchorReloadReport = Join-Path $worldRun 'anchor-reload.json'
+        Copy-Item -LiteralPath (Join-Path $worldRun 'player0.json.campaign.json') -Destination ($anchorReloadReport + '.campaign.json')
+        $anchorReloadArgs = @('-batchmode') + $(if ($worldIsWindows -and -not $Render) { @('-nographics') } else { @('-screen-width', '320', '-screen-height', '200', '-screen-fullscreen', '0') }) +
+            @('-p46-world-role', 'host', '-p46-world-count', 1, '-p46-world-slot', 0, '-p46-world-port', ($Port + 2), '-p361-anchor-reload', 1, '-p46-mute', 1,
+              '-p1-report', ('"{0}"' -f $anchorReloadReport), '-logFile', ('"{0}"' -f (Join-Path $worldRun 'anchor-reload.log')))
+        if ($worldIsWindows) { $anchorReload = Start-Process -FilePath $worldBuild -ArgumentList $anchorReloadArgs -WindowStyle Hidden -PassThru }
+        else { $anchorReload = Start-Process -FilePath $worldBuild -ArgumentList $anchorReloadArgs -PassThru }
+        if (-not $anchorReload.WaitForExit(60000)) { Stop-Process -Id $anchorReload.Id -Force; throw 'Anchor reload process timed out.' }
+        $anchorReopened = Get-Content -LiteralPath $anchorReloadReport -Raw | ConvertFrom-Json
+        if (-not $anchorReopened.passed) { throw ('Anchor reload failed: ' + ($anchorReopened.errors -join '; ')) }
+        if (($anchorReopened.anchorSoldIds -join ',') -ne ($anchorHost.anchorSoldIds -join ',') -or $anchorReopened.anchorBalance -ne $anchorHost.anchorBalance) {
+            throw ("Reopened campaign differs: sold=" + ($anchorReopened.anchorSoldIds -join ',') + " balance=" + $anchorReopened.anchorBalance +
+                   " vs run sold=" + ($anchorHost.anchorSoldIds -join ',') + " balance=" + $anchorHost.anchorBalance)
+        }
+        Write-Output ('Anchor dive PASS: sites=' + $anchorHost.anchorSites + ' maxDrift=' + (($anchorReports | ForEach-Object anchorMaxDrift | Measure-Object -Maximum).Maximum) +
+            ' sold=' + $anchorHost.anchorSoldIds.Count + ' balance=' + $anchorHost.anchorBalance + ' reopened: same sale and balance')
+        return
+    }
     if ($ManualHelm) {
         $helmReports = @($worldProcesses | ForEach-Object { Get-Content -LiteralPath $_.Report -Raw | ConvertFrom-Json })
         if ($HelmDisconnect) {
