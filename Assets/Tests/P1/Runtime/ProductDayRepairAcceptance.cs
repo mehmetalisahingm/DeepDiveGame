@@ -18,6 +18,7 @@ namespace DeepDive.P1.Lab
         private float reconnectAt, clockRate, midnightObservedAt;
         private bool repairHomeExitWaiting;
         private bool repairDoorCleared;
+        private bool morningHold;
 
         // After a real mid-session reconnect the winning guest has a NEW NGO
         // OwnerClientId (e.g. 4, not slot 2). Order the physical home hallway
@@ -41,6 +42,11 @@ namespace DeepDive.P1.Lab
         public static bool ShouldClearRepairDoor(int slot, float x, float z) =>
             slot != 2 && Mathf.Abs(x - ContinuousTownLayout.HomeRig.Door.x) < 1f &&
             z > ContinuousTownLayout.HomeRig.Door.z - .6f;
+
+        // #207, CI run 51070732601 (second attempt): midnight put the crew back at their beds, but until phase 5 the guests
+        // kept walking to the park point outside, piled up at the front wall, and phase 5 then froze them there:
+        // slot 3 on the inside landing (-0.23, -43.05), the point the host has to pass. Stay at the morning place.
+        public static bool HoldsMorningPlace(int phase, float z) => phase == 4 && z < ContinuousTownLayout.HomeRig.Door.z;
 
         private bool WaitForRepairHomeExitLane()
         {
@@ -204,6 +210,11 @@ namespace DeepDive.P1.Lab
                     Stop(); return false;
                 }
                 return true;
+            }
+            if (HoldsMorningPlace(repairPhase, local.transform.position.z))
+            {
+                if (!morningHold) Debug.Log($"P207_MORNING_HOLD slot={report.slot} pos={local.transform.position}");
+                morningHold = true; Stop(); return false;
             }
             var park = P(10 + report.slot * 1.2f, -23);
             // The observer in launch slot 3 stopped against the equipment-store

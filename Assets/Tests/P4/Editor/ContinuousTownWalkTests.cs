@@ -887,6 +887,15 @@ namespace DeepDive.P4.Tests
         }
 
         [Test]
+        public void MidnightCrewStaysAtTheMorningPlaceUntilTheExitQueueStarts()
+        {
+            for (var slot = 0; slot < 4; slot++)
+                Assert.IsTrue(DeepDive.P1.Lab.ProductDaySmokeDriver.HoldsMorningPlace(4, ContinuousTownLayout.HomeRig.Spawn(slot).z), "slot " + slot);
+            Assert.IsFalse(DeepDive.P1.Lab.ProductDaySmokeDriver.HoldsMorningPlace(4, -23f), "before midnight the guest still walks to its park point");
+            Assert.IsFalse(DeepDive.P1.Lab.ProductDaySmokeDriver.HoldsMorningPlace(5, ContinuousTownLayout.HomeRig.Spawn(1).z), "phase 5 has its own exit queue");
+        }
+
+        [Test]
         public void RepairQueueClearsAPlayerPushedIntoTheDoor()
         {
             var door = ContinuousTownLayout.HomeRig.Door.z;
