@@ -57,7 +57,7 @@ try {
         [pscustomobject]@{Player=$worldEntry.Slot; Passed=$worldResult.passed; Players=$worldResult.players;
             WorldLoads=$worldResult.worldLoads; Distance=$worldResult.distance; Step=$worldResult.completedStep;
             Errors=($worldResult.errors -join '; ')}
-        if (-not $worldResult.passed -or $worldEntry.Process.ExitCode -ne 0) { $worldFailures += "Player $($worldEntry.Slot): $($worldResult.errors -join '; ')" }
+        if (-not $worldResult.passed -or $worldEntry.Process.ExitCode -ne 0) { $worldFailures += "Player $($worldEntry.Slot) (exit code $($worldEntry.Process.ExitCode)): $($worldResult.errors -join '; ')" }
     }
     Write-Output "Evidence: $worldRun"
     if ($worldFailures.Count -gt 0) { throw ($worldFailures -join "`n") }
