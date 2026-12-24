@@ -209,6 +209,60 @@ namespace DeepDive.P4.Tests
             Assert.AreEqual(balance, economy.SharedBalance, "paid once, as the close that was lost would have");
         }
 
+        // #402: what a host that dies while it writes the fourth day, or a power cut right after it, can leave on the disk. The next host opens
+        // the fourth evening with its two publications waiting, closes it once and ends with the result the first host would have had.
+        [TestCase("half temp")]
+        [TestCase("whole temp")]
+        [TestCase("temp and backup only")]
+        [TestCase("cut file")]
+        [TestCase("empty file")]
+        [TestCase("zeros")]
+        public void AHostThatDiesInsideTheLastWriteEndsWithTheSameResult(string left)
+        {
+            var (day, channel, _) = Boot();
+            for (var i = 0; i < 3; i++) { Publish(channel, day, Species[i], 4); Sleep(day); }
+            Publish(channel, day, Species[3], 4);
+            Publish(channel, day, Species[4], 4, owner: Guest);
+            var before = File.ReadAllText(path);
+            Sleep(day);
+            var after = File.ReadAllText(path);
+            var (followers, balance) = (channel.Followers, economy.SharedBalance);
+            Assert.AreEqual(4100000, followers);
+
+            void Leave(string file, string temp, string backup)
+            {
+                foreach (var (name, text) in new[] { (path, file), (path + ".tmp", temp), (path + ".bak", backup) })
+                    if (text != null) File.WriteAllText(name, text); else if (File.Exists(name)) File.Delete(name);
+            }
+            var half = after.Substring(0, after.Length / 2);
+            switch (left)
+            {
+                case "half temp": Leave(before, half, before); break;
+                case "whole temp": Leave(before, after, before); break;
+                case "temp and backup only": Leave(null, after, before); break;
+                case "cut file": Leave(half, null, before); break;
+                case "empty file": Leave("", null, before); break;
+                default: Leave(new string('\0', after.Length), null, before); break;
+            }
+
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;   // a broken file is reported before its backup is opened
+            var next = Boot();
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
+            Assert.AreEqual(4, next.day.DayNumber);
+            Assert.AreEqual(3 * 820000, next.channel.Followers);
+            Assert.AreEqual(2, next.channel.QueuedCount(4));
+            Sleep(next.day);
+            Assert.IsTrue(next.day.IsFinished);
+            Assert.AreEqual(followers, next.channel.Followers);
+            Assert.AreEqual(balance, economy.SharedBalance);
+
+            var again = Boot();
+            Assert.IsTrue(again.day.IsFinished);
+            Assert.AreEqual(followers, again.channel.Followers);
+            Assert.AreEqual(balance, economy.SharedBalance);
+            CollectionAssert.AllItemsAreUnique(again.channel.Publications().Select(p => p.SettledId));
+        }
+
         [Test]
         public void AReloadedResultIsTheSameAndIsNotTakenFromAnEditedNumber()
         {
