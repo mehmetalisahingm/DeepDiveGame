@@ -1,4 +1,4 @@
-param([ValidateSet(1,2,4)][int]$Players=1, [int]$Port=24777, [string]$BuildPath='', [switch]$RepairOnly, [switch]$RepairInterruptions, [switch]$RepairPurchase, [switch]$RepairVideo, [switch]$HuntFirst, [switch]$Mute, [switch]$AllowConcurrent, [ValidateRange(-1,3)][int]$FaultSlot=-1, [switch]$EquipmentVideo, [switch]$OceanVideo, [switch]$ActionVideo, [switch]$SeabedFrames, [switch]$HabitatHunt, [switch]$Render, [switch]$CameraAutoLimit, [switch]$GuestCameraLimit, [switch]$SharedHunt, [switch]$ReefGateFrames, [switch]$EastCourt, [switch]$EastCourtNight, [switch]$WreckFrames, [switch]$WreckNight, [switch]$WestShore, [switch]$WestShoreNight, [switch]$StoreStreet, [switch]$StoreStreetNight, [switch]$Perf, [switch]$PerfProfile, [switch]$FishCloseUps, [switch]$ShoreRamp, [switch]$TripNight, [switch]$ShoreRampNight, [switch]$ShoreRampAfterRepair, [switch]$TrailFrames)
+param([ValidateSet(1,2,4)][int]$Players=1, [int]$Port=24777, [string]$BuildPath='', [switch]$RepairOnly, [switch]$RepairInterruptions, [switch]$RepairPurchase, [switch]$RepairVideo, [switch]$HuntFirst, [switch]$Mute, [switch]$AllowConcurrent, [ValidateRange(-1,3)][int]$FaultSlot=-1, [switch]$EquipmentVideo, [switch]$OceanVideo, [switch]$ActionVideo, [switch]$SeabedFrames, [switch]$HabitatHunt, [switch]$Render, [switch]$CameraAutoLimit, [switch]$GuestCameraLimit, [switch]$SharedHunt, [switch]$ReefGateFrames, [switch]$EastCourt, [switch]$EastCourtNight, [switch]$WreckFrames, [switch]$WreckNight, [switch]$WestShore, [switch]$WestShoreNight, [switch]$StoreStreet, [switch]$StoreStreetNight, [switch]$Perf, [switch]$PerfProfile, [switch]$FishCloseUps, [switch]$ShoreRamp, [switch]$TripNight, [switch]$ShoreRampNight, [switch]$ShoreRampAfterRepair, [switch]$TrailFrames, [switch]$FishShop)
 $ErrorActionPreference='Stop'
 if ($ActionVideo -and ($RepairOnly -or $HuntFirst -or $EquipmentVideo -or $OceanVideo)) { throw 'ActionVideo requires the normal product day without other visual probes.' }
 if ($RepairInterruptions -and (-not $RepairOnly -or $Players -ne 4)) { throw 'RepairInterruptions requires RepairOnly and four processes.' }
@@ -11,6 +11,7 @@ if ($GuestCameraLimit -and ($Players -ne 2 -or $RepairOnly -or $ActionVideo -or 
 if ($SharedHunt -and ($Players -ne 2 -or $RepairOnly -or $ActionVideo -or $EquipmentVideo -or $OceanVideo -or $CameraAutoLimit -or $GuestCameraLimit -or $HabitatHunt -or $HuntFirst)) { throw 'SharedHunt requires two players and no other visual/repair mode.' }
 if ($EastCourtNight -and -not $EastCourt) { throw 'EastCourtNight is a labelled clock fixture for the EastCourt walk only.' }
 if ($WestShoreNight -and -not $WestShore) { throw 'WestShoreNight is a labelled clock fixture for the WestShore walk only.' }
+if ($FishShop -and ($RepairOnly -or $HuntFirst -or $HabitatHunt -or $GuestCameraLimit -or $SharedHunt -or $ActionVideo -or $StoreStreet -or $EastCourt -or $WestShore -or $ShoreRamp)) { throw 'FishShop is a crew walk of the ordinary product day; run it alone.' }
 if ($StoreStreetNight -and -not $StoreStreet) { throw 'StoreStreetNight is a labelled clock fixture for the StoreStreet walk only.' }
 if ($FishCloseUps) { $HabitatHunt = $true } # #310: the habitat hunt, with close frames of each species and shot counts.
 if ($SharedHunt) { $Render = $true } # The guest captures an actual clip; a null graphics device cannot do so.
@@ -55,6 +56,7 @@ try {
         if ($EquipmentVideo) { $productArgs+=@('-p49-equipment-video','1') }
         if ($OceanVideo) { $productArgs+=@('-p411-ocean-video','1') }
         if ($SeabedFrames) { $productArgs+=@('-p219-seabed-frames','1') }
+        if ($FishShop) { $productArgs+=@('-p357-fish-shop','1') }
         if ($StoreStreet) { $productArgs+=@('-p296-store-street','1') }
         if ($StoreStreetNight) { $productArgs+=@('-p296-night','1') }
         if ($TripNight) { $productArgs+=@('-p326-trip-night','1') }
