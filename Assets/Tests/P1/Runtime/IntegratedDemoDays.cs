@@ -89,6 +89,7 @@ namespace DeepDive.P1.Lab
                         now - sceneStarted < 5f || engine.State.ActivePlayers.Count < result.maxPlayers) return;
                     result.demoPace = engine.Profile == DayProfile.Demo && Mathf.Approximately(engine.GameMinutesPerRealSecond, 1f / 3f);
                     DemoPublish(1);
+                    if (DemoDrop) DemoGuestCamera();
                     engine.GameMinutesPerRealSecond = 60f;
                     demoStage = 1; demoStageAt = now; return;
                 case 1:
@@ -104,7 +105,7 @@ namespace DeepDive.P1.Lab
                         if (engine.State.ActivePlayers.Count < result.maxPlayers)
                         { demoDropAt = now; if (demoGoneAt == 0f) demoGoneAt = now; }
                         else if (demoDropAt > 0f && now - demoDropAt > 3f)
-                        { result.demoGuestReturned = true; demoStageAt = now - 4f; }   // the waits below start again: two seconds a day
+                        { result.demoGuestReturned = true; demoStageAt = now - 4f; result.demoGuestGear += " -> " + DemoGuestGear(); }   // the waits below start again: two seconds a day
                         return;
                     }
                     if (engine.Phase != DayPhase.Running || engine.State.ActivePlayers.Count < result.maxPlayers || now - demoStageAt < 2f * engine.DayNumber) return;
@@ -129,6 +130,25 @@ namespace DeepDive.P1.Lab
                     result.demoHostDone = true;
                     demoStage = 4; return;
             }
+        }
+
+        // #406, reported and not judged: the camera the guest bought before the drop, and what the same person owns after coming back (a new
+        // client id). LABELLED fixture: the money; the purchase is the shop's own.
+        private void DemoGuestCamera()
+        {
+            var economy = adapter.GetComponent<EconomyManager>();
+            var seed = economy.ExportSaveData("p406", "p406");
+            seed.SharedBalance = 150;
+            var guest = adapter.Session.Roster.Keys.Where(k => k.Value != 0).OrderBy(k => k.Value).First();
+            if (!economy.TryRestore(seed) || !economy.TryPurchase(guest, EconomyManager.CameraBasicId, demoRequest++).Accepted) result.errors.Add("guest camera");
+            result.demoGuestGear = DemoGuestGear();
+        }
+
+        private string DemoGuestGear()
+        {
+            var economy = adapter.GetComponent<EconomyManager>();
+            return string.Join(" ", adapter.Session.Roster.Keys.Where(k => k.Value != 0).OrderBy(k => k.Value)
+                .Select(k => $"client{k.Value}=[{string.Join("+", economy.LoadoutFor(k))}]"));
         }
 
         private bool DemoDropper => Arg("-p1-integrated") == "rejoin";
