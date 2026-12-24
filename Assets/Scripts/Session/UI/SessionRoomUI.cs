@@ -88,9 +88,40 @@ namespace DeepDive.Session.UI
             if (_leaveButton != null) _leaveButton.gameObject.SetActive(!offline && connection != null);
             if (_statusLabel != null)
                 _statusLabel.text = connection == null ? "Ag baglantisi yok; PrepArea sahnesini acin." :
-                    $"{connection.Status}  {connection.LastError}\n{Controls.LastAction}";
+                    $"{Readable(connection.Status)}  {Readable(connection.LastError)}\n{Readable(Controls.LastAction)}";
             RefreshPhase(_session.State);
         }
+
+        // #363: what the room says instead of the internal names. An unknown text is shown as it is, never hidden.
+        public static string Readable(ConnectionStatus status) => status switch
+        {
+            ConnectionStatus.Offline => "Baglanti yok.",
+            ConnectionStatus.StartingHost => "Oda aciliyor...",
+            ConnectionStatus.Connecting => "Odaya baglaniliyor...",
+            ConnectionStatus.Connected => "Bagli.",
+            ConnectionStatus.Disconnecting => "Odadan cikiliyor...",
+            _ => status.ToString()
+        };
+
+        public static string Readable(string code) => code switch
+        {
+            null => "",
+            "Ok" => "",
+            "WrongPhase" => "Ekip su an seferde. Host 'Odaya don' deyince yeniden katil.",
+            "RoomFull" => "Oda dolu (4/4).",
+            "ProtocolMismatch" => "Oyun surumleri farkli. Herkes ayni surumu kullanmali.",
+            "PlayerConnecting" => "Bir oyuncu hala baglaniyor, birazdan yeniden dene.",
+            "ConnectionTimeout" => "Host yanit vermedi. Adresi ve portu kontrol et.",
+            "HostDisconnected" => "Host ile baglanti koptu. Kampanya hostun kaydinda; ayni odaya yeniden katil.",
+            "Disconnected due to host shutting down." => "Host odayi kapatti. Kampanya hostun kaydinda.",
+            "TransportFailure" => "Ag baglantisi kesildi. Yeniden dene.",
+            "InvalidAddress" => "Adres veya port gecersiz.",
+            "HostStartFailed" => "Oda acilamadi. Port kullaniliyor olabilir.",
+            "ClientStartFailed" => "Baglanti baslatilamadi. Yeniden dene.",
+            "NotHost" => "Bunu yalniz host yapabilir.",
+            "SceneLoadFailed" => "Sahne yuklenemedi. Yeniden dene.",
+            _ => code
+        };
 
         private void Update()
         {

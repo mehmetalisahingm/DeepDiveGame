@@ -1,0 +1,18 @@
+subject,depth_m,09:00,12:00,18:00,19:30,20:00,20:30,21:00,22:00
+event (stands still),4.50,1.00 basic,1.00 basic,1.00 basic,1.00 basic,0.81 basic,0.44 pro,0.25 pro,0.25 pro
+sea_bass,4.00,1.00 basic,1.00 basic,1.00 basic,1.00 basic,0.81 basic,0.44 pro,0.25 pro,0.25 pro
+sea_bass,4.00,1.00 basic,1.00 basic,1.00 basic,1.00 basic,0.81 basic,0.44 pro,0.25 pro,0.25 pro
+sea_bass,4.00,1.00 basic,1.00 basic,1.00 basic,1.00 basic,0.81 basic,0.44 pro,0.25 pro,0.25 pro
+tuna,4.00,1.00 basic,1.00 basic,1.00 basic,1.00 basic,0.81 basic,0.44 pro,0.25 pro,0.25 pro
+tuna,4.00,1.00 basic,1.00 basic,1.00 basic,1.00 basic,0.81 basic,0.44 pro,0.25 pro,0.25 pro
+tuna,4.00,1.00 basic,1.00 basic,1.00 basic,1.00 basic,0.81 basic,0.44 pro,0.25 pro,0.25 pro
+red_snapper,12.00,0.88 basic,0.88 basic,0.88 basic,0.88 basic,0.71 basic,0.39 pro,0.22 pro,0.22 pro
+red_snapper,12.00,0.88 basic,0.88 basic,0.88 basic,0.88 basic,0.71 basic,0.39 pro,0.22 pro,0.22 pro
+red_snapper,12.00,0.88 basic,0.88 basic,0.88 basic,0.88 basic,0.71 basic,0.39 pro,0.22 pro,0.22 pro
+grouper,11.50,0.90 basic,0.90 basic,0.90 basic,0.90 basic,0.72 basic,0.40 pro,0.22 pro,0.22 pro
+grouper,12.50,0.87 basic,0.87 basic,0.87 basic,0.87 basic,0.70 basic,0.39 pro,0.22 pro,0.22 pro
+grouper,12.50,0.87 basic,0.87 basic,0.87 basic,0.87 basic,0.70 basic,0.39 pro,0.22 pro,0.22 pro
+lanternfish,27.50,0.42 pro,0.42 pro,0.42 pro,0.42 pro,0.34 pro,0.19 pro,0.11 pro,0.11 pro
+lanternfish,27.00,0.44 pro,0.44 pro,0.44 pro,0.44 pro,0.35 pro,0.19 pro,0.11 pro,0.11 pro
+lanternfish,29.00,0.38 pro,0.38 pro,0.38 pro,0.38 pro,0.30 pro,0.17 pro,0.09 pro,0.09 pro
+boss (draft #416),31.00,0.32 pro,0.32 pro,0.32 pro,0.32 pro,0.26 pro,0.14 pro,0.08 pro,0.08 pro

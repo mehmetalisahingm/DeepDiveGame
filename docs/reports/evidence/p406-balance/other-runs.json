@@ -1,0 +1,66 @@
+{
+ "failed_dive": [
+  {
+   "run": "P406-film-20261224-224942-typical",
+   "species": "sea_bass",
+   "happened": true,
+   "stillOutInTown": false,
+   "awakeNextDive": true,
+   "balanceBefore": 1300,
+   "balanceAfter": 1300,
+   "clipsHeldBefore": 1,
+   "clipsPendingAfter": 0,
+   "gearBefore": "camera-basic",
+   "gearAfter": "camera-basic",
+   "airSeconds": 120.0,
+   "nextDiveOxygen": 119.50008392333984,
+   "secondsToNextDive": 2.001323699951172
+  },
+  {
+   "run": "P406-film-20261224-225431-typical",
+   "species": "sea_bass",
+   "happened": true,
+   "stillOutInTown": false,
+   "awakeNextDive": true,
+   "balanceBefore": 1300,
+   "balanceAfter": 1300,
+   "clipsHeldBefore": 1,
+   "clipsPendingAfter": 0,
+   "gearBefore": "camera-basic",
+   "gearAfter": "camera-basic",
+   "airSeconds": 120.0,
+   "nextDiveOxygen": 119.50008392333984,
+   "secondsToNextDive": 1.9998359680175781
+  }
+ ],
+ "dropped_guest": [
+  {
+   "run": "P1-integrated-20261224-224226-939-2-18860",
+   "passed": true,
+   "guest_gear": "client2=[camera-basic] -> client4=[]",
+   "lost_divers_day_1": 2,
+   "days": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "result": 666250
+  },
+  {
+   "run": "P1-integrated-20261224-225430-143-2-18860",
+   "passed": true,
+   "guest_gear": "client2=[camera-basic] -> client4=[]",
+   "lost_divers_day_1": 2,
+   "days": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "result": 666250
+  }
+ ]
+}

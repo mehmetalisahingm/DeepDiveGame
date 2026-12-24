@@ -18,7 +18,7 @@ namespace DeepDive.Composition
     public sealed class RecordingNetworkBridge : MonoBehaviour
     {
         public const string RequestMessage = "deepdive/p3/recording-request-v2";
-        public const string ResultMessage = "deepdive/p3/recording-result-v1";
+        public const string ResultMessage = "deepdive/p3/recording-result-v2";
         private const float TargetRange = 35f;
         private const ulong CollectedStopNotice = ulong.MaxValue;
 
@@ -56,6 +56,7 @@ namespace DeepDive.Composition
         private ulong localRecordingTarget;
         private string localStatus = string.Empty;
         private float localStatusUntil;
+        private string finishedStatus = string.Empty;
         private double recordingStartedAt;
         private RecordingCameraHud cameraHud;
 
@@ -133,6 +134,7 @@ namespace DeepDive.Composition
 
             if (adapter.IsAuthority && adapter.Session.State.Phase == SessionPhase.Dive)
                 StopExpiredRecordings();
+            if (adapter.IsAuthority) PublishHints();
 
             var player = LocalPlayer();
             if (adapter.Session.State.Phase != SessionPhase.Dive)
@@ -153,13 +155,13 @@ namespace DeepDive.Composition
             if (Application.isFocused && Input.GetKeyDown(KeyCode.C))
             {
                 if (localRecording)
-                    ShowStatus("STOP RECORDING FIRST");
+                    ShowStatus("ONCE KAYDI DURDUR");
                 else
                 {
                     headCameraMode = false;
                     cameraMode = !cameraMode;
                     player.SetHeldEquipmentLocal(cameraMode ? HeldEquipmentMode.Camera : HeldEquipmentMode.Harpoon);
-                    ShowStatus(cameraMode ? "CAMERA OPEN" : "CAMERA CLOSED");
+                    ShowStatus(cameraMode ? "KAMERA ACIK" : "KAMERA KAPALI");
                 }
             }
 
@@ -168,7 +170,7 @@ namespace DeepDive.Composition
             if (Application.isFocused && Input.GetKeyDown(KeyCode.V) && !player.Seated.Value &&
                 !player.Passive.Value && !player.RepairHandsBusy)
             {
-                if (localRecording && !headCameraMode) ShowStatus("STOP HAND CAMERA FIRST");
+                if (localRecording && !headCameraMode) ShowStatus("ONCE EL KAMERASINI DURDUR");
                 else if (!player.HeadCameraOwned.Value) ShowStatus("KAFA KAMERASI GEREKLI");
                 else
                 {
@@ -178,6 +180,12 @@ namespace DeepDive.Composition
                     SubmitLocal(player);
                 }
             }
+            if (finishedStatus.Length > 0 && Time.unscaledTime >= localStatusUntil)
+            {
+                localStatus = finishedStatus;
+                localStatusUntil = Time.unscaledTime + 4f;
+                finishedStatus = string.Empty;
+            }
             var visible = (cameraMode || localRecording || headCameraMode) && !player.Passive.Value && !player.RepairHandsBusy &&
                 (headCameraMode ? player.HeadCameraOwned.Value : player.CurrentHeldEquipment == HeldEquipmentMode.Camera);
             if (visible)
@@ -185,7 +193,8 @@ namespace DeepDive.Composition
                 if (cameraHud == null) cameraHud = gameObject.AddComponent<RecordingCameraHud>();
                 cameraHud.Show(OwnerCamera(player), localRecording, RecordingElapsedSeconds,
                     headCameraMode ? HeadCameraEquipment.RecordingTier : player.CurrentCameraTier,
-                    Time.unscaledTime < localStatusUntil ? localStatus : string.Empty, headCameraMode);
+                    Time.unscaledTime < localStatusUntil ? localStatus :
+                        localRecording ? RecordingFeedbackText.Live((RecordingFeedback)player.RecordingHint.Value) : string.Empty, headCameraMode);
             }
             else if (cameraHud != null) cameraHud.Hide();
         }
@@ -196,7 +205,7 @@ namespace DeepDive.Composition
             cameraMode = headCameraMode = localRecording = false;
             recordingStartedAt = 0;
             localRecordingTarget = 0;
-            localStatus = string.Empty;
+            localStatus = finishedStatus = string.Empty;
             localStatusUntil = 0;
         }
 
@@ -290,7 +299,7 @@ namespace DeepDive.Composition
                 hasTarget = TryAimTarget(player, out targetId);
 
             var requestId = ++localRequestSequence;
-            ShowStatus(command == RecordingCommand.Start ? "START REQUEST SENT" : "STOP REQUEST SENT");
+            ShowStatus(command == RecordingCommand.Start ? "KAYIT ISTENDI" : "DURDURMA ISTENDI");
 
             if (adapter.IsAuthority)
             {
@@ -410,7 +419,20 @@ namespace DeepDive.Composition
                 player.SetRecordingPresentationServer(activeTargetByPlayer.TryGetValue(sender, out var remainingTake),
                     remainingTake.HeadMounted);
 
-            SendResult(sender, requestId, command, result);
+            SendResult(sender, requestId, command, result, 0, recordingTarget);
+        }
+
+        // Host: what each open take looks like right now, to its own player only.
+        private void PublishHints()
+        {
+            foreach (var client in manager.ConnectedClients)
+            {
+                if (client.Value.PlayerObject == null || !client.Value.PlayerObject.TryGetComponent<NetworkPlayer>(out var player) || !player.IsSpawned) continue;
+                var hint = activeTargetByPlayer.TryGetValue(client.Key, out var take) && IsUsableTarget(take.Target) &&
+                    take.Target is IRecordingFeedbackSource source
+                    ? (byte)source.LiveFeedbackFor(new PlayerId(client.Key)) : (byte)0;
+                if (player.RecordingHint.Value != hint) player.RecordingHint.Value = hint;
+            }
         }
 
         private void StopExpiredRecordings()
@@ -445,19 +467,24 @@ namespace DeepDive.Composition
             if (connected && client.PlayerObject != null &&
                 client.PlayerObject.TryGetComponent<NetworkPlayer>(out var player) && player.IsSpawned)
                 player.SetRecordingPresentationServer(false);
-            if (connected) SendResult(owner, notice, RecordingCommand.Stop, result, take.NetworkObjectId);
+            if (connected) SendResult(owner, notice, RecordingCommand.Stop, result, take.NetworkObjectId, take.Target);
         }
 
         private void SendResult(ulong receiver, ulong requestId, RecordingCommand command, PlayerActionResult result,
-            ulong finishedTargetId = 0)
+            ulong finishedTargetId = 0, IRecordingTarget filmed = null)
         {
+            var quality = 0;
+            var reason = RecordingFeedback.None;
+            if (command == RecordingCommand.Stop && result == PlayerActionResult.Accepted && IsUsableTarget(filmed) &&
+                filmed is IRecordingFeedbackSource source)
+                source.LastTakeFor(new PlayerId(receiver), out quality, out reason);
             var active = activeTargetByPlayer.TryGetValue(receiver, out var locked);
             // Automatic stop notices must identify the take they closed. Otherwise
             // a delayed notice for fish A can clear a newer take on fish B.
             var targetId = active ? locked.NetworkObjectId : finishedTargetId;
             if (receiver == manager.LocalClientId)
             {
-                ApplyLocalResult(requestId, command, result, active, targetId);
+                if (ApplyLocalResult(requestId, command, result, active, targetId)) KeepTakeResult(command, result, quality, reason);
                 return;
             }
             if (messages == null) return;
@@ -468,6 +495,8 @@ namespace DeepDive.Composition
             writer.WriteValueSafe((int)result);
             writer.WriteValueSafe(active);
             writer.WriteValueSafe(targetId);
+            writer.WriteValueSafe((byte)quality);
+            writer.WriteValueSafe((byte)reason);
             messages.SendNamedMessage(ResultMessage, receiver, writer);
         }
 
@@ -476,14 +505,17 @@ namespace DeepDive.Composition
             if (sender != NetworkManager.ServerClientId || adapter == null || manager == null ||
                 !CanReceiveRecordingResult(manager.IsListening, adapter.Session.State.Phase == SessionPhase.Dive,
                     LocalPlayer() != null, adapter.IsAuthority) ||
-                reader.Length > 64 || !reader.TryBeginRead(22)) return;
+                reader.Length > 64 || !reader.TryBeginRead(24)) return;
             reader.ReadValueSafe(out ulong requestId);
             reader.ReadValueSafe(out byte commandByte);
             reader.ReadValueSafe(out int resultInt);
             reader.ReadValueSafe(out bool active);
             reader.ReadValueSafe(out ulong targetId);
-            ApplyLocalResult(requestId, (RecordingCommand)commandByte,
-                (PlayerActionResult)resultInt, active, targetId);
+            reader.ReadValueSafe(out byte quality);
+            reader.ReadValueSafe(out byte reason);
+            if (ApplyLocalResult(requestId, (RecordingCommand)commandByte,
+                (PlayerActionResult)resultInt, active, targetId))
+                KeepTakeResult((RecordingCommand)commandByte, (PlayerActionResult)resultInt, quality, (RecordingFeedback)reason);
         }
 
         // #257: An automatic stop is not proof of a usable recording.
@@ -498,15 +530,25 @@ namespace DeepDive.Composition
         public static bool ShouldApplyAutomaticStop(bool currentlyRecording, ulong currentTargetId, ulong finishedTargetId)
             => !currentlyRecording || (finishedTargetId != 0 && currentTargetId == finishedTargetId);
 
-        private void ApplyLocalResult(ulong requestId, RecordingCommand command, PlayerActionResult result,
+        // #404: what the take was worth, shown after the line that says it ended.
+        private void KeepTakeResult(RecordingCommand command, PlayerActionResult result, int quality, RecordingFeedback reason)
+        {
+            if (command != RecordingCommand.Stop || result != PlayerActionResult.Accepted) return;
+            LastTakeText = finishedStatus = RecordingFeedbackText.Finished(quality, reason);
+        }
+
+        public string LastTakeText { get; private set; } = string.Empty;
+
+        // False = an old notice that changed nothing.
+        private bool ApplyLocalResult(ulong requestId, RecordingCommand command, PlayerActionResult result,
             bool active, ulong targetId)
         {
             var automatic = requestId == 0 || requestId == CollectedStopNotice;
             // Out-of-order reliable notifications from a previous take cannot
             // reset a new active take or force its equipment/owner HUD to stop.
-            if (automatic && !ShouldApplyAutomaticStop(localRecording, localRecordingTarget, targetId)) return;
+            if (automatic && !ShouldApplyAutomaticStop(localRecording, localRecordingTarget, targetId)) return false;
             if (automatic) Debug.Log($"P257_RECORDING_NOTICE notice={requestId} result={result} active={active}");
-            if (!automatic && requestId <= localLastAppliedRequest) return;
+            if (!automatic && requestId <= localLastAppliedRequest) return false;
             if (!automatic) localLastAppliedRequest = requestId;
             if (active && !localRecording) recordingStartedAt = Time.unscaledTimeAsDouble;
             else if (!active) recordingStartedAt = 0;
@@ -523,29 +565,31 @@ namespace DeepDive.Composition
             else if (requestId == 0 && command == RecordingCommand.Stop)
                 ShowStatus(AutomaticStopStatus(false, result));
             else if (result == PlayerActionResult.Accepted)
-                ShowStatus(command == RecordingCommand.Start ? "RECORDING STARTED" : "RECORDING STOPPED");
+                ShowStatus(command == RecordingCommand.Start ? "KAYIT BASLADI" : "KAYIT DURDU");
             else if (result == PlayerActionResult.InvalidTarget)
-                ShowStatus("NO RECORD TARGET");
+                ShowStatus("HEDEF YOK - canliyi ortala, 35 m icinde ol");
             else if (result == PlayerActionResult.DuplicateRequest)
-                ShowStatus("DUPLICATE BLOCKED");
+                ShowStatus("ISTEK ZATEN ISLENDI");
             else if (result == PlayerActionResult.InvalidState)
-                ShowStatus("RECORDING BLOCKED");
+                ShowStatus("SU AN KAYIT YAPILAMAZ");
             else
-                ShowStatus("RECORDING REJECTED");
+                ShowStatus("KAYIT REDDEDILDI");
+            return true;
         }
 
         private void ShowStatus(string text)
         {
             localStatus = text ?? string.Empty;
             localStatusUntil = Time.unscaledTime + 1.25f;
+            finishedStatus = string.Empty;
         }
 
         private void OnGUI()
         {
             if (adapter == null || adapter.Session.State.Phase != SessionPhase.Dive || LocalPlayer() == null || cameraMode || localRecording) return;
-            GUI.Box(new Rect(Screen.width - 270, 18, 250, 26), "[C] CAMERA | [V] HEAD CAM");
+            GUI.Box(new Rect(Screen.width - 270, 18, 250, 26), "[C] KAMERA | [V] KAFA KAMERASI");
             if (Time.unscaledTime < localStatusUntil)
-                GUI.Box(new Rect(Screen.width * .5f - 110, 118, 220, 28), localStatus);
+                GUI.Box(new Rect(Screen.width * .5f - 170, 118, 340, 28), localStatus);
         }
 
         private void OnDestroy()
