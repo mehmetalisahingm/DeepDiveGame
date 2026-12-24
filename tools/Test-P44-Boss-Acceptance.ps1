@@ -1,4 +1,6 @@
 param(
+    # #359: the host plays in a visible window and saves the Warden's pictures, night frames and frame times (labelled fixture).
+    [switch]$WardenFrames,
     [string]$BuildPath = './Builds/P1-Integrated/DeepDiveGame-P1.x86_64',
     [int]$Port = 18977
 )
@@ -28,6 +30,12 @@ function Start-Game([string]$name, [string]$mode, [int]$count, [int]$port, [swit
     else { $args += @('-screen-width', '320', '-screen-height', '200', '-screen-fullscreen', '0') }
     if ($Reload) { $args += @('-p4-boss-acceptance-reload', '1') }
     else { $args += @('-p4-boss-acceptance', '1') }
+    if ($WardenFrames -and $name -eq 'host') {
+        $args = @($args | Where-Object { $_ -notin '-batchmode', '-nographics' }) + @('-p359-warden-frames', 1, '-p1-screenshot', (Join-Path $run 'warden.png'),
+            '-screen-width', 1280, '-screen-height', 720, '-screen-fullscreen', 0)
+        $p = Start-Process -FilePath $BuildPath -ArgumentList $args -PassThru
+        return [pscustomobject]@{ Name=$name; Process=$p; Report=$report; Log=$log }
+    }
 
     $options = @{ FilePath=$BuildPath; ArgumentList=$args; PassThru=$true }
     if ($isWindowsPlatform) { $options.WindowStyle = "Hidden" }
@@ -61,6 +69,7 @@ try {
         Write-Output ([pscustomobject]@{
             Process=$entry.Name
             Passed=$r.passed
+            Warden=($r.wardenCues -join ' ')
             Rumor=$r.bossRumor
             Trace=$r.bossTraceStage
             Arena=$r.bossArenaUnlocked
