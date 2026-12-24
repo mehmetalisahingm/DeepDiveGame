@@ -62,6 +62,8 @@ namespace DeepDive.Composition
             => incoming >= 0 && (!hasMirror || incoming >= current);
 
         public ChannelAuthority Channel => channel;
+        // The host's own count, -1 while this process has no bound channel.
+        public static int HostFollowers => current != null && current.bound ? current.channel.Followers : -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
@@ -122,6 +124,7 @@ namespace DeepDive.Composition
             var day = GetComponent<DayManager>();
             if (economy == null || store == null || day == null) return;
 
+            channel.DemoGoal = DayProfile.Local == DayProfile.Demo;   // #407: before the saved media is handed over
             channel.Configure(this, () => day.Engine.DayNumber, () => DayLock.IsLocked, () => store.SaveNow(),
                 id => day.Engine.RecordPublicationQueued(id), ChannelSpeciesWeights.Range);
             store.Media = channel;   // hands the channel what the file already held

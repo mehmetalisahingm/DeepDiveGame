@@ -134,6 +134,8 @@ namespace DeepDive.Network
         public readonly NetworkVariable<bool> RecordingPresentation = new NetworkVariable<bool>();
         public readonly NetworkVariable<bool> HeadCameraOwned = new NetworkVariable<bool>();
         public readonly NetworkVariable<bool> RecordingHeadMounted = new NetworkVariable<bool>();
+        // #404: how the host judges this player's running take right now (RecordingFeedback). Only the owner is told.
+        public readonly NetworkVariable<byte> RecordingHint = new NetworkVariable<byte>(0, NetworkVariableReadPermission.Owner);
         public readonly NetworkVariable<byte> EquippedCameraTier = new NetworkVariable<byte>();
         public readonly NetworkVariable<byte> EquippedFinsLevel = new NetworkVariable<byte>();
         public readonly NetworkVariable<byte> EquippedBagLevel = new NetworkVariable<byte>();

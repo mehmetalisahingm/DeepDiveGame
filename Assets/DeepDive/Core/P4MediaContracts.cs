@@ -250,6 +250,9 @@ namespace DeepDive.Core.Contracts
         // before #255 or no evidence = 100). The specimen id keeps a match bonus from being paid twice for the same animal.
         public string SpecimenId = "";
         public int EvidencePercent;
+
+        // #407: the clip's quality, kept with the publication because the demo score needs it after the media is gone (0 in older saves).
+        public int Quality;
     }
 
     [Serializable]
@@ -258,6 +261,8 @@ namespace DeepDive.Core.Contracts
         public List<ClipSave> Clips = new List<ClipSave>();
         public List<PublicationSave> Publications = new List<PublicationSave>();
         public int Followers;
+        // #407: the host runs the demo's 4M score, so every screen shows that goal. Information for a mirror; never restored from a file.
+        public bool DemoGoal;
     }
 
     public interface IMediaPersistence
