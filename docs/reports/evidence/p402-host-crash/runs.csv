@@ -1,0 +1,106 @@
+started,run,left_on_disk,opened,end,followers,balance,catches,ok
+20261225-003859,calm,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003859,quit,day 4 | tmp - | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-003859,leave,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,0,True
+20261225-003859,open,day 4 | tmp - | bak day 4 (opening writes nothing),day 4 Running,Finished,4100000,1200,0,True
+20261225-003859,kill-1-0,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-003859,kill-1-300,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-003859,kill-1-900,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-003859,kill-1-2500,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-003859,kill-2-0,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-003859,kill-2-300,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-003859,kill-2-900,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-003859,kill-2-2500,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-003859,kill-3-0,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-003859,kill-3-300,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-003859,kill-3-900,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-003859,kill-3-2500,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-003859,kill-4-0,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003859,kill-4-300,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003859,kill-4-900,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003859,kill-4-2500,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,calm,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,quit,day 4 | tmp - | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-003957,leave,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,0,True
+20261225-003957,open,day 4 | tmp - | bak day 4 (opening writes nothing),day 4 Running,Finished,4100000,1200,0,True
+20261225-003957,kill-3-3500,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-003957,kill-3-5000,day 5 | tmp - | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-3-7000,day 5 | tmp - | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-3-10000,day 5 | tmp - | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-3-15000,day 5 | tmp - | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-3-25000,day 5 | tmp - | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-4-3500,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-4-5000,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-4-7000,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-4-10000,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-4-15000,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-003957,kill-4-25000,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,calm,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,quit,day 4 | tmp - | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-004045,leave,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,0,True
+20261225-004045,open,day 4 | tmp - | bak day 4 (opening writes nothing),day 4 Running,Finished,4100000,1200,0,True
+20261225-004045,kill-3-3700,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004045,kill-3-3900,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004045,kill-3-4100,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004045,kill-3-4300,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004045,kill-3-4500,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004045,kill-3-4700,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004045,kill-3-4900,day 5 | tmp - | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-3-5300,day 5 | tmp - | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-3-5700,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004045,kill-3-6100,day 5 | tmp - | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-3700,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-3900,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-4100,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-4300,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-4500,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-4700,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-4900,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-5300,- | tmp day 5 | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-5700,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004045,kill-4-6100,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004739,friend,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004739,calm,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004739,quit,day 4 | tmp - | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-004739,leave,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,0,True
+20261225-004739,open-0,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-004739,open-4700,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-004739,kill-1-0,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-004739,kill-1-2500,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-004739,kill-1-4700,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-004739,kill-1-5300,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-004739,kill-2-0,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004739,kill-2-2500,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004739,kill-2-4700,day 4 | tmp - | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004739,kill-2-5300,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004739,kill-3-0,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004739,kill-3-2500,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004739,kill-3-4700,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004739,kill-3-5300,- | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-004739,kill-4-0,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004739,kill-4-2500,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004739,kill-4-4700,- | tmp day 5 | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-004739,kill-4-5300,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-005135,friend-kill,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-005135,friend-quit,day 4 | tmp - | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-005135,calm,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
+20261225-005135,quit,day 4 | tmp - | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-005135,leave,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,0,True
+20261225-005135,open-0,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-005135,open-4700,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-005135,kill-1-0,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-005135,kill-1-2500,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-005135,kill-1-4700,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-005135,kill-1-5300,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,0,True
+20261225-005135,kill-2-0,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-005135,kill-2-2500,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-005135,kill-2-4700,day 4 | tmp day 4 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-005135,kill-2-5300,day 4 | tmp - | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-005135,kill-3-0,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-005135,kill-3-2500,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-005135,kill-3-4700,day 5 | tmp - | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-005135,kill-3-5300,day 4 | tmp day 5 | bak day 4,day 4 Running,Finished,4100000,1200,1,True
+20261225-005135,kill-4-0,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-005135,kill-4-2500,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-005135,kill-4-4700,day 5 | tmp day 5 | bak day 4,day 5 Finished,Finished,4100000,1200,1,True
+20261225-005135,kill-4-5300,day 5 | tmp - | bak day 5,day 5 Finished,Finished,4100000,1200,1,True
