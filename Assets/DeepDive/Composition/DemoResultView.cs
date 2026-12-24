@@ -102,7 +102,9 @@ namespace DeepDive.Composition
 
             var good = DemoChannelGoal.Reached(followers);
             var width = Mathf.Min(560f, Screen.width - 24f);
-            var box = new Rect((Screen.width - width) * 0.5f, 206f, width, 148f + 19f * lines.Count);
+            // Clear of the left column (its widest line ends at 460) whenever the window has the room.
+            var left = Mathf.Min(Mathf.Max((Screen.width - width) * 0.5f, 470f), Screen.width - width - 12f);
+            var box = new Rect(left, 206f, width, 148f + 19f * lines.Count);
             var old = GUI.color;
             GUI.color = new Color(0.05f, 0.11f, 0.15f, 0.94f);
             GUI.DrawTexture(box, Texture2D.whiteTexture);
