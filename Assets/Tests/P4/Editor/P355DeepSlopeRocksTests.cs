@@ -46,6 +46,7 @@ namespace DeepDive.P4.Tests
                     var renderers = rock.GetComponentsInChildren<Renderer>(true);
                     var bounds = renderers[0].bounds;
                     foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+                    Assert.IsTrue(renderers.All(r => r.sharedMaterials.All(m => m != null && m.name == "RK_RockDeep")), rock.name + " keeps the pale shore stone");
                     var bed = SeabedProfile.FloorHeight(bounds.center.x, bounds.center.z);
                     Assert.Less(bounds.min.y, bed + 0.05f, $"{rock.name} floats");
                     Assert.Greater(bounds.max.y, bed + 0.5f, $"{rock.name} is swallowed by the bed");
