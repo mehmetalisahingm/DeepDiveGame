@@ -10,6 +10,7 @@ Bu rapor hesap, benzetim ve tek kişilik gerçek oyun denemesidir. #406'nın ist
 - **Eli çok titreyen ekibe boss gerekiyor.** Bu ekip canlı balıkları çoğunlukla kalite 3 çeker: beş tür ve olay 3.126.250 eder. Kalite 3 boss klibiyle 4.476.250 olur. Yedi yayın gerekir, yani dört günün hepsi kullanılır. Bugün bunu bir açık atlatıyor: vurulmuş balık çekilebiliyor (2. nokta).
 - **Para darboğaz değil.** İlk kamera iki balık. Boss için gereken üçüncü kamera zinciri 1.450 kredi, ilk tüple 1.550. Dört kişilik ekip bunu bir günlük avla karşılar.
 - **Tekne gerekmiyor.** Bütün konulara kıyıdan yüzülerek gidiliyor.
+- **#411'e veri:** beş tür, olay ve boss dört günde erişilebilir görünüyor, yeni bir çekim olayına gerek yok. Kesin cevabı gerçek seans verir.
 - Dört nokta sahiplerinin kararını bekliyor (aşağıda). En görünür olanı: **kovalanan balık köşeye sıkışınca titriyor ve bu görüntü klibe giriyor.**
 
 ## Çekim: gerçek oyunda ölçülen
