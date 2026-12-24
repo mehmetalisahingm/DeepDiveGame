@@ -55,9 +55,12 @@ namespace DeepDive.Composition
         private TextMesh boardText;
         private float nextRefresh;
 
-        public static string Label(bool hasMirror, int followers)
+        public static string Label(bool hasMirror, int followers, bool demo = false)
         {
             if (!hasMirror) return "KANAL"; // no progress before an actual host mirror is available
+            if (demo)
+                return "KANAL\n" + ChannelGoal.Format(followers) + " ABONE\n" +
+                    (DemoChannelGoal.Reached(followers) ? "HEDEF TAMAM" : "HEDEF: " + ChannelGoal.Format(DemoChannelGoal.TargetFollowers));
             var progress = ChannelGoal.Of(followers);
             return "KANAL\n" + ChannelGoal.Format(progress.Followers) + " TAKIPCI\n" +
                 (progress.Reached ? "HEDEF TAMAM" : "SONRAKI: " + ChannelGoal.Format(progress.NextMilestone));
@@ -91,7 +94,7 @@ namespace DeepDive.Composition
             }
             var mirror = MediaNetworkBinding.Mirrored;
             var label = Label(MediaNetworkBinding.HasMirror && mirror != null,
-                mirror != null ? mirror.Followers : 0);
+                mirror != null ? mirror.Followers : 0, mirror != null && mirror.DemoGoal);
             if (boardText.text != label)
             {
                 boardText.text = label;

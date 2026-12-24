@@ -35,8 +35,8 @@ namespace DeepDive.World
     // its own, no Random, no allocation.
     public static class DaylightModel
     {
-        // Working times, minutes since midnight like DayIds. The campaign day runs 08:00-00:00, so
-        // in play only the dusk ramp is reached; the dawn ramp keeps the curve total over 00:00-24:00.
+        // Working times, minutes since midnight like DayIds. The campaign day runs 08:00-00:00 (the demo's
+        // 09:00-22:00, DayProfile), so in play only the dusk ramp is reached; the dawn ramp keeps the curve total over 00:00-24:00.
         public const int DawnStartMinute = 5 * 60 + 30;   // 05:30 still night
         public const int DawnEndMinute = 7 * 60;          // 07:00 full day
         public const int DuskStartMinute = 19 * 60 + 30;  // 19:30 still full day
