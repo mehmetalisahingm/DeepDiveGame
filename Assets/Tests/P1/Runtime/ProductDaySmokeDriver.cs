@@ -39,6 +39,10 @@ namespace DeepDive.P1.Lab
             public bool observedCarry, observedPlaced, cancelRecovered;
             public bool repairRace, repairDisconnect, repairRejoin, repairMidnight;
             public int storeStreetWalks;
+            // #357/#358 crew walk and the two sales.
+            public int fishShopWalks, fishShopCrewInside, fishShopGuestIncome;
+            public bool fishShopStoreVisited, fishShopRepeatRefused;
+            public List<int> fishShopIncomes = new List<int>();
             public int eastCourtLoops;
             public int westShoreWalks;
             public float westShoreHighestY;
@@ -233,7 +237,7 @@ namespace DeepDive.P1.Lab
             if(!ResumeMotionAfterRejoin())return;
             Track();
             if (finished) return;
-            Observe(); Broadcast(now);
+            Observe(); FishShopLedger(); if (finished) return; Broadcast(now);
             if (step==1 && Arg("-p46-fault-slot")==report.slot.ToString())
             { report.injectedFailure=true; Fail("Injected QA peer failure"); return; }
             foreach (var peer in players)
@@ -397,6 +401,7 @@ namespace DeepDive.P1.Lab
                     // (the reconnecting guest has a new NGO id) until they clear
                     // the genuine doorway; no teleport, speed or QA timeout change.
                     if (WaitForRepairHomeExitLane()) return;
+                    if (FishShopWalk && substep == 0 && !FishShopTick()) return;
                     if (StoreStreetWalk && substep == 0 && !StoreStreetTick()) return;
                     if (EastCourtWalk && substep == 0 && !EastCourtTick()) return;
                     if (WestShoreWalkOn && substep == 0 && !WestShoreTick()) return;
@@ -413,6 +418,7 @@ namespace DeepDive.P1.Lab
                 case 2: case 5:
                     if(step==2 && OceanVideo && !OceanSurvey())return;
                     if(HabitatHunt){localDone=HabitatTick();return;}
+                    if (step == 5 && FishShopGuestSells) { if (report.slot == FishShopSeller) Hunt(); else WaitInWater(); return; }
                     if (!Host) { if(ActionVideo)ActionObserver();else WaitInWater(); return; }
                     Hunt(); break;
                 case 3: case 6: case 9:
@@ -422,6 +428,8 @@ namespace DeepDive.P1.Lab
                     if (!local.GetComponent<InventoryPlayerSync>().SafelyReturned.Value) return;
                     localDone = !local.Swimming.Value; break;
                 case 4: case 7:
+                    if (step == 7 && FishShopGuestSells && report.slot == FishShopSeller) { FishShopGuestSale(); return; }
+                    if (step == 7 && Host && FishShopHostWaits()) return;
                     if (!Host) { if (GuestCameraLimit && step == 7) GuestBuyCamera(); else if(ActionVideo)ActionSaleObserver();else localDone = true; return; }
                     SellAndBuy(); break;
                 case 8:
@@ -604,7 +612,9 @@ namespace DeepDive.P1.Lab
                 {Stop();Aim(actionView.ActionFocus);return;}
             }
             var inventory = adapter.GetComponent<InventoryManager>();
-            if (inventory.Bags.TryGetValue(new PlayerId(0), out var bag) && bag.Items.Count > 0)
+            // A guest reads its own replicated bag: the authority's bags exist on the host only.
+            if (Host ? inventory.Bags.TryGetValue(new PlayerId(0), out var bag) && bag.Items.Count > 0
+                : local.GetComponent<InventoryPlayerSync>().BagItemCount.Value > 0)
             { HoldForShore(); return; }
             if (substep == 0)
             {
@@ -1308,6 +1318,12 @@ namespace DeepDive.P1.Lab
             if (HabitatHunt) report.passed = HabitatPassed();
             report.huntFirst = HuntFirst;
             if (HuntFirst && Host) report.passed &= report.partsAtFirstSale == 0;
+            if (FishShopWalk && !report.reload)
+            {
+                if (!FishShopPassed() && report.errors.Count == 0)
+                { report.failure = "Fish shop crew walk / two sales proof missing"; report.errors.Add(report.failure); }
+                report.passed &= FishShopPassed();
+            }
             if (RepairOnly) report.passed = step==16 && report.repaired && sawCarry && sawPlaced && report.players==expected && report.errors.Count==0;
             if (!RepairOnly && !report.reload && !HabitatHunt)
             {
