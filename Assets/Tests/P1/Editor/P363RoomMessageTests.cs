@@ -16,6 +16,9 @@ namespace DeepDive.P1.Tests
                 Assert.AreNotEqual(status.ToString(), SessionRoomUI.Readable(status));
             foreach (var code in new[] { "WrongPhase", "RoomFull", "ProtocolMismatch", "ConnectionTimeout", "HostDisconnected", "TransportFailure" })
                 StringAssert.Contains(" ", SessionRoomUI.Readable(code), code);
+            // #402: what a guest's menu really gets when the host's process is gone.
+            Assert.AreEqual(SessionRoomUI.Readable("HostDisconnected"), SessionRoomUI.Readable(
+                "[Disconnect Event][Client-1][TransportClientId-4294967296][ProtocolTimeout] Connection closed due to timed out."));
             Assert.IsEmpty(SessionRoomUI.Readable(SessionActionResult.Ok.ToString()));
             Assert.AreEqual("Kampanya icin 3/4 oyuncu.", SessionRoomUI.Readable("Kampanya icin 3/4 oyuncu."));
         }

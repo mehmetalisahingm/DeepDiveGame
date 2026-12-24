@@ -120,6 +120,8 @@ namespace DeepDive.Session.UI
             "ClientStartFailed" => "Baglanti baslatilamadi. Yeniden dene.",
             "NotHost" => "Bunu yalniz host yapabilir.",
             "SceneLoadFailed" => "Sahne yuklenemedi. Yeniden dene.",
+            // #402: the network library's own words for a connection that ended without one from the host (a crash, a lost network).
+            _ when code.StartsWith("[Disconnect Event]", System.StringComparison.Ordinal) => Readable("HostDisconnected"),
             _ => code
         };
 
