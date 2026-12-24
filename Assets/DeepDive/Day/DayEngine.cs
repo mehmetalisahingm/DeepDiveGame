@@ -19,9 +19,12 @@ namespace DeepDive.Day
         private const byte OpEnterBed = 1;
         private const byte OpLeaveBed = 2;
 
+        // Hours, pace and length of this campaign (#405). Set by UseProfile before a save is restored.
+        public DayProfile Profile { get; private set; } = DayProfile.FullGame;
+
         // Working default: a full 16 h day in 20 real minutes. WORLD_SYSTEMS says the ratio is tuned in
         // playtests, so it is a settable field, not a contract.
-        public float GameMinutesPerRealSecond { get; set; } = (DayIds.DayEndMinute - DayIds.DayStartMinute) / (20f * 60f);
+        public float GameMinutesPerRealSecond { get; set; } = DayProfile.FullGame.GameMinutesPerRealSecond;
 
         // The clock can be held still (lobby, scene loading) WITHOUT changing who counts for the sleep gate:
         // the beds are in the home room, which is the lobby, so people there must still be able to sleep.
@@ -65,6 +68,8 @@ namespace DeepDive.Day
         public bool IsLocked => _phase != DayPhase.Running;
         public DaySummary LastSummary => _history.Count > 0 ? _history[_history.Count - 1] : null;
         public IReadOnlyList<DaySummary> History => _history;
+        // The profile's last day has closed: a result can be shown, no further day is played.
+        public bool IsFinished => _phase == DayPhase.Finished;
         public bool HasPendingClose => _pendingSummary != null;
 
         // Stable per (campaign, day): the same day always rolls the same weather/event seed, on every
@@ -73,7 +78,17 @@ namespace DeepDive.Day
 
         public CampaignDayState State => new CampaignDayState(
             _dayNumber, DayIds.DayId(_dayNumber), ClockMinute, _phase, SnapshotSleepers(), SnapshotActive(),
-            WeatherSeed, _revision);
+            WeatherSeed, _revision, Profile);
+
+        // Before the save is restored. The same profile again changes nothing (a re-hosted room keeps its running day).
+        public void UseProfile(DayProfile profile)
+        {
+            if (profile == null || profile == Profile) return;
+            Profile = profile;
+            GameMinutesPerRealSecond = profile.GameMinutesPerRealSecond;
+            _clock = profile.StartMinute;
+            Changed();
+        }
 
         public void Configure(IDayRoster roster, IDayCloseHooks hooks, int campaignSeed = 0)
         {
@@ -93,17 +108,17 @@ namespace DeepDive.Day
 
             _clock += realSeconds * GameMinutesPerRealSecond;
             WarnIfDue();
-            if (_clock >= DayIds.DayEndMinute)
+            if (_clock >= Profile.EndMinute)
             {
-                _clock = DayIds.DayEndMinute;
+                _clock = Profile.EndMinute;
                 BeginClose(DayCloseReason.Midnight);
             }
         }
 
         private void WarnIfDue()
         {
-            Warn(DayIds.FirstWarningMinute);
-            Warn(DayIds.SecondWarningMinute);
+            Warn(Profile.FirstWarningMinute);
+            Warn(Profile.SecondWarningMinute);
         }
 
         private void Warn(int minute)
@@ -310,7 +325,7 @@ namespace DeepDive.Day
             var summary = _pendingSummary;
 
             _dayNumber++;
-            _clock = DayIds.DayStartMinute;
+            _clock = Profile.StartMinute;
             _phase = DayPhase.Morning;
             _beds.Clear();
             _bedOf.Clear();
@@ -328,13 +343,16 @@ namespace DeepDive.Day
             return true;
         }
 
-        // Morning is the moment players are placed at home; the day only starts running after that.
+        // Morning is the moment players are placed at home; the day only starts running after that. The morning after the
+        // profile's last day never starts running.
         public void CompleteMorning()
         {
             if (_phase != DayPhase.Morning) return;
-            _phase = DayPhase.Running;
+            _phase = OpenPhase();
             Changed();
         }
+
+        private DayPhase OpenPhase() => Profile.IsOver(_dayNumber) ? DayPhase.Finished : DayPhase.Running;
 
         private DaySummary BuildSummary(string closeId)
         {
@@ -368,7 +386,7 @@ namespace DeepDive.Day
         // ---- persistence -----------------------------------------------------------------------
 
         // While a close is being written the export already describes the day AFTER it (next number,
-        // 08:00, summary in history, close id closed, empty ledger). Any write that lands in that
+        // start of day, summary in history, close id closed, empty ledger). Any write that lands in that
         // window - the close's own or a coincident economy save - is therefore the atomic advance and
         // a reload can only ever see "before" or "after", never a day advanced twice or not at all.
         public DaySaveData ExportDay()
@@ -378,12 +396,12 @@ namespace DeepDive.Day
             if (closing)
             {
                 data.DayNumber = _dayNumber + 1;
-                data.ClockMinute = DayIds.DayStartMinute;
+                data.ClockMinute = Profile.StartMinute;
             }
             else
             {
                 data.DayNumber = _dayNumber;
-                data.ClockMinute = Math.Min(ClockMinute, DayIds.DayEndMinute - 1);
+                data.ClockMinute = Math.Min(ClockMinute, Profile.EndMinute - 1);
                 data.Ledger.FishSold = _fishSold;
                 data.Ledger.FishSoldWeightGrams = _fishWeight;
                 data.Ledger.Income = _income;
@@ -406,16 +424,17 @@ namespace DeepDive.Day
         }
 
         // A reloaded campaign is always a Running day at its saved checkpoint. A day that was closing
-        // when the host died was never written, so it simply resumes at the last durable state.
+        // when the host died was never written, so it simply resumes at the last durable state. A campaign saved after its
+        // profile's last close comes back Finished, not as a fifth playable day.
         public bool RestoreDay(DaySaveData data)
         {
-            if (data == null || data.DayNumber < 1 || data.ClockMinute < DayIds.DayStartMinute ||
-                data.ClockMinute >= DayIds.DayEndMinute)
+            if (data == null || data.DayNumber < 1 || data.ClockMinute < Profile.StartMinute ||
+                data.ClockMinute >= Profile.EndMinute || Profile.IsOver(data.DayNumber - 1))
                 return false;
 
             _dayNumber = data.DayNumber;
             _clock = data.ClockMinute;
-            _phase = DayPhase.Running;
+            _phase = OpenPhase();
             _beds.Clear();
             _bedOf.Clear();
             _processed.Clear();
@@ -452,8 +471,8 @@ namespace DeepDive.Day
             }
 
             // Warnings already passed at the saved minute are not re-announced after a reload.
-            if (_clock >= DayIds.FirstWarningMinute) _warned.Add(DayIds.FirstWarningMinute);
-            if (_clock >= DayIds.SecondWarningMinute) _warned.Add(DayIds.SecondWarningMinute);
+            if (_clock >= Profile.FirstWarningMinute) _warned.Add(Profile.FirstWarningMinute);
+            if (_clock >= Profile.SecondWarningMinute) _warned.Add(Profile.SecondWarningMinute);
             Changed();
             return true;
         }

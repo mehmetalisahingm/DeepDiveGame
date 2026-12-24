@@ -12,7 +12,9 @@ namespace DeepDive.Core.Contracts
         Running,
         Closing,
         Summary,
-        Morning
+        Morning,
+        // #405: the morning after a profile's last day. The team is home, the clock stands still and nothing new is accepted.
+        Finished
     }
 
     public enum DayCloseReason
@@ -63,9 +65,12 @@ namespace DeepDive.Core.Contracts
         public readonly IReadOnlyList<PlayerId> ActivePlayers;
         public readonly int WeatherSeed;
         public readonly int Revision;
+        private readonly DayProfile _profile;
+        public DayProfile Profile => _profile ?? DayProfile.FullGame;
 
         public CampaignDayState(int dayNumber, string dayId, int clockMinute, DayPhase phase,
-            IReadOnlyList<PlayerId> sleepingPlayers, IReadOnlyList<PlayerId> activePlayers, int weatherSeed, int revision)
+            IReadOnlyList<PlayerId> sleepingPlayers, IReadOnlyList<PlayerId> activePlayers, int weatherSeed, int revision,
+            DayProfile profile = null)
         {
             DayNumber = dayNumber;
             DayId = dayId ?? string.Empty;
@@ -75,6 +80,7 @@ namespace DeepDive.Core.Contracts
             ActivePlayers = activePlayers ?? Array.Empty<PlayerId>();
             WeatherSeed = weatherSeed;
             Revision = revision;
+            _profile = profile;
         }
     }
 
@@ -155,6 +161,9 @@ namespace DeepDive.Core.Contracts
         public static Func<bool> IsLockedProvider { get; private set; }
 
         public static bool IsLocked => IsLockedProvider != null && IsLockedProvider();
+
+        // #405: the campaign's last day has closed; no new dive may begin.
+        public static bool IsFinished => StateProvider != null && StateProvider().Phase == DayPhase.Finished;
 
         // The current day and last summary, readable by anything that spawns late (a respawned player's
         // mirror must start at today's values, not at the defaults). Null while there is no day authority.

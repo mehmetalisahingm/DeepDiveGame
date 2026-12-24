@@ -17,6 +17,9 @@ namespace DeepDive.Network
         public static Rect ObjectivePanelRect(float screenWidth)
         {
             var width = Mathf.Min(380f, screenWidth - 40f);
+            // #404: the left column has money, storage and boat lines from 138 to 442, which were drawn over this panel. Beside it, below
+            // the day summary, there is room on any window the map does not reach into.
+            if (screenWidth >= 900f) return new Rect(270f, 204f, width, 74f);
             return new Rect(20f, screenWidth >= 640f ? 145f : 252f, width, 74f);
         }
 
@@ -43,6 +46,16 @@ namespace DeepDive.Network
         private bool initialized;
         private bool enabledByPlayer = true;
         private bool confirmedPickup;
+        private string campaignStep = "";
+        private float nextStepAt;
+
+        // #404: the crew's next step up to the first published video, from replicated campaign state ("" = finished, null = show nothing now). Composition sets it;
+        // while there is one the panel stays past the first minutes.
+        public static System.Func<NetworkPlayer, string> CampaignStep;
+
+        // Things in progress and safety first, then the crew's next step.
+        public static string Choose(string current, bool busy, string campaign) =>
+            busy || string.IsNullOrEmpty(campaign) ? current : campaign;
 
         private void Awake()
         {
@@ -54,6 +67,11 @@ namespace DeepDive.Network
         {
             if (player == null || !player.IsSpawned || !player.IsOwner) return;
             if (Input.GetKeyDown(KeyCode.F2)) enabledByPlayer = !enabledByPlayer;
+            if (Time.unscaledTime >= nextStepAt)
+            {
+                nextStepAt = Time.unscaledTime + 0.5f;
+                campaignStep = CampaignStep != null ? CampaignStep(player) : "";
+            }
             if (!initialized)
             {
                 initialized = true;
@@ -76,8 +94,8 @@ namespace DeepDive.Network
 
         private void OnGUI()
         {
-            if (player == null || !player.IsSpawned || !player.IsOwner || !enabledByPlayer ||
-                (Time.unscaledTime > visibleUntil && Time.unscaledTime > successUntil)) return;
+            if (player == null || !player.IsSpawned || !player.IsOwner || !enabledByPlayer || campaignStep == null ||
+                (campaignStep.Length == 0 && Time.unscaledTime > visibleUntil && Time.unscaledTime > successUntil)) return;
             // #327: drawing only, no controls: skip the layout pass and every non-repaint event.
             useGUILayout = false;
             if (Event.current.type != EventType.Repaint) return;
@@ -96,12 +114,13 @@ namespace DeepDive.Network
             GUI.Label(new Rect(panel.x + 12f, panel.y + 7f, width - 24f, 20f),
                 Time.unscaledTime < successUntil ? "BASARDIN! ILK TOPLAMA" : "SIRADAKI ADIM   [F2: GIZLE]");
             GUI.color = Color.white;
-            var message = FirstSessionObjectiveRules.Next(
+            var productSelected = !string.IsNullOrEmpty(player.SelectedShopItem.Value.ToString());
+            var message = Choose(FirstSessionObjectiveRules.Next(
                 player.Passive.Value,
-                !string.IsNullOrEmpty(player.SelectedShopItem.Value.ToString()),
+                productSelected,
                 player.RecordingPresentation.Value,
                 player.Swimming.Value,
-                confirmedPickup);
+                confirmedPickup), player.Passive.Value || productSelected || player.RecordingPresentation.Value, campaignStep);
             GUI.Label(new Rect(panel.x + 12f, panel.y + 36f, width - 24f, 26f), message);
             GUI.color = previous;
         }

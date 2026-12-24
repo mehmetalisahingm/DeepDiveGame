@@ -119,6 +119,7 @@ namespace DeepDive.Composition
         {
             if (bound) return;
 
+            day.Engine.UseProfile(DayProfile.Local);   // before store.Day hands the saved day over
             day.Configure(this, this, 17);
             store.Day = day.Engine;
 
@@ -202,6 +203,7 @@ namespace DeepDive.Composition
             for (var i = 0; i < syncs.Length; i++)
             {
                 if (!syncs[i].IsSpawned || !syncs[i].IsServer) continue;
+                syncs[i].PublishDemoResult(state.Phase == DayPhase.Finished ? MediaNetworkBinding.HostFollowers : -1);
                 syncs[i].PublishDay(state);
                 syncs[i].PublishSummary(day.Engine.LastSummary);
                 syncs[i].PublishStorage(economy.StoredCount);

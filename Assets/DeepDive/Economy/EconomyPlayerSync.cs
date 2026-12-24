@@ -37,6 +37,11 @@ namespace DeepDive.Economy
         public readonly NetworkVariable<int> DayNumber = new NetworkVariable<int>(1);
         public readonly NetworkVariable<int> DayClockMinute = new NetworkVariable<int>(DayIds.DayStartMinute);
         public readonly NetworkVariable<byte> DayPhaseValue = new NetworkVariable<byte>();
+        // #405: which DayProfile the host runs, so every machine shows the same closing hour and warnings.
+        public readonly NetworkVariable<byte> DayProfileCode = new NetworkVariable<byte>();
+        // #407: the finished demo's subscribers, -1 until the last close is on disk. In the same object as the day, so a guest never sees the
+        // finished morning with an older number.
+        public readonly NetworkVariable<int> DemoResultFollowers = new NetworkVariable<int>(-1);
         public readonly NetworkVariable<int> DaySleepingCount = new NetworkVariable<int>();
         public readonly NetworkVariable<int> DayActiveCount = new NetworkVariable<int>();
         public readonly NetworkVariable<int> DayWeatherSeed = new NetworkVariable<int>();
@@ -185,12 +190,18 @@ namespace DeepDive.Economy
         public void PublishDay(CampaignDayState state)
         {
             if (!IsServer) return;
+            if (DayProfileCode.Value != state.Profile.Code) DayProfileCode.Value = state.Profile.Code;
             if (DayNumber.Value != state.DayNumber) DayNumber.Value = state.DayNumber;
             if (DayClockMinute.Value != state.ClockMinute) DayClockMinute.Value = state.ClockMinute;
             if (DayPhaseValue.Value != (byte)state.Phase) DayPhaseValue.Value = (byte)state.Phase;
             if (DaySleepingCount.Value != state.SleepingPlayers.Count) DaySleepingCount.Value = state.SleepingPlayers.Count;
             if (DayActiveCount.Value != state.ActivePlayers.Count) DayActiveCount.Value = state.ActivePlayers.Count;
             if (DayWeatherSeed.Value != state.WeatherSeed) DayWeatherSeed.Value = state.WeatherSeed;
+        }
+
+        public void PublishDemoResult(int followers)
+        {
+            if (IsServer && DemoResultFollowers.Value != followers) DemoResultFollowers.Value = followers;
         }
 
         public void PublishStorage(int storedCount)
@@ -350,7 +361,7 @@ namespace DeepDive.Economy
         // input event and the lines were formatted on each (2.1 KB of garbage a frame in the world profile, the largest
         // single view). They are now drawn on repaint only and formatted only when a value they show changes. The shop and
         // harbour vendor panels have buttons, so they keep every event. Same boxes, same text.
-        private string balanceLine, pendingLine, repairLine, storeLine, dayLine;
+        private string balanceLine, pendingLine, repairLine, storeLine, dayLine, dayWarning = "";
         private int balanceShown = int.MinValue, repairShown = int.MinValue, storeShown = int.MinValue;
         private (int Catches, int Recordings) pendingShown = (int.MinValue, 0);
         private (int Day, int Minute, byte Phase, int Sleeping, int Active) dayShown = (int.MinValue, 0, 0, 0, 0);
@@ -431,20 +442,30 @@ namespace DeepDive.Economy
                 dayLine = phase == DayPhase.Running
                     ? $"GUN {DayNumber.Value}  {minute / 60 % 24:00}:{minute % 60:00}   UYKU {DaySleepingCount.Value}/{DayActiveCount.Value}"
                     : $"GUN {DayNumber.Value}  {DayPhaseLabel(phase)}";
+                dayWarning = phase == DayPhase.Running ? DayWarning(DayProfile.FromCode(DayProfileCode.Value), minute) : "";
             }
             var wide = 320f;
             GUI.Box(new Rect((Screen.width - wide) * 0.5f, 8, wide, 24), dayLine);
-            if (minute >= DayIds.FirstWarningMinute && phase == DayPhase.Running)
-                GUI.Box(new Rect((Screen.width - wide) * 0.5f, 36, wide, 24),
-                    minute >= DayIds.SecondWarningMinute ? "GECE YARISINA 1 SAAT: DON!" : "GECE YARISINA 2 SAAT KALDI");
+            if (dayWarning.Length > 0) GUI.Box(new Rect((Screen.width - wide) * 0.5f, 36, wide, 24), dayWarning);
 
             if (Time.unscaledTime >= _summaryShownUntil || SummaryDayNumber.Value <= 0) return;
             var box = new Rect((Screen.width - 360f) * 0.5f, 70, 360, 128);
-            GUI.Box(box, $"GUN {SummaryDayNumber.Value} OZETI" + ((DayCloseReason)SummaryReason.Value == DayCloseReason.Midnight ? " (00:00)" : " (UYKU)"));
+            GUI.Box(box, $"GUN {SummaryDayNumber.Value} OZETI" + ((DayCloseReason)SummaryReason.Value == DayCloseReason.Midnight ? $" ({ClockText(DayProfile.FromCode(DayProfileCode.Value).EndMinute)})" : " (UYKU)"));
             GUI.Label(new Rect(box.x + 12, box.y + 26, 340, 20), $"Satilan av: {SummaryFishSold.Value}");
             GUI.Label(new Rect(box.x + 12, box.y + 46, 340, 20), $"Gelir {SummaryIncome.Value} / Gider {SummaryExpenses.Value} / Net {SummaryIncome.Value - SummaryExpenses.Value}");
             GUI.Label(new Rect(box.x + 12, box.y + 66, 340, 20), $"Yeni tur: {SummaryDiscoveries.Value}");
             GUI.Label(new Rect(box.x + 12, box.y + 86, 340, 20), $"Geri donemeyen dalgic: {SummaryLostDivers.Value}");
+        }
+
+        public static string ClockText(int minute) => $"{minute / 60 % 24:00}:{minute % 60:00}";
+
+        // The return warning of the running profile ("" = none yet).
+        public static string DayWarning(DayProfile profile, int minute)
+        {
+            if (minute < profile.FirstWarningMinute) return "";
+            var last = minute >= profile.SecondWarningMinute;
+            if (profile.EndMinute == DayIds.DayEndMinute) return last ? "GECE YARISINA 1 SAAT: DON!" : "GECE YARISINA 2 SAAT KALDI";
+            return $"{ClockText(profile.EndMinute)} KAPANISINA " + (last ? "1 SAAT: DON!" : "2 SAAT KALDI");
         }
 
         private static string DayPhaseLabel(DayPhase phase) => phase switch
@@ -452,6 +473,7 @@ namespace DeepDive.Economy
             DayPhase.Closing => "GUN KAPANIYOR",
             DayPhase.Summary => "GUN OZETI",
             DayPhase.Morning => "SABAH",
+            DayPhase.Finished => "SABAH - DEMO BITTI",
             _ => ""
         };
 
