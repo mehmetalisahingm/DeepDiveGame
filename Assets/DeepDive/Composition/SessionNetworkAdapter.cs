@@ -164,6 +164,8 @@ namespace DeepDive.Composition
                             !network.CanStartProductCampaign(Session.Roster.Keys)
                             ? SessionActionResult.PlayerConnecting : Session.BeginPrep();
                         break;
+                    // #405: after the demo's last close the team may stand in the town, but a fifth day is not played.
+                    case SessionPhase.Prep when DayLock.IsFinished: result = SessionActionResult.WrongPhase; break;
                     case SessionPhase.Prep: result = Session.BeginDive(Guid.NewGuid().ToString("N")); break;
                     case SessionPhase.Dive: result = Session.BeginReturn(); break;
                     default: result = Session.CompleteReturn(); break;

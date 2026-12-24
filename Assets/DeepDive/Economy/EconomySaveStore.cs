@@ -114,8 +114,11 @@ namespace DeepDive.Economy
         }
 
         public string SavePath => string.IsNullOrWhiteSpace(pathOverride)
-            ? Path.Combine(Application.persistentDataPath, fileName)
+            ? Path.Combine(Application.persistentDataPath, FileNameFor(DayProfile.Local))
             : pathOverride;
+        // #405: a demo has its own campaign file; the full game keeps the name it always had.
+        public string FileNameFor(DayProfile profile) =>
+            profile == null || string.IsNullOrEmpty(profile.SaveFileName) ? fileName : profile.SaveFileName;
         public string BackupPath => SavePath + ".bak";
         public string LastError { get; private set; } = "";
 

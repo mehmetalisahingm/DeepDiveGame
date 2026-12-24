@@ -23,7 +23,7 @@ using UnityEngine.Rendering;
 namespace DeepDive.P1.Lab
 {
     // Opt-in automation only, never a scene component or a replacement game provider.
-    public sealed class IntegratedSmokeDriver : MonoBehaviour
+    public sealed partial class IntegratedSmokeDriver : MonoBehaviour
     {
         [Serializable] public sealed class Result
         {
@@ -57,6 +57,11 @@ namespace DeepDive.P1.Lab
             public bool tripFleetVehicleReady, tripHullKindCorrect;
             public int tripMapPlayersMax, tripUnderwayPositions;
             public List<string> tripTrace = new List<string>();
+            // #405 demo days, as this process saw them through its own mirror.
+            public List<int> demoDays = new List<int>(), demoSummaries = new List<int>(), demoReasons = new List<int>();
+            public int demoFirstMinute = -1, demoHighestMinute = -1, demoLostDivers = -1, demoFinishedMinute = -1, demoReloadNumber, demoReloadHistory;
+            public bool demoProfileSeen, demoWarningSeen, demoFinishedSeen, demoRanAfterFinish, demoPace, demoSaved, demoRefused, demoHostDone;
+            public string demoReloadPhase = "";
             public List<int> dayNumbers = new List<int>(), daySummaries = new List<int>();
             public bool dayClockAdvanced, dayMidnightClosed, daySavedOnDisk, dayReloadNoAdvance, dayReplayIgnored,
                 dayBedAccepted, dayEarlyGateHeld, dayEarlyClosed, dayHostDone, dayReloadPass;
@@ -174,6 +179,8 @@ namespace DeepDive.P1.Lab
         private bool Explore => Arg("-p4-explore") == "1";
         private bool Home => Arg("-p4-home") == "1";
         private bool Day => Arg("-p4-day") == "1";
+        private bool DemoDays => Arg("-p405-demo-days") == "1";
+        private bool DemoReload => Arg("-p405-demo-reload") == "1";
         private bool DayReload => Arg("-p4-day-reload") == "1";
         private bool Trip => Arg("-p3-trip") == "1";
         private string TripVehicleId => Arg("-p4-trip-vehicle");
@@ -252,7 +259,7 @@ namespace DeepDive.P1.Lab
             bool rejoinLeft = false, reconnectSent = false, sawOffline = false, lobbyLogged = false, unauthorizedSent = false, screenshot = false;
             bool diveScreenshot = false, shoreScreenshot = false;
             var leaveAt = 0f;
-            var duration = Shops ? 125f : LivingReload ? 40f : Living ? 230f : BossAcceptanceReload ? 50f : BossAcceptance ? 360f : RoleEffects ? 72f : WorldConditions ? 85f : DeepReload ? 40f : Deep ? 200f : FleetReload ? 40f : Fleet ? 200f : AcceptanceReload ? 40f : Acceptance ? 200f : MediaReload ? 40f : MediaFlow ? 120f : Explore ? 60f : Storage ? 100f : Home ? 96f : DayReload ? 40f : Day ? 90f : FleetRoute ? 260f : Trip ? 134f : Boat ? 78f : Town ? 76f : Event ? 114f : Record ? 100f : Hunt ? 58f + HuntExtra : 46f;
+            var duration = Shops ? 125f : LivingReload ? 40f : Living ? 230f : BossAcceptanceReload ? 50f : BossAcceptance ? 360f : RoleEffects ? 72f : WorldConditions ? 85f : DeepReload ? 40f : Deep ? 200f : FleetReload ? 40f : Fleet ? 200f : AcceptanceReload ? 40f : Acceptance ? 200f : MediaReload ? 40f : MediaFlow ? 120f : Explore ? 60f : Storage ? 100f : Home ? 96f : DayReload ? 40f : Day || DemoDays ? 90f : FleetRoute ? 260f : Trip ? 134f : Boat ? 78f : Town ? 76f : Event ? 114f : Record ? 100f : Hunt ? 58f + HuntExtra : 46f;
             if (CoastParts) duration = 360f;
             else if (Trip && !FleetRoute) duration = 400f;
             else if (Boat && !FleetRoute) duration = 250f;
@@ -354,6 +361,9 @@ namespace DeepDive.P1.Lab
                 if (FleetReload) { if (host && HostFleetReload()) { Finish(); yield break; } yield return null; continue; }
                 if (AcceptanceReload) { if (host && HostAcceptanceReload()) { Finish(); yield break; } yield return null; continue; }
                 if (MediaReload) { if (host && HostMediaReload()) { Finish(); yield break; } yield return null; continue; }
+                if (DemoReload) { if (host && HostDemoReload()) { Finish(); yield break; } yield return null; continue; }
+                if (DemoDays) ObserveDemo();
+                if (host && DemoDays) HostDemo(state);
                 if (DayReload) { if (host && HostDayReload()) { Finish(); yield break; } yield return null; continue; }
                 if (Day || Home) ObserveDay();
                 if (Explore) { if (host) HostExplore(state); ObserveExplore(); }
@@ -381,7 +391,7 @@ namespace DeepDive.P1.Lab
                 // Purchased-fleet routes load an already repaired campaign and exercise the
                 // roundtrip in Return. They must not spend the physical-repair window waiting
                 // in Dive: that leaves too little of the scenario budget for the deep route.
-                var returnAfter = Shops ? 34 : MediaFlow ? 34 : Explore ? 36 : Storage ? 40 : Home ? 72 : Day ? 999 : Town ? 34 : Event ? 92 : FleetRoute ? 33 : Boat ? 180 : WorldConditions ? 65 : Hunt ? 44 + HuntExtra : Record ? 44 : 33;
+                var returnAfter = Shops ? 34 : MediaFlow ? 34 : Explore ? 36 : Storage ? 40 : Home ? 72 : Day || DemoDays ? 999 : Town ? 34 : Event ? 92 : FleetRoute ? 33 : Boat ? 180 : WorldConditions ? 65 : Hunt ? 44 + HuntExtra : Record ? 44 : 33;
                 var returnCeiling = Fleet || Deep || Living ? 100f : Record && !MediaFlow ? (Event ? 140f : 70f) : WorldConditions ? 65f : returnAfter;
                 if (Boat && !FleetRoute && !CoastParts)
                 {
@@ -403,7 +413,7 @@ namespace DeepDive.P1.Lab
                 // Plain -Record keeps the fixed P3 schedule relative to when Return REALLY began (20 s to walk to the buyer and hand in, +4 s to leave),
                 // because the dive now ends when the recorder is safe, not at a fixed second.
                 var recordRelative = Record && !MediaFlow && !Event && !Acceptance && returnPhaseAt > 0;
-                var lobbyDue = Living ? result.livingHostDone && Time.realtimeSinceStartup - livingDoneAt > 3f : BossAcceptance ? result.bossHostDone && returnPhaseAt > 0 && Time.realtimeSinceStartup - returnPhaseAt > 3f : Deep ? result.deepHostDone && Time.realtimeSinceStartup - deepDoneAt > 3f : Fleet ? result.fleetHostDone && Time.realtimeSinceStartup - fleetDoneAt > 3f : Acceptance ? AcceptanceLobbyReady() : FleetRoute ? result.tripDone && result.tripSaveReload : recordRelative ? Time.realtimeSinceStartup - returnPhaseAt > 20f : elapsed > (Shops ? 98 : MediaFlow ? 44 : Explore ? 48 : Storage ? 52 : Home ? 82 : Day ? 72 : Town ? 64 : Event ? 104 : Trip ? 124 : Boat ? 188 : Record ? 56 : Hunt ? 48 + HuntExtra : 36);
+                var lobbyDue = Living ? result.livingHostDone && Time.realtimeSinceStartup - livingDoneAt > 3f : BossAcceptance ? result.bossHostDone && returnPhaseAt > 0 && Time.realtimeSinceStartup - returnPhaseAt > 3f : Deep ? result.deepHostDone && Time.realtimeSinceStartup - deepDoneAt > 3f : Fleet ? result.fleetHostDone && Time.realtimeSinceStartup - fleetDoneAt > 3f : Acceptance ? AcceptanceLobbyReady() : FleetRoute ? result.tripDone && result.tripSaveReload : recordRelative ? Time.realtimeSinceStartup - returnPhaseAt > 20f : elapsed > (Shops ? 98 : MediaFlow ? 44 : Explore ? 48 : Storage ? 52 : Home ? 82 : Day || DemoDays ? 72 : Town ? 64 : Event ? 104 : Trip ? 124 : Boat ? 188 : Record ? 56 : Hunt ? 48 + HuntExtra : 36);
                 if (CoastParts) lobbyDue = result.boatRepaired && result.boatPartsHidden && result.boatHintGone &&
                     boatFinalAt > 0 && Time.realtimeSinceStartup - boatFinalAt > 2f;
                 else if (Trip && !FleetRoute)
@@ -419,7 +429,7 @@ namespace DeepDive.P1.Lab
                     result.readyReset |= adapter.Session.Roster.Count == expected && adapter.Session.Roster.Values.All(value => !value) &&
                         string.IsNullOrEmpty(state.DiveId);
                 }
-                var leaveDue = Living ? (result.livingHostDone && Time.realtimeSinceStartup - livingDoneAt > 10f) || elapsed > 215f : BossAcceptance ? result.returned : Deep ? (result.deepHostDone && Time.realtimeSinceStartup - deepDoneAt > 10f) || elapsed > 190f : Fleet ? (result.fleetHostDone && Time.realtimeSinceStartup - fleetDoneAt > 10f) || elapsed > 190f : Acceptance ? (result.acceptHostDone && Time.realtimeSinceStartup - acceptDoneAt > 8f) || elapsed > 190f : FleetRoute ? result.returned : recordRelative ? lobbySent && Time.realtimeSinceStartup - returnPhaseAt > 24f : elapsed > (Shops ? 106 : MediaFlow ? 114 : Explore ? 54 : Storage ? 94 : Home ? 86 : Day ? 76 : Town ? 68 : Event ? 108 : Trip ? 128 : Boat ? 195 : Record ? 60 : Hunt ? 54 + HuntExtra : WorldConditions ? 78 : 41);
+                var leaveDue = Living ? (result.livingHostDone && Time.realtimeSinceStartup - livingDoneAt > 10f) || elapsed > 215f : BossAcceptance ? result.returned : Deep ? (result.deepHostDone && Time.realtimeSinceStartup - deepDoneAt > 10f) || elapsed > 190f : Fleet ? (result.fleetHostDone && Time.realtimeSinceStartup - fleetDoneAt > 10f) || elapsed > 190f : Acceptance ? (result.acceptHostDone && Time.realtimeSinceStartup - acceptDoneAt > 8f) || elapsed > 190f : FleetRoute ? result.returned : recordRelative ? lobbySent && Time.realtimeSinceStartup - returnPhaseAt > 24f : elapsed > (Shops ? 106 : MediaFlow ? 114 : Explore ? 54 : Storage ? 94 : Home ? 86 : Day || DemoDays ? 76 : Town ? 68 : Event ? 108 : Trip ? 128 : Boat ? 195 : Record ? 60 : Hunt ? 54 + HuntExtra : WorldConditions ? 78 : 41);
                 if (CoastParts) leaveDue = (result.returned && Time.realtimeSinceStartup - observedReturnLobbyAt > 3f) || elapsed > 330f;
                 else if (Trip && !FleetRoute) leaveDue = (result.returned && Time.realtimeSinceStartup - observedReturnLobbyAt > 3f) || elapsed > 390f;
                 else if (Boat && !FleetRoute) leaveDue = (result.returned && Time.realtimeSinceStartup - observedReturnLobbyAt > 3f) || elapsed > 240f;
@@ -490,6 +500,7 @@ namespace DeepDive.P1.Lab
                 result.passed &= phasesOk;
                 Debug.Log($"P46_COAST_PARTS hull={boatHullPhase} fuel={boatFuelPhase} repaired={result.boatRepaired}");
             }
+            if (DemoDays) result.passed &= DemoPassed(host, expected);
             if (Day) result.passed &= result.dayClockAdvanced &&
                 result.dayNumbers.SequenceEqual(new[] { 1, 2, 3 }) && result.daySummaries.SequenceEqual(new[] { 1, 2 }) &&
                 result.dayMirroredMidnightReason == (int)DayCloseReason.Midnight &&

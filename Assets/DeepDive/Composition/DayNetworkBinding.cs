@@ -119,6 +119,7 @@ namespace DeepDive.Composition
         {
             if (bound) return;
 
+            day.Engine.UseProfile(DayProfile.Local);   // before store.Day hands the saved day over
             day.Configure(this, this, 17);
             store.Day = day.Engine;
 
