@@ -62,7 +62,7 @@ namespace DeepDive.World
     // anything is RecordingTake.IsPayable, and acting on it is RecordingDirector's job - see
     // TryStopTake above. Nothing here pays anybody.
     [RequireComponent(typeof(NetworkObject))]
-    public sealed class RecordingSubject : NetworkBehaviour, IRecordingSubject
+    public sealed class RecordingSubject : NetworkBehaviour, IRecordingSubject, IRecordingFeedbackSource
     {
         [Tooltip("Species/event id sent to Mert as RecordingResult.SubjectId. " +
                  "Left empty a FishActor on the same object supplies its species id.")]
@@ -85,6 +85,7 @@ namespace DeepDive.World
         private RecordingSession session;
         private RecordingTuning tuning;
         private readonly List<ulong> recorders = new List<ulong>();
+        private readonly RecordingFeedbackTracker feedback = new RecordingFeedbackTracker(); // #404: only listens
         private readonly RaycastHit[] occlusionBuffer = new RaycastHit[8];
         private const float OwnCapsuleReach = 0.1f;
         private string resolvedSubjectId = "";
@@ -118,6 +119,11 @@ namespace DeepDive.World
         public float ValidSecondsFor(PlayerId player) => session == null ? 0f : session.ValidSecondsFor(player);
 
         public float Score01For(PlayerId player) => session == null ? 0f : session.Score01For(player);
+
+        public RecordingFeedback LiveFeedbackFor(PlayerId player) => feedback.LiveFor(player);
+
+        public void LastTakeFor(PlayerId player, out int quality, out RecordingFeedback reason) =>
+            feedback.LastFor(player, out quality, out reason);
 
         public override void OnNetworkSpawn()
         {
@@ -211,8 +217,10 @@ namespace DeepDive.World
             if (!IsSpawned || !IsServer) return PlayerActionResult.Rejected;
             if (session == null) return PlayerActionResult.InvalidTarget;
 
+            var wasRecording = session.IsRecording(player);
             var result = session.TryStart(DiveContext.Source, player, requestId, tier);
             SyncRecorder(player);
+            if (!wasRecording && session.IsRecording(player)) feedback.Begin(player);
             return result;
         }
 
@@ -222,8 +230,10 @@ namespace DeepDive.World
             if (!IsSpawned || !IsServer) return PlayerActionResult.Rejected;
             if (session == null) return PlayerActionResult.InvalidTarget;
 
+            var wasRecording = session.IsRecording(player);
             var result = session.TryStop(DiveContext.Source, player, requestId, out take);
             SyncRecorder(player);
+            if (wasRecording && result == PlayerActionResult.Accepted) feedback.Finish(player, take, quality.Tiers);
             // Read at stop, not cached at spawn: FishActor rolls its specimen in its own OnNetworkSpawn, whose order
             // against ours is not defined. A despawn aborts open takes, so this is still the animal the take started on.
             // An explicit subject id on a fish films as something else, and that is not a statement about this animal.
@@ -287,6 +297,7 @@ namespace DeepDive.World
                     subject, subjectRadiusMetres, IsOccluded(eye, subject), framing, session.TierFor(player),
                     light01);
                 session.Tick(player, deltaTime, sample);
+                feedback.Note(player, sample, deltaTime);
             }
         }
 

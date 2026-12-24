@@ -364,6 +364,8 @@ Mehmet onaylı oyuncu/aktif tekne konumunu, Utku dünya-harita dönüşümünü/
 - **Sonuç:** Host `EconomyPlayerSync.DemoResultFollowers` alanını yalnız faz `Finished` iken yazar (öncesinde -1). 4.000.000 ve üzeri iyi son, altı kötü sondur. Bütün süreçler bu sayıyı gösterir, kendisi hesaplamaz.
 - **Yeniden başla:** Yalnız host, yalnız bitmiş demoda. Önce boş birinci gün kaydı aynı doğrulamalı yazımla diske geçer (biten kampanya `.bak` olarak kalır), sonra oda kapanır. Yazılamazsa hiçbir şey değişmez. Ekip lobiden yeniden toplanır.
 
+**Kayıt geri bildirimi — #404 (D06).** `RecordingFeedback` (Core) yalnız bilgidir; kalite ve ödeme kararını etkilemez. Host, `IRecordingFeedbackSource` üzerinden okur: süren çekimin durumu `NetworkPlayer.RecordingHint` ile yalnız çekene, biten çekimin kalitesi ve sebebi kayıt sonucu mesajıyla (`recording-result-v2`) gider. Değerler ağdan geçer: sona eklenir, araya girilmez. `FirstPublishGuide` ilk avdan ilk kesinleşen yayına kadar sıradaki adımı çoğaltılmış durumdan okur; ilerleme yazmaz, ödül vermez.
+
 ### İzlenebilir medya ve kanal — P4.2 taslak
 
 Mehmet medya/oynatma, Utku hedef/kalite, Mert PC/arşiv/yayın/para/kayıt sahibidir. Encoding/kapsayıcı/paket seçimi teknik ön denemede netleşir; herhangi bir yöntem henüz doğrulanmış değildir.

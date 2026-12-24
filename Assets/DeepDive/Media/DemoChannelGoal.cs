@@ -113,6 +113,20 @@ namespace DeepDive.Media
             return result;
         }
 
+        // #404: what publishing this clip today would add, before it is published: the waiting publications count as if they were settled.
+        public static string Preview(string subjectId, int quality, int day, IReadOnlyList<PublicationSave> publications)
+        {
+            var all = new List<PublicationSave>();
+            foreach (var p in publications)
+                all.Add(new PublicationSave { SubjectId = p.SubjectId, Quality = p.Quality, QueuedDay = p.QueuedDay, SettledId = "expected" });
+            var before = Total(all);
+            var candidate = new PublicationSave { SubjectId = subjectId, Quality = quality, QueuedDay = day, SettledId = "expected" };
+            all.Add(candidate);
+            var gain = Total(all) - before;
+            return gain > 0 ? "BEKLENEN: +" + ChannelGoal.Format(gain) + " abone"
+                : "PUAN KATMAZ: " + Text(VerdictOf(candidate, all)).Replace("sayilmadi: ", "");
+        }
+
         // One line for the PC panel (ASCII like the rest of the IMGUI views).
         public static string Describe(int followers)
         {

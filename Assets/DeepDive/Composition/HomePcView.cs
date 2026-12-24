@@ -366,6 +366,9 @@ namespace DeepDive.Composition
 
                 if (selected.OwnerPlayerId == me && !published.Contains(selected.ClipId))
                 {
+                    if (data.DemoGoal && local.TryGetComponent<EconomyPlayerSync>(out var today))
+                        GUI.Label(new Rect(dx, box.y + 174, 310, 20),
+                            DemoChannelGoal.Preview(selected.SubjectId, selected.Quality, today.DayNumber.Value, data.Publications));
                     GUI.Label(new Rect(dx, box.y + 96, 60, 20), "Baslik");
                     title = GUI.TextField(new Rect(dx + 50, box.y + 96, 260, 20), title, ChannelIds.MaxTitleLength);
                     if (GUI.Button(new Rect(dx, box.y + 122, 150, 24), "YAYINLA"))

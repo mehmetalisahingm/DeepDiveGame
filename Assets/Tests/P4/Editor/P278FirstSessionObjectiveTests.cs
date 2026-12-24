@@ -41,6 +41,7 @@ namespace DeepDive.P4.Tests
                 Assert.IsFalse(panel.Overlaps(map), "onboarding cannot hide the map at " + width);
                 Assert.IsFalse(panel.Overlaps(vitals), "onboarding cannot hide vitals at " + width);
                 Assert.Greater(panel.width, 180f);
+                if (width >= 900f) Assert.IsFalse(panel.Overlaps(new Rect(20f, 138f, 230f, 164f)), "the money and storage lines cover it at " + width);
             }
         }
 

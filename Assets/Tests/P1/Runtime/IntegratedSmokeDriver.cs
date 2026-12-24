@@ -60,7 +60,8 @@ namespace DeepDive.P1.Lab
             // #405 demo days, as this process saw them through its own mirror.
             public List<int> demoDays = new List<int>(), demoSummaries = new List<int>(), demoReasons = new List<int>();
             public int demoFirstMinute = -1, demoHighestMinute = -1, demoLostDivers = -1, demoFinishedMinute = -1, demoReloadNumber, demoReloadHistory, demoResult = -1, demoReloadResult = -1;
-            public bool demoProfileSeen, demoWarningSeen, demoFinishedSeen, demoRanAfterFinish, demoPace, demoSaved, demoRefused, demoHostDone, demoResultVisible, demoLatePublishRefused, demoRestarted;
+            public bool demoProfileSeen, demoWarningSeen, demoFinishedSeen, demoRanAfterFinish, demoPace, demoSaved, demoRefused, demoHostDone, demoResultVisible, demoLatePublishRefused, demoRestarted, demoGuestReturned, recordingHintSeen;
+            public string recordingFeedback = "", demoRejoinRefusal = "";
             public string demoReloadPhase = "";
             public List<int> dayNumbers = new List<int>(), daySummaries = new List<int>();
             public bool dayClockAdvanced, dayMidnightClosed, daySavedOnDisk, dayReloadNoAdvance, dayReplayIgnored,
@@ -259,7 +260,7 @@ namespace DeepDive.P1.Lab
             bool rejoinLeft = false, reconnectSent = false, sawOffline = false, lobbyLogged = false, unauthorizedSent = false, screenshot = false;
             bool diveScreenshot = false, shoreScreenshot = false;
             var leaveAt = 0f;
-            var duration = Shops ? 125f : LivingReload ? 40f : Living ? 230f : BossAcceptanceReload ? 50f : BossAcceptance ? 360f : RoleEffects ? 72f : WorldConditions ? 85f : DeepReload ? 40f : Deep ? 200f : FleetReload ? 40f : Fleet ? 200f : AcceptanceReload ? 40f : Acceptance ? 200f : MediaReload ? 40f : MediaFlow ? 120f : Explore ? 60f : Storage ? 100f : Home ? 96f : DayReload ? 40f : Day || DemoDays ? 90f : FleetRoute ? 260f : Trip ? 134f : Boat ? 78f : Town ? 76f : Event ? 114f : Record ? 100f : Hunt ? 58f + HuntExtra : 46f;
+            var duration = Shops ? 125f : LivingReload ? 40f : Living ? 230f : BossAcceptanceReload ? 50f : BossAcceptance ? 360f : RoleEffects ? 72f : WorldConditions ? 85f : DeepReload ? 40f : Deep ? 200f : FleetReload ? 40f : Fleet ? 200f : AcceptanceReload ? 40f : Acceptance ? 200f : MediaReload ? 40f : MediaFlow ? 120f : Explore ? 60f : Storage ? 100f : Home ? 96f : DayReload ? 40f : DemoDays && DemoDrop ? 115f : Day || DemoDays ? 90f : FleetRoute ? 260f : Trip ? 134f : Boat ? 78f : Town ? 76f : Event ? 114f : Record ? 100f : Hunt ? 58f + HuntExtra : 46f;
             if (CoastParts) duration = 360f;
             else if (Trip && !FleetRoute) duration = 400f;
             else if (Boat && !FleetRoute) duration = 250f;
@@ -363,6 +364,7 @@ namespace DeepDive.P1.Lab
                 if (MediaReload) { if (host && HostMediaReload()) { Finish(); yield break; } yield return null; continue; }
                 if (DemoReload) { if (host && HostDemoReload()) { Finish(); yield break; } yield return null; continue; }
                 if (DemoDays) ObserveDemo();
+                if (DemoDays && DemoDrop && DemoDropper) DemoDropTick(port);
                 if (host && DemoDays) HostDemo(state);
                 if (DayReload) { if (host && HostDayReload()) { Finish(); yield break; } yield return null; continue; }
                 if (Day || Home) ObserveDay();
@@ -420,6 +422,7 @@ namespace DeepDive.P1.Lab
                     lobbyDue = CanAdvanceTripLobby(result.tripDone, result.tripSaveReload, expected, tripGuestWitnesses.Count);
                 else if (Boat && !FleetRoute) lobbyDue = result.boatRepaired && result.boatPartsHidden && result.boatHintGone &&
                     boatFinalAt > 0 && Time.realtimeSinceStartup - boatFinalAt > 2f;
+                if (DemoDays && DemoDrop) lobbyDue = demoGoneAt > 0f && Time.realtimeSinceStartup - demoGoneAt > 6f;
                 if (host && lobbyDue && !lobbySent && state.Phase == SessionPhase.Return && !connection.IsSceneLoading)
                 { lobbySent = true; GameObject.Find("CompleteReturnButton").GetComponent<Button>().onClick.Invoke(); }
                 if (result.dive && state.Phase == SessionPhase.Lobby && state.Revision >= 4 && !connection.IsSceneLoading)
@@ -429,7 +432,7 @@ namespace DeepDive.P1.Lab
                     result.readyReset |= adapter.Session.Roster.Count == expected && adapter.Session.Roster.Values.All(value => !value) &&
                         string.IsNullOrEmpty(state.DiveId);
                 }
-                var leaveDue = Living ? (result.livingHostDone && Time.realtimeSinceStartup - livingDoneAt > 10f) || elapsed > 215f : BossAcceptance ? result.returned : Deep ? (result.deepHostDone && Time.realtimeSinceStartup - deepDoneAt > 10f) || elapsed > 190f : Fleet ? (result.fleetHostDone && Time.realtimeSinceStartup - fleetDoneAt > 10f) || elapsed > 190f : Acceptance ? (result.acceptHostDone && Time.realtimeSinceStartup - acceptDoneAt > 8f) || elapsed > 190f : FleetRoute ? result.returned : recordRelative ? lobbySent && Time.realtimeSinceStartup - returnPhaseAt > 24f : elapsed > (Shops ? 106 : MediaFlow ? 114 : Explore ? 54 : Storage ? 94 : Home ? 86 : Day || DemoDays ? 76 : Town ? 68 : Event ? 108 : Trip ? 128 : Boat ? 195 : Record ? 60 : Hunt ? 54 + HuntExtra : WorldConditions ? 78 : 41);
+                var leaveDue = Living ? (result.livingHostDone && Time.realtimeSinceStartup - livingDoneAt > 10f) || elapsed > 215f : BossAcceptance ? result.returned : Deep ? (result.deepHostDone && Time.realtimeSinceStartup - deepDoneAt > 10f) || elapsed > 190f : Fleet ? (result.fleetHostDone && Time.realtimeSinceStartup - fleetDoneAt > 10f) || elapsed > 190f : Acceptance ? (result.acceptHostDone && Time.realtimeSinceStartup - acceptDoneAt > 8f) || elapsed > 190f : FleetRoute ? result.returned : recordRelative ? lobbySent && Time.realtimeSinceStartup - returnPhaseAt > 24f : elapsed > (Shops ? 106 : MediaFlow ? 114 : Explore ? 54 : Storage ? 94 : Home ? 86 : DemoDays && DemoDrop ? 106 : Day || DemoDays ? 76 : Town ? 68 : Event ? 108 : Trip ? 128 : Boat ? 195 : Record ? 60 : Hunt ? 54 + HuntExtra : WorldConditions ? 78 : 41);
                 if (CoastParts) leaveDue = (result.returned && Time.realtimeSinceStartup - observedReturnLobbyAt > 3f) || elapsed > 330f;
                 else if (Trip && !FleetRoute) leaveDue = (result.returned && Time.realtimeSinceStartup - observedReturnLobbyAt > 3f) || elapsed > 390f;
                 else if (Boat && !FleetRoute) leaveDue = (result.returned && Time.realtimeSinceStartup - observedReturnLobbyAt > 3f) || elapsed > 240f;
@@ -451,7 +454,8 @@ namespace DeepDive.P1.Lab
             // This scenario assigns ONE guest to record. Bystanders still must pass every
             // roster/movement/scene assertion, but must not be required to send recording input.
             if (Record) result.passed &= result.recordingRoleResolved &&
-                (!(host || result.recordingRecorder) || (result.recordingStarted && result.recordingStopped)) &&
+                (!(host || result.recordingRecorder) || (result.recordingStarted && result.recordingStopped &&
+                    (!result.recordingRecorder || (result.recordingHintSeen && result.recordingFeedback.StartsWith("KAYIT TAMAM"))))) &&
                 (!host || (result.recordingClaimed && result.recordingViews && (Acceptance || result.recordingPaid) && result.recordingSafe));
             if (Acceptance) result.passed &= result.acceptClipReal && result.acceptWorldContext && result.acceptPanelOpen && result.acceptResultSeen &&
                 (!result.acceptOwner || (result.acceptFarRefused && result.acceptPublished && result.acceptDuplicateRefused)) &&
@@ -987,6 +991,8 @@ namespace DeepDive.P1.Lab
                 if (recordingStartTime == 0) recordingStartTime = Time.realtimeSinceStartup;
             }
             else if (recordingStartTime > 0) result.recordingStopped = true;
+            result.recordingHintSeen |= bridge.IsRecordingLocal && local.RecordingHint.Value != 0;
+            if (bridge.LastTakeText.Length > 0) result.recordingFeedback = bridge.LastTakeText;
             if (result.recordingStopped || Time.realtimeSinceStartup < nextAction) return;
             if (!bridge.IsRecordingLocal || Time.realtimeSinceStartup - recordingStartTime > 8f)
             {

@@ -5,6 +5,7 @@ using DeepDive.Core.Contracts;
 using DeepDive.Economy;
 using DeepDive.Network;
 using DeepDive.Session;
+using DeepDive.Session.UI;
 using UnityEngine;
 
 namespace DeepDive.P1.Lab
@@ -17,6 +18,30 @@ namespace DeepDive.P1.Lab
         private int demoStage;
         private float demoStageAt;
         private ulong demoRequest = 4050;
+
+        private bool DemoDrop => Arg("-p402-demo-drop") == "1";
+        private int demoDropStage;
+        private float demoDropAt, demoGoneAt;
+
+        // #402: one guest really leaves in the middle of day 3 and comes back; the crew goes on from the same day.
+        // The room takes joins in the lobby phase only: the first try is refused, the host brings the room to the lobby, the next try gets in.
+        private void DemoDropTick(ushort port)
+        {
+            var now = Time.realtimeSinceStartup;
+            var connection = adapter.Connection;
+            if (demoDropStage == 0 && result.demoDays.LastOrDefault() == 3) { demoDropStage = 1; demoDropAt = now; }
+            else if (demoDropStage == 1 && now - demoDropAt > 1f) { demoDropStage = 2; adapter.LeaveRoom(); }
+            else if (demoDropStage == 2 && connection.Status == ConnectionStatus.Offline && now - demoDropAt > 4f)
+            { demoDropStage = 3; demoDropAt = now; adapter.JoinRoom("127.0.0.1", port); }
+            else if (demoDropStage == 3 && connection.Status == ConnectionStatus.Offline && now - demoDropAt > 3f)
+            {
+                if (connection.LastError.Length > 0) result.demoRejoinRefusal = SessionRoomUI.Readable(connection.LastError);
+                demoDropAt = now; adapter.JoinRoom("127.0.0.1", port);
+            }
+            else if (demoDropStage == 3 && connection.Status == ConnectionStatus.Connected &&
+                FindObjectsByType<EconomyPlayerSync>(FindObjectsSortMode.None).Any(s => s.IsSpawned && s.IsOwner && s.DayNumber.Value == 3))
+            { demoDropStage = 4; result.demoGuestReturned = true; }
+        }
 
         private void ObserveDemo()
         {
@@ -72,8 +97,16 @@ namespace DeepDive.P1.Lab
                     demoStage = 2; demoStageAt = now; return;
                 case 2:
                     if (engine.IsFinished) { engine.GameMinutesPerRealSecond = 60f; demoStage = 3; demoStageAt = now; return; }
-                    if (now - demoStageAt > 60f) { result.errors.Add($"demo stuck on day {engine.DayNumber} {engine.Phase}"); demoStage = 99; return; }
+                    if (now - demoStageAt > (DemoDrop ? 80f : 60f)) { result.errors.Add($"demo stuck on day {engine.DayNumber} {engine.Phase}"); demoStage = 99; return; }
                     // Every mirror gets to see each day before the crew goes to bed again.
+                    if (DemoDrop && engine.DayNumber == 3 && !result.demoGuestReturned)
+                    {
+                        if (engine.State.ActivePlayers.Count < result.maxPlayers)
+                        { demoDropAt = now; if (demoGoneAt == 0f) demoGoneAt = now; }
+                        else if (demoDropAt > 0f && now - demoDropAt > 3f)
+                        { result.demoGuestReturned = true; demoStageAt = now - 4f; }   // the waits below start again: two seconds a day
+                        return;
+                    }
                     if (engine.Phase != DayPhase.Running || engine.State.ActivePlayers.Count < result.maxPlayers || now - demoStageAt < 2f * engine.DayNumber) return;
                     var bed = 0;
                     var today = engine.DayNumber;
@@ -98,6 +131,7 @@ namespace DeepDive.P1.Lab
             }
         }
 
+        private bool DemoDropper => Arg("-p1-integrated") == "rejoin";
         private bool DemoGood => Arg("-p407-demo-good") == "1";
         private int DemoExpected => DemoGood ? 4100000 : 666250;
 
@@ -133,6 +167,8 @@ namespace DeepDive.P1.Lab
                 result.demoReasons.SequenceEqual(new[] { (int)DayCloseReason.Midnight, (int)DayCloseReason.EarlySleep, (int)DayCloseReason.EarlySleep, (int)DayCloseReason.EarlySleep }) &&
                 result.demoLostDivers == expected && result.demoFinishedSeen && result.demoFinishedMinute == DayProfile.Demo.StartMinute &&
                 !result.demoRanAfterFinish && result.demoResult == DemoExpected && result.demoResultVisible &&
+                (!DemoDrop || (!host && !DemoDropper) || result.demoGuestReturned) &&
+                (!DemoDrop || !DemoDropper || result.demoRejoinRefusal.Contains("seferde")) &&
                 (!host || (result.demoLatePublishRefused && result.demoPace && result.demoSaved && result.demoRefused && result.demoHostDone));
             if (!ok) result.errors.Add("demo days proof incomplete");
             return ok;
