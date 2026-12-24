@@ -1,5 +1,9 @@
 # Varlık kaynak kaydı
 
+## Yerel üretim — Batığın Bekçisi — 24 Aralık 2026
+
+`Assets/DeepDive/Art/Resources/WardenKit/` (model, sekiz malzeme, eklem düzeni) projeye özgü kodla üretildi: `Assets/Editor/P359WardenBuilder.cs`. Sesler çalışırken üretilir: `Assets/DeepDive/Composition/WardenSounds.cs`. Dış model, doku veya ses indirilmedi; lisans yükümlülüğü yok. Ayrıntı: [P359-WRECK-WARDEN-20261224.md](../reports/P359-WRECK-WARDEN-20261224.md).
+
 ## Yerel üretim — mercan/kaya/deniz bitkisi kiti — 30 Ekim 2026
 
 `Assets/DeepDive/Art/Resources/ReefKit/` (üç mercan, iki kaya, bir deniz otu grubu) projeye özgü kodla üretildi: `Assets/Editor/P411ReefKitBuilder.cs`. Dış model, doku veya ses indirilmedi/yeniden paketlenmedi; lisans yükümlülüğü yok. Ayrıntı: [P411-REEF-KIT-20261030.md](../reports/P411-REEF-KIT-20261030.md).

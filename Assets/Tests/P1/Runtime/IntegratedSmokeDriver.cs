@@ -23,7 +23,7 @@ using UnityEngine.Rendering;
 namespace DeepDive.P1.Lab
 {
     // Opt-in automation only, never a scene component or a replacement game provider.
-    public sealed class IntegratedSmokeDriver : MonoBehaviour
+    public sealed partial class IntegratedSmokeDriver : MonoBehaviour
     {
         [Serializable] public sealed class Result
         {
@@ -102,6 +102,8 @@ namespace DeepDive.P1.Lab
             public bool deepGuestSeqOk, deepMirrorUnlocked, deepLineShown, deepMirrorCompleted;
             public bool bossSighting, bossRumor, bossTraceStage, bossArenaUnlocked, bossActiveSeen, bossDamageSeen,
                 bossShotSent, bossDefeatedPending, bossPartySafe, bossCompletedSeen, bossTwoAttackers, bossSaved, bossHostDone, bossReloadPass;
+            public bool wardenReady, wardenPlaceholderGone;                                                       // #359
+            public List<string> wardenCues = new List<string>();
             // #258 diagnosis of the intermittent `walk` FAIL: per player, the room start, the furthest horizontal
             // move seen and whether that sample stood on ground. Evidence only; the walk rule itself is unchanged.
             public List<string> prepWalk = new List<string>();
@@ -457,7 +459,7 @@ namespace DeepDive.P1.Lab
                 (!host || (result.deepOrderRefused && result.deepSightingCounted && result.deepEncyclopedia && result.fleetReefSwum && result.deepRumor &&
                     result.deepFailClosed && result.deepContextRefused && result.deepTracesOk && result.deepTraceStage && result.deepDiscoveryRefused &&
                     result.deepUnlocked && result.deepCompletedOnce && result.deepSavedOnDisk && result.deepReloadClean && result.deepHostDone));
-            if (BossAcceptance) result.passed &= result.bossRumor && result.bossTraceStage && result.bossArenaUnlocked &&
+            if (BossAcceptance) result.passed &= WardenProof && result.bossRumor && result.bossTraceStage && result.bossArenaUnlocked &&
                 result.bossActiveSeen && result.bossShotSent && result.bossDefeatedPending && result.bossCompletedSeen &&
                 (!host || (result.bossSighting && result.bossDamageSeen && result.bossTwoAttackers && result.bossPartySafe &&
                     result.bossSaved && result.bossHostDone));
@@ -1959,6 +1961,7 @@ namespace DeepDive.P1.Lab
 
         private void ObserveBossAcceptance()
         {
+            ObserveWarden();
             // The real product exploration binding may verify the sea-bass sighting before this
             // smoke driver gets its first Locked-stage tick. Observe that authoritative state
             // directly instead of requiring our fallback AcceptSighting call to be the writer.
@@ -2050,6 +2053,7 @@ namespace DeepDive.P1.Lab
             if (state.Stage == DeepProgressionStage.Trace)
             {
                 SwimAcceptance(local, BossFiringPosition(local), 0.8f, surfaceTransit: InShallows(local));
+                WardenApproachFrames(local);
                 return;
             }
 
@@ -2069,6 +2073,7 @@ namespace DeepDive.P1.Lab
                 return;
             }
 
+            if (WardenHold(local, boss)) return;
             // Both real processes converge on the arena, aim at the locally presented boss collider and fire
             // through NetworkPlayer's existing harpoon RPC/raycast path.
             var toArena = BossFiringPosition(local) - local.transform.position;

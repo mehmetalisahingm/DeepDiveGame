@@ -1,0 +1,4 @@
+model,frames,mean_ms,median_ms,p95_ms
+drawn,600,3.132,3.000,3.954
+hidden,600,2.935,2.796,3.679
+# NVIDIA GeForce RTX 4050 Laptop GPU 1280x720

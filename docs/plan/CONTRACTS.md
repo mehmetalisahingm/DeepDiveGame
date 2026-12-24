@@ -393,6 +393,17 @@ Utku hostta boss hedef/evre/sağlık ve tek encounterId; Mehmet hasar/oyuncu/eki
 
 Sponsor/sipariş, keşif/ödeme/rol/geliştirme olaylarını kimlikleriyle tüketir; erişilmeyen hedefi görev olarak üretmez. Rol bonusları loadout gibi temel değerden yeniden hesaplanır; ücretsiz rol değişimi bonus katlamaz. Gün/kanal/tekne/ansiklopedi/boss/ev için şema göçü, eski kaydı geri yükleme ve tekrarlı sonuç testi ilgili ara teslimin işidir.
 
+### Batığın Bekçisi sunumu — #359
+
+`WardenView` boss'un mevcut hedef kapsülünü çizer; vuruş, çekim, can, evre ve ödül aynı kalır. Model collider ve `NetworkObject` taşımaz. Evre ve can `BossEncounterRuntime.Snapshot`'tan okunur. Beden üçüncü izden (`DeepProgressionStage.Trace`) sonra uzaktan görünür; host `Active` yapana kadar vurulamaz.
+
+Saldırı bağlantısı: host saldırısı kurulduğunda sahibi `WardenCues.Bind(owner, () => new WardenCueState(cue, progress))` çağırır ve **aynı çoğaltılmış durumu her süreçte** verir.
+- `Slam` (kıskaç, yukarıdan), `Sweep` (çapa, yandan), `Lantern` (çömelme, sonra fener patlaması), `Exposed` (göğüs açık, çekirdek görünür).
+- `progress` hazırlık boyunca 0→1 gider. **1, hasarın host'ta çözüldüğü andır**; darbe 1'den sonra çizilir. Süreyi host seçer.
+- Bekçi hazırlık ve darbe sırasında dönmez: hangi yöne hazırlandıysa oraya vurur.
+- `Active` dışındaki evrede ve can 0 iken saldırı çizilmez. Kaynak bağlı değilse yalnız devriye, uyarı ve yenilgi görünür. Bugün ürün kodunda kaynak yoktur, çünkü saldırı kuralı yoktur.
+- `WardenCue` değerleri ağdan geçecekse sona eklenir, araya girilmez.
+
 ## 14 Ekim 2026 — kıyıda parça toplama (#157)
 
 `NetworkPlayer.HandlePickup` gerçek host raycast/mesafe/görüş doğrulamasından sonra hedef türünü ayırır. Ücretsiz sandal parçası bağlı, etkin oyuncu için Prep/Dive/Return sırasında fiziksel E etkileşimiyle alınabilir; balık/catch toplama yalnız aktif dalışta kalır. Offline oturum, sahne yükleme, pasif oyuncu ve `DayLock.IsLocked` iki yolu da `InvalidState` ile reddeder. Parça kimliği, request replay, tek contribution, ekonomi/save ve kayıtta 2/3 devam davranışı değişmez. UI notu artık kıyıda E toplamasını açıklar.
