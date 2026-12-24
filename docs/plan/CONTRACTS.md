@@ -346,6 +346,15 @@ Mehmet onaylı oyuncu/aktif tekne konumunu, Utku dünya-harita dönüşümünü/
 4. DaySummary ve yeni sabah kanal sonuçları, nextDayId ve ödeme kimlikleri tek kalıcı işlemde yazılır. Yazma başarısızsa ertesi sabah başarı gibi açılmaz; aynı closeId ile tekrar denenir. Yeniden açma para/gün/sponsor ödülünü çoğaltmaz.
 5. Hava/olay tohumu aynı gün için sabittir. Host kopması son sağlam kontrol noktasına döner; istemcinin bilgisayar saati ödül veya gün ilerlemesi kaynağı değildir.
 
+**Demo gün profili — #405 (D01).** Kod: `Core/P4DayProfile.cs`. Saatler, hız ve gün sayısı tek yerden, `DayProfile` üzerinden okunur. `FullGame` eski değerlerdir (08:00–00:00, 20 gerçek dakika, son gün yok). `Demo` `-demo` argümanıyla açılır: 09:00–22:00, 1 oyun saati = 3 gerçek dakika (uyunmazsa gün 39 dakika), uyarılar 20:00 ve 21:00, son gün 4. Misafir kendi argümanına değil hostun `DayProfileCode` değerine bakar. Demo kaydı ayrı dosyadadır (`deepdive-demo-campaign.json`).
+
+22:00 kuralları (kapanış sırası yukarıdakiyle aynıdır, yalnız saat değişir):
+- **Denizdeki ekip:** Güvenli dönmemiş oyuncunun o dalıştaki avı kaybolur, güvenli dönenin avı korunur. Teknede veya dış demirlemede olmak güvenli dönüş sayılmaz. Ekipman ve tekne kalır. Kayıp sayısı bütün oyunculara aynı günlük özetten gider.
+- **Devam eden kayıt:** 22:00'dan önce durdurulmamış kayıt sayılmaz. Durdurulmuş kayıt, çeken oyuncu güvenli döndüyse korunur.
+- **Bekleyen yayın:** 22:00'dan önce kabul edilen yayın o kapanışta sonuçlanır ve ertesi sabah görünür; dördüncü günün yayını beşinci sabaha yetişir. Kapanış başladıktan sonraki istek `DayClosing` ile reddedilir.
+- **Erken uyku:** Kalan süre ertesi güne eklenmez; sonraki gün yine 09:00'da tam gün başlar. Dört günün üst sınırı 156 gerçek dakikadır.
+- **Beşinci sabah:** Dördüncü kapanıştan sonra faz `Morning` → `Finished` olur. Saat 09:00'da durur; satış, yayın, sefer, uyku ve yeni dalış kapalıdır. Bitmiş kayıt diskten yine `Finished` açılır. Sonuç ekranı (#407) `DayEngine.IsFinished` / `DayPhase.Finished` okur.
+
 ### İzlenebilir medya ve kanal — P4.2 taslak
 
 Mehmet medya/oynatma, Utku hedef/kalite, Mert PC/arşiv/yayın/para/kayıt sahibidir. Encoding/kapsayıcı/paket seçimi teknik ön denemede netleşir; herhangi bir yöntem henüz doğrulanmış değildir.

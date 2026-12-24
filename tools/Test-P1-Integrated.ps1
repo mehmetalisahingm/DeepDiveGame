@@ -1,4 +1,4 @@
-param([ValidateSet(1,2,4)][int]$Players = 4, [int]$Port = 18777, [switch]$Capture, [switch]$Hunt, [switch]$Record, [switch]$Event, [switch]$Town, [switch]$Boat, [switch]$CoastParts, [switch]$Trip, [switch]$Day, [switch]$HomeSleep, [switch]$Storage, [switch]$Explore, [switch]$Media, [switch]$Acceptance, [switch]$Fleet, [switch]$Deep, [switch]$Living, [switch]$RoleEffects, [switch]$WorldConditions, [switch]$Shops, [switch]$Unified, [string]$BuildPath = '', [string]$TripVehicle = '', [string]$TripRoute = '', [string]$CampaignSeed = '', [string]$HuntFish = '', [int]$HuntExtra = 0)
+param([ValidateSet(1,2,4)][int]$Players = 4, [int]$Port = 18777, [switch]$Capture, [switch]$Hunt, [switch]$Record, [switch]$Event, [switch]$Town, [switch]$Boat, [switch]$CoastParts, [switch]$Trip, [switch]$Day, [switch]$DemoDays, [switch]$HomeSleep, [switch]$Storage, [switch]$Explore, [switch]$Media, [switch]$Acceptance, [switch]$Fleet, [switch]$Deep, [switch]$Living, [switch]$RoleEffects, [switch]$WorldConditions, [switch]$Shops, [switch]$Unified, [string]$BuildPath = '', [string]$TripVehicle = '', [string]$TripRoute = '', [string]$CampaignSeed = '', [string]$HuntFish = '', [int]$HuntExtra = 0)
 $ErrorActionPreference = 'Stop'
 if ($CoastParts -and $Players -ne 2) { throw 'CoastParts senaryosu host + guest (Players 2) gerektirir.' }
 $p1Root = Split-Path -Parent $PSScriptRoot
@@ -56,6 +56,7 @@ function Start-P1Integrated([string]$Name, [string]$Mode, [string]$Reason = '') 
             if ($TripRoute) { $p1Args += @('-p4-trip-route', $TripRoute) }
         }
         if ($Day) { $p1Args += @('-p4-day', '1') }
+        if ($DemoDays) { $p1Args += @('-p405-demo-days', '1', '-demo') }   # #405: the real demo profile, every process
         if ($HomeSleep) { $p1Args += @('-p4-home', '1') }
         if ($Explore) { $p1Args += @('-p4-explore', '1') }
         if ($Media) { $p1Args += @('-p4-media', '1') }
@@ -93,7 +94,7 @@ try {
         Wait-P1Marker 'P1_SCENE name=DiveTestArea success=True' 40
         Start-P1Integrated 'late-dive' 'reject' 'WrongPhase'
     }
-    $seconds = if ($Unified) { 360 } elseif ($Shops) { 150 } elseif ($RoleEffects -or $WorldConditions) { 105 } elseif ($Town) { 105 } elseif ($Event) { 150 } elseif ($Storage) { 150 } elseif ($Living) { 240 } elseif ($Deep) { 230 } elseif ($Fleet) { 230 } elseif ($Acceptance) { 230 } elseif ($Media) { 150 } elseif ($Explore) { 95 } elseif ($HomeSleep) { 150 } elseif ($Day) { 125 } elseif ($Trip -and $TripVehicle) { 310 } elseif ($Trip) { 175 } elseif ($Boat) { 230 } elseif ($Record) { 130 } elseif ($Hunt) { 90 + $HuntExtra } else { 60 }
+    $seconds = if ($Unified) { 360 } elseif ($Shops) { 150 } elseif ($RoleEffects -or $WorldConditions) { 105 } elseif ($Town) { 105 } elseif ($Event) { 150 } elseif ($Storage) { 150 } elseif ($Living) { 240 } elseif ($Deep) { 230 } elseif ($Fleet) { 230 } elseif ($Acceptance) { 230 } elseif ($Media) { 150 } elseif ($Explore) { 95 } elseif ($HomeSleep) { 150 } elseif ($DemoDays) { 170 } elseif ($Day) { 125 } elseif ($Trip -and $TripVehicle) { 310 } elseif ($Trip) { 175 } elseif ($Boat) { 230 } elseif ($Record) { 130 } elseif ($Hunt) { 90 + $HuntExtra } else { 60 }
     if ($CoastParts) { $seconds = 390 }
     elseif ($Trip -and -not $TripVehicle) { $seconds = 430 }
     elseif ($Boat -and -not $Trip) { $seconds = 280 }
@@ -161,7 +162,7 @@ try {
         }
     }
 
-    if (($Day -or $Media -or $Acceptance -or $Fleet -or $Deep -or $Living) -and $p1Failures.Count -eq 0) {
+    if (($Day -or $DemoDays -or $Media -or $Acceptance -or $Fleet -or $Deep -or $Living) -and $p1Failures.Count -eq 0) {
         # A real second launch of the host on the campaign file the first run left behind.
         $p1Campaign = Join-Path $p1Run 'host.json.campaign.json'
         $p1Reload = Join-Path $p1Run 'host-reload.json'
@@ -169,7 +170,8 @@ try {
         $p1ReloadGraphics = if ($Acceptance) { @('-screen-width', '960', '-screen-height', '540', '-screen-fullscreen', '0') } elseif ($p1IsWindows) { @('-nographics') } else { @('-screen-width', '320', '-screen-height', '200', '-screen-fullscreen', '0') }
         $p1ReloadArgs = (@('-batchmode') + $p1ReloadGraphics + @(
             '-p1-integrated', 'host', '-p1-count', 1, '-p1-port', ($Port + 1), '-p1-report', ('"{0}"' -f $p1Reload),
-            '-logFile', ('"{0}"' -f (Join-Path $p1Run 'host-reload.log')), $(if ($Living) { '-p4-living-reload' } elseif ($Deep) { '-p4-deep-reload' } elseif ($Fleet) { '-p4-fleet-reload' } elseif ($Acceptance) { '-p4-acceptance-reload' } elseif ($Media) { '-p4-media-reload' } else { '-p4-day-reload' }), '1'))
+            '-logFile', ('"{0}"' -f (Join-Path $p1Run 'host-reload.log')), $(if ($Living) { '-p4-living-reload' } elseif ($Deep) { '-p4-deep-reload' } elseif ($Fleet) { '-p4-fleet-reload' } elseif ($Acceptance) { '-p4-acceptance-reload' } elseif ($Media) { '-p4-media-reload' } elseif ($DemoDays) { '-p405-demo-reload' } else { '-p4-day-reload' }), '1'))
+        if ($DemoDays) { $p1ReloadArgs += '-demo' }
         if ($p1IsWindows) { $p1ReloadProcess = Start-Process -FilePath $p1Build -WindowStyle Hidden -PassThru -ArgumentList $p1ReloadArgs }
         else { $p1ReloadProcess = Start-Process -FilePath $p1Build -PassThru -ArgumentList $p1ReloadArgs }
         $p1ReloadProcess.WaitForExit(60000) | Out-Null
@@ -177,6 +179,7 @@ try {
         else {
             $p1ReloadResult = Get-Content -Raw -LiteralPath $p1Reload | ConvertFrom-Json
             [pscustomobject]@{Process='host-reload'; Passed=$p1ReloadResult.passed; Day=$p1ReloadResult.dayReloadNumber; History=$p1ReloadResult.dayReloadHistory; Minute=$p1ReloadResult.dayReloadMinute}
+            if ($DemoDays) { [pscustomobject]@{Process='demo-reload'; Phase=$p1ReloadResult.demoReloadPhase; Day=$p1ReloadResult.demoReloadNumber; History=$p1ReloadResult.demoReloadHistory} }
             if (-not $p1ReloadResult.passed) { $p1Failures += "host-reload: $($p1ReloadResult.errors -join ', ')" }
             if ($Living) {
                 $p45First = Get-Content -Raw -LiteralPath (Join-Path $p1Run 'host.json') | ConvertFrom-Json
