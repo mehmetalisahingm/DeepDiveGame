@@ -1,4 +1,4 @@
-param([ValidateSet(1,2,4)][int]$Players = 4, [int]$Port = 18777, [switch]$Capture, [switch]$Hunt, [switch]$Record, [switch]$Event, [switch]$Town, [switch]$Boat, [switch]$CoastParts, [switch]$Trip, [switch]$Day, [switch]$DemoDays, [switch]$HomeSleep, [switch]$Storage, [switch]$Explore, [switch]$Media, [switch]$Acceptance, [switch]$Fleet, [switch]$Deep, [switch]$Living, [switch]$RoleEffects, [switch]$WorldConditions, [switch]$Shops, [switch]$Unified, [string]$BuildPath = '', [string]$TripVehicle = '', [string]$TripRoute = '', [string]$CampaignSeed = '', [string]$HuntFish = '', [int]$HuntExtra = 0)
+param([ValidateSet(1,2,4)][int]$Players = 4, [int]$Port = 18777, [switch]$Capture, [switch]$Hunt, [switch]$Record, [switch]$Event, [switch]$Town, [switch]$Boat, [switch]$CoastParts, [switch]$Trip, [switch]$Day, [switch]$DemoDays, [switch]$DemoGood, [switch]$HomeSleep, [switch]$Storage, [switch]$Explore, [switch]$Media, [switch]$Acceptance, [switch]$Fleet, [switch]$Deep, [switch]$Living, [switch]$RoleEffects, [switch]$WorldConditions, [switch]$Shops, [switch]$Unified, [string]$BuildPath = '', [string]$TripVehicle = '', [string]$TripRoute = '', [string]$CampaignSeed = '', [string]$HuntFish = '', [int]$HuntExtra = 0)
 $ErrorActionPreference = 'Stop'
 if ($CoastParts -and $Players -ne 2) { throw 'CoastParts senaryosu host + guest (Players 2) gerektirir.' }
 $p1Root = Split-Path -Parent $PSScriptRoot
@@ -56,7 +56,7 @@ function Start-P1Integrated([string]$Name, [string]$Mode, [string]$Reason = '') 
             if ($TripRoute) { $p1Args += @('-p4-trip-route', $TripRoute) }
         }
         if ($Day) { $p1Args += @('-p4-day', '1') }
-        if ($DemoDays) { $p1Args += @('-p405-demo-days', '1', '-demo') }   # #405: the real demo profile, every process
+        if ($DemoDays) { $p1Args += @('-p405-demo-days', '1', '-demo'); if ($DemoGood) { $p1Args += @('-p407-demo-good', '1') } }   # #405: the real demo profile, every process
         if ($HomeSleep) { $p1Args += @('-p4-home', '1') }
         if ($Explore) { $p1Args += @('-p4-explore', '1') }
         if ($Media) { $p1Args += @('-p4-media', '1') }
@@ -179,7 +179,12 @@ try {
         else {
             $p1ReloadResult = Get-Content -Raw -LiteralPath $p1Reload | ConvertFrom-Json
             [pscustomobject]@{Process='host-reload'; Passed=$p1ReloadResult.passed; Day=$p1ReloadResult.dayReloadNumber; History=$p1ReloadResult.dayReloadHistory; Minute=$p1ReloadResult.dayReloadMinute}
-            if ($DemoDays) { [pscustomobject]@{Process='demo-reload'; Phase=$p1ReloadResult.demoReloadPhase; Day=$p1ReloadResult.demoReloadNumber; History=$p1ReloadResult.demoReloadHistory} }
+            if ($DemoDays) { [pscustomobject]@{Process='demo-reload'; Phase=$p1ReloadResult.demoReloadPhase; Day=$p1ReloadResult.demoReloadNumber; History=$p1ReloadResult.demoReloadHistory; Result=$p1ReloadResult.demoReloadResult; Restarted=$p1ReloadResult.demoRestarted}
+                # #407: the result every process showed must be the one the campaign file gives back.
+                Get-ChildItem -LiteralPath $p1Run -Filter '*.json' | Where-Object { $_.Name -notlike '*campaign*' -and $_.Name -notlike 'host-reload*' } | ForEach-Object {
+                    $r = Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json
+                    if ($r.demoFinishedSeen) { [pscustomobject]@{Process=$_.BaseName; DemoResult=$r.demoResult}
+                        if ($r.demoResult -ne $p1ReloadResult.demoReloadResult) { $p1Failures += "demo sonucu farkli: $($_.Name)" } } } }
             if (-not $p1ReloadResult.passed) { $p1Failures += "host-reload: $($p1ReloadResult.errors -join ', ')" }
             if ($Living) {
                 $p45First = Get-Content -Raw -LiteralPath (Join-Path $p1Run 'host.json') | ConvertFrom-Json

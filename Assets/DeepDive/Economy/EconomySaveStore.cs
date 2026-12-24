@@ -176,13 +176,9 @@ namespace DeepDive.Economy
             if (economy == null) economy = GetComponent<EconomyManager>();
             if (economy == null) return Fail("EconomyManager missing");
 
-            var path = SavePath;
-            var temp = path + ".tmp";
+            var temp = SavePath + ".tmp";
             try
             {
-                var directory = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-
                 var effectiveCheckpoint = string.IsNullOrWhiteSpace(economy.LastCheckpointId)
                     ? checkpointId
                     : economy.LastCheckpointId;
@@ -235,24 +231,7 @@ namespace DeepDive.Economy
                     snapshot.Living = loadedLiving;
                     snapshot.HasLiving = true;
                 }
-                var json = JsonUtility.ToJson(snapshot, true);
-                File.WriteAllText(temp, json);
-
-                var verified = JsonUtility.FromJson<EconomySaveData>(File.ReadAllText(temp));
-                if (verified == null || verified.SchemaVersion != EconomySaveData.CurrentSchemaVersion)
-                    throw new InvalidDataException("save verification failed");
-
-                if (File.Exists(path))
-                {
-                    try { File.Replace(temp, path, BackupPath, true); }
-                    catch (PlatformNotSupportedException)
-                    {
-                        File.Copy(path, BackupPath, true);
-                        File.Delete(path);
-                        File.Move(temp, path);
-                    }
-                }
-                else File.Move(temp, path);
+                WriteFile(snapshot);
 
                 checkpointId = effectiveCheckpoint ?? "";
                 // A later re-bind must be handed what is on disk NOW, not what was there at the first load.
@@ -269,6 +248,59 @@ namespace DeepDive.Economy
                 try { if (File.Exists(temp)) File.Delete(temp); } catch { }
                 return Fail(ex.Message);
             }
+        }
+
+        // #407 / #402: replaces the campaign file with day 1 of an empty campaign, through the same verified atomic write; the finished
+        // campaign stays as the .bak. Only the file: the caller closes the room and calls LoadNow. False = nothing was changed.
+        public bool TryWriteNewCampaign(DayProfile profile)
+        {
+            if (profile == null || (CanWrite != null && !CanWrite())) return false;
+            try
+            {
+                // Has* with empty records, so a later load replaces what is still in memory instead of leaving it.
+                WriteFile(new EconomySaveData
+                {
+                    CampaignId = campaignId,
+                    HasDay = true,
+                    Day = new DaySaveData { DayNumber = 1, ClockMinute = profile.StartMinute },
+                    HasExploration = true,
+                    HasMedia = true
+                });
+                LastError = "";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(SavePath + ".tmp")) File.Delete(SavePath + ".tmp"); } catch { }
+                return Fail(ex.Message);
+            }
+        }
+
+        private void WriteFile(EconomySaveData snapshot)
+        {
+            var path = SavePath;
+            var temp = path + ".tmp";
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+
+            var json = JsonUtility.ToJson(snapshot, true);
+            File.WriteAllText(temp, json);
+
+            var verified = JsonUtility.FromJson<EconomySaveData>(File.ReadAllText(temp));
+            if (verified == null || verified.SchemaVersion != EconomySaveData.CurrentSchemaVersion)
+                throw new InvalidDataException("save verification failed");
+
+            if (File.Exists(path))
+            {
+                try { File.Replace(temp, path, BackupPath, true); }
+                catch (PlatformNotSupportedException)
+                {
+                    File.Copy(path, BackupPath, true);
+                    File.Delete(path);
+                    File.Move(temp, path);
+                }
+            }
+            else File.Move(temp, path);
         }
 
         public bool LoadNow()

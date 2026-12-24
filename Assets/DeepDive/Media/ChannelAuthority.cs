@@ -66,6 +66,9 @@ namespace DeepDive.Media
         private int _followers;
         private int _revision;
 
+        // #407: this campaign is scored by DemoChannelGoal instead of the follower-feedback rule. Set before a save is restored.
+        public bool DemoGoal { get; set; }
+
         public int Revision => _revision;
         public int Followers => _followers;
         public int ClipCount => _clipOrder.Count;
@@ -185,7 +188,8 @@ namespace DeepDive.Media
                     OwnerPlayerId = clip.Owner.Value,
                     SubjectId = clip.SubjectId,
                     Title = CleanTitle(title, clip),
-                    QueuedDay = _dayNumber()
+                    QueuedDay = _dayNumber(),
+                    Quality = clip.Quality
                 };
                 _publications[publication.PublicationId] = publication;
                 _publicationOrder.Add(publication.PublicationId);
@@ -254,19 +258,29 @@ namespace DeepDive.Media
                     var range = _weightRange(clip.SubjectId);
                     evidence = ChannelEvidenceRules.ViewsPercent(ChannelEvidence.MatchedCatch, clip.Specimen.WeightGrams, range.Min, range.Max);
                 }
-                ChannelResultRules.Evaluate(clip.Quality, novel, _followers, evidence, out var views, out var followers, out var income);
+                // The demo's millions of subscribers must not feed the credit prices, so its income is always a new channel's.
+                ChannelResultRules.Evaluate(clip.Quality, novel, DemoGoal ? 0 : _followers, evidence, out var views, out var followers, out var income);
                 var settleId = ChannelIds.SettleId(p.PublicationId);
                 if (_rights != null && income > 0 && !_rights.CreditChannelIncome(settleId, income)) continue;
 
                 p.Views = views;
                 p.FollowersGained = followers;
+                p.Quality = clip.Quality;
                 p.Income = income;
                 p.ResultDay = closingDay + 1;
                 p.SettledId = settleId;
                 p.SpecimenId = specimenId;
                 p.EvidencePercent = evidence;
                 if (evidence > 100 && !string.IsNullOrEmpty(specimenId)) _bonusPaidSpecimens.Add(specimenId);
-                _followers = (int)Math.Min(int.MaxValue, (long)_followers + followers);
+                if (DemoGoal)
+                {
+                    // The whole channel is counted again from the settled publications; this one gained what the best total rose by.
+                    var total = DemoTotal();
+                    p.FollowersGained = total - _followers;
+                    p.Views = Math.Max(views, DemoChannelGoal.Points(p.SubjectId, p.Quality) * 2);
+                    _followers = total;
+                }
+                else _followers = (int)Math.Min(int.MaxValue, (long)_followers + followers);
                 _publishedSubjects.Add(p.SubjectId);
                 settled++;
             }
@@ -274,11 +288,18 @@ namespace DeepDive.Media
             return settled;
         }
 
+        private int DemoTotal()
+        {
+            var all = new List<PublicationSave>(_publicationOrder.Count);
+            foreach (var id in _publicationOrder) all.Add(_publications[id]);
+            return DemoChannelGoal.Total(all);
+        }
+
         // ---- persistence -------------------------------------------------------------------------------------
 
         public MediaSaveData ExportMedia()
         {
-            var data = new MediaSaveData { Followers = _followers };
+            var data = new MediaSaveData { Followers = _followers, DemoGoal = DemoGoal };
             foreach (var id in _clipOrder) data.Clips.Add(ClipSave.From(_clips[id]));
             foreach (var id in _publicationOrder) data.Publications.Add(Copy(_publications[id]));
             return data;
@@ -288,7 +309,7 @@ namespace DeepDive.Media
         // the last few). The follower count is exact. The save (ExportMedia) always keeps the whole history.
         public MediaSaveData ExportMirror(int recentWithoutMedia = 12)
         {
-            var data = new MediaSaveData { Followers = _followers };
+            var data = new MediaSaveData { Followers = _followers, DemoGoal = DemoGoal };
             foreach (var id in _clipOrder) data.Clips.Add(ClipSave.From(_clips[id]));
             var kept = 0;
             for (var i = _publicationOrder.Count - 1; i >= 0; i--)
@@ -346,6 +367,7 @@ namespace DeepDive.Media
                     if (!string.IsNullOrEmpty(copy.SettledId) && copy.EvidencePercent > 100 && !string.IsNullOrEmpty(copy.SpecimenId)) _bonusPaidSpecimens.Add(copy.SpecimenId);
                 }
 
+            if (DemoGoal) _followers = DemoTotal();   // counted, never trusted from the file
             Changed();
             return true;
         }
@@ -355,7 +377,7 @@ namespace DeepDive.Media
             PublicationId = p.PublicationId, ClipId = p.ClipId, RecordingId = p.RecordingId, OwnerPlayerId = p.OwnerPlayerId,
             SubjectId = p.SubjectId, Title = p.Title, QueuedDay = p.QueuedDay, ResultDay = p.ResultDay, Views = p.Views,
             FollowersGained = p.FollowersGained, Income = p.Income, SettledId = p.SettledId ?? string.Empty,
-            SpecimenId = p.SpecimenId ?? string.Empty, EvidencePercent = p.EvidencePercent
+            SpecimenId = p.SpecimenId ?? string.Empty, EvidencePercent = p.EvidencePercent, Quality = p.Quality
         };
 
         private void Changed()

@@ -39,6 +39,9 @@ namespace DeepDive.Economy
         public readonly NetworkVariable<byte> DayPhaseValue = new NetworkVariable<byte>();
         // #405: which DayProfile the host runs, so every machine shows the same closing hour and warnings.
         public readonly NetworkVariable<byte> DayProfileCode = new NetworkVariable<byte>();
+        // #407: the finished demo's subscribers, -1 until the last close is on disk. In the same object as the day, so a guest never sees the
+        // finished morning with an older number.
+        public readonly NetworkVariable<int> DemoResultFollowers = new NetworkVariable<int>(-1);
         public readonly NetworkVariable<int> DaySleepingCount = new NetworkVariable<int>();
         public readonly NetworkVariable<int> DayActiveCount = new NetworkVariable<int>();
         public readonly NetworkVariable<int> DayWeatherSeed = new NetworkVariable<int>();
@@ -194,6 +197,11 @@ namespace DeepDive.Economy
             if (DaySleepingCount.Value != state.SleepingPlayers.Count) DaySleepingCount.Value = state.SleepingPlayers.Count;
             if (DayActiveCount.Value != state.ActivePlayers.Count) DayActiveCount.Value = state.ActivePlayers.Count;
             if (DayWeatherSeed.Value != state.WeatherSeed) DayWeatherSeed.Value = state.WeatherSeed;
+        }
+
+        public void PublishDemoResult(int followers)
+        {
+            if (IsServer && DemoResultFollowers.Value != followers) DemoResultFollowers.Value = followers;
         }
 
         public void PublishStorage(int storedCount)

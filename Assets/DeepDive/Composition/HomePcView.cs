@@ -381,36 +381,47 @@ namespace DeepDive.Composition
 
             // #255: the shared goal and where the channel stands (the host's follower count, as mirrored).
             var goal = ChannelGoal.Of(data.Followers);
-            GUI.Label(new Rect(box.x + 10, box.y + 270, 380, 20), ChannelGoal.Describe(data.Followers));
+            GUI.Label(new Rect(box.x + 10, box.y + 270, 380, 20), data.DemoGoal ? DemoChannelGoal.Describe(data.Followers) : ChannelGoal.Describe(data.Followers));
             // This bar describes only progress TO THE NEXT MILESTONE. The
             // 10M percentage displayed at left stays honest and linear.
             // Unlike the old 10M-only meter, this moves visibly from the
             // very first earned followers without pretending 10M is close.
+            var reached = data.DemoGoal ? DemoChannelGoal.Reached(data.Followers) : goal.Reached;
             GUI.Label(new Rect(box.x + 400, box.y + 256, 250, 18),
-                goal.Reached ? "HEDEF TAMAM" :
+                data.DemoGoal ? DemoDaysLeft(local.GetComponent<EconomyPlayerSync>()) : goal.Reached ? "HEDEF TAMAM" :
                 "SONRAKI ESIK: " + ChannelGoal.Format(goal.NextMilestone));
             GUI.Box(new Rect(box.x + 400, box.y + 274, 250, 12), GUIContent.none);
             var barColor = GUI.color;
-            GUI.color = goal.Reached ? new Color(0.45f, 0.95f, 0.45f) : new Color(0.35f, 0.8f, 0.95f);
-            GUI.DrawTexture(new Rect(box.x + 401, box.y + 275, 248f * goal.MilestoneRatio, 10), Texture2D.whiteTexture);
+            GUI.color = reached ? new Color(0.45f, 0.95f, 0.45f) : new Color(0.35f, 0.8f, 0.95f);
+            GUI.DrawTexture(new Rect(box.x + 401, box.y + 275, 248f * (data.DemoGoal ? Mathf.Clamp01(data.Followers / (float)DemoChannelGoal.TargetFollowers) : goal.MilestoneRatio), 10), Texture2D.whiteTexture);
             GUI.color = barColor;
             GUI.Label(new Rect(box.x + 400, box.y + 288, 250, 17),
+                data.DemoGoal ? (reached ? "4 milyon asildi" : ChannelGoal.Format(DemoChannelGoal.TargetFollowers - data.Followers) + " abone kaldi") :
                 goal.Reached ? "10 milyon asildi" :
                 ChannelGoal.Format(goal.RemainingToNext) + " takipci kaldi");
             y = box.y + 308;
+            var best = data.DemoGoal ? DemoChannelGoal.Best(data.Publications) : null;
             for (var i = data.Publications.Count - 1; i >= 0 && y < box.y + 410; i--, y += 20)
             {
                 var p = data.Publications[i];
                 var result = string.IsNullOrEmpty(p.SettledId) ? "sonuc bekleniyor" : $"{p.Views} izlenme, +{p.FollowersGained} takipci, +{p.Income} kredi" +
-                             (p.EvidencePercent > 100 ? $"  (av+cekim %{p.EvidencePercent})" : "");
+                             (p.EvidencePercent > 100 ? $"  (av+cekim %{p.EvidencePercent})" : "") +
+                             (best != null ? "  " + DemoChannelGoal.Text(DemoChannelGoal.VerdictOf(p, best)) : "");
                 GUI.Label(new Rect(box.x + 10, y, 640, 20), $"\"{p.Title}\"  (P{p.OwnerPlayerId}, gun {p.QueuedDay})  -  {result}");
             }
         }
 
-        private static string Label(string subjectId) => subjectId == "sea_bass" ? "Levrek"
+        private static string DemoDaysLeft(EconomyPlayerSync sync)
+        {
+            if (sync == null) return "";
+            var left = DayProfile.Demo.LastDay - sync.DayNumber.Value + 1;
+            return left <= 0 ? "DEMO BITTI" : left == 1 ? "SON GUN" : "KALAN GUN: " + left;
+        }
+
+        internal static string Label(string subjectId) => subjectId == "sea_bass" ? "Levrek"
             : subjectId == "tuna" ? "Ton baligi" : subjectId == "red_snapper" ? "Kirmizi mercan"
             : subjectId == "grouper" ? "Orfoz" : subjectId == "lanternfish" ? "Fener baligi"
-            : subjectId == "event_bioluminescence" ? "Biyoluminesans" : string.IsNullOrEmpty(subjectId) ? "bos kadraj" : subjectId;
+            : subjectId == "event_bioluminescence" ? "Biyoluminesans" : subjectId == DeepProgressionIds.BossId ? "Batigin Bekcisi" : string.IsNullOrEmpty(subjectId) ? "bos kadraj" : subjectId;
 
         private static string Friendly(string reason) => reason switch
         {

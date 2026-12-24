@@ -38,7 +38,17 @@ namespace DeepDive.P1.Lab
                 result.demoReasons.Add(sync.SummaryReason.Value);
                 if (summary == 1) result.demoLostDivers = sync.SummaryLostDivers.Value;
             }
-            if (phase == DayPhase.Finished) { result.demoFinishedSeen = true; result.demoFinishedMinute = minute; }
+            if (phase == DayPhase.Finished)
+            {
+                result.demoFinishedSeen = true;
+                result.demoFinishedMinute = minute;
+                // #407: a number that changes after it was first shown would be a wrong result screen, even for a moment.
+                var shown = sync.DemoResultFollowers.Value;
+                if (shown >= 0 && result.demoResult >= 0 && shown != result.demoResult) result.errors.Add($"demo result changed {result.demoResult} -> {shown}");
+                if (shown >= 0) result.demoResult = shown;
+                result.demoResultVisible |= adapter.GetComponent<DemoResultView>()?.Visible == true;
+            }
+            else if (sync.DemoResultFollowers.Value >= 0) result.errors.Add("demo result shown before the last close");
             else if (day > DayProfile.Demo.LastDay && phase == DayPhase.Running) result.demoRanAfterFinish = true;
         }
 
@@ -53,6 +63,7 @@ namespace DeepDive.P1.Lab
                     if (state.Phase != SessionPhase.Dive || adapter.Connection.IsSceneLoading ||
                         now - sceneStarted < 5f || engine.State.ActivePlayers.Count < result.maxPlayers) return;
                     result.demoPace = engine.Profile == DayProfile.Demo && Mathf.Approximately(engine.GameMinutesPerRealSecond, 1f / 3f);
+                    DemoPublish(1);
                     engine.GameMinutesPerRealSecond = 60f;
                     demoStage = 1; demoStageAt = now; return;
                 case 1:
@@ -66,6 +77,7 @@ namespace DeepDive.P1.Lab
                     if (engine.Phase != DayPhase.Running || engine.State.ActivePlayers.Count < result.maxPlayers || now - demoStageAt < 2f * engine.DayNumber) return;
                     var bed = 0;
                     var today = engine.DayNumber;
+                    DemoPublish(today);
                     foreach (var id in engine.State.ActivePlayers)
                         if (engine.DayNumber == today) HomeBedInteraction.TryEnterBed(id, DayIds.Beds[bed++], demoRequest++);
                     return;
@@ -78,8 +90,37 @@ namespace DeepDive.P1.Lab
                     result.demoRefused = DayLock.IsLocked && DayLock.IsFinished &&
                         !HomeBedInteraction.TryEnterBed(new PlayerId(0), DayIds.Bed0, demoRequest++).Accepted &&
                         engine.DayNumber == 5 && engine.ClockMinute == DayProfile.Demo.StartMinute;
+                    var channel = adapter.GetComponent<MediaNetworkBinding>().Channel;
+                    result.demoLatePublishRefused = ClipArchive.TrySubmit(DemoClip("late", new PlayerId(0), "lanternfish", 4, 4)) == ClipArchiveOutcome.Added &&
+                        channel.TryPublish(new PlayerId(0), "demo-late", "", demoRequest++).ReasonCode == "DayClosing";
                     result.demoHostDone = true;
                     demoStage = 4; return;
+            }
+        }
+
+        private bool DemoGood => Arg("-p407-demo-good") == "1";
+        private int DemoExpected => DemoGood ? 4100000 : 666250;
+
+        private static ClipManifest DemoClip(string id, PlayerId owner, string subject, int quality, int day) =>
+            new ClipManifest("demo-" + id, "rec-demo-" + id, "demo-dive", day, owner, subject, quality, 12f, "hash-" + id, 900000, true, true);
+
+        // LABELLED fixture: finished clips are handed to the real archive and published through the real channel, without filming them or
+        // walking to the PC. Good: five perfect subjects, two of them on the last day. Bad: weak clips, a repeat and a third one in a day.
+        private void DemoPublish(int day)
+        {
+            var good = new[] { ("sea_bass", 4, 1), ("tuna", 4, 2), ("red_snapper", 4, 3), ("grouper", 4, 4), ("lanternfish", 4, 4) };
+            var bad = new[] { ("sea_bass", 1, 1), ("sea_bass", 2, 2), ("tuna", 2, 3), ("grouper", 1, 4), ("red_snapper", 2, 4), ("lanternfish", 1, 4) };
+            var channel = adapter.GetComponent<MediaNetworkBinding>().Channel;
+            var owners = adapter.Session.Roster.Keys.OrderBy(k => k.Value).ToArray();
+            var index = 0;
+            foreach (var (subject, quality, on) in DemoGood ? good : bad)
+            {
+                index++;
+                if (on != day) continue;
+                var owner = owners[index % owners.Length];
+                var id = $"{day}-{index}";
+                if (ClipArchive.TrySubmit(DemoClip(id, owner, subject, quality, day)) != ClipArchiveOutcome.Added ||
+                    !channel.TryPublish(owner, "demo-" + id, "", demoRequest++).Accepted) result.errors.Add("demo publish " + id);
             }
         }
 
@@ -91,23 +132,58 @@ namespace DeepDive.P1.Lab
                 result.demoSummaries.SequenceEqual(new[] { 1, 2, 3, 4 }) &&
                 result.demoReasons.SequenceEqual(new[] { (int)DayCloseReason.Midnight, (int)DayCloseReason.EarlySleep, (int)DayCloseReason.EarlySleep, (int)DayCloseReason.EarlySleep }) &&
                 result.demoLostDivers == expected && result.demoFinishedSeen && result.demoFinishedMinute == DayProfile.Demo.StartMinute &&
-                !result.demoRanAfterFinish &&
-                (!host || (result.demoPace && result.demoSaved && result.demoRefused && result.demoHostDone));
+                !result.demoRanAfterFinish && result.demoResult == DemoExpected && result.demoResultVisible &&
+                (!host || (result.demoLatePublishRefused && result.demoPace && result.demoSaved && result.demoRefused && result.demoHostDone));
             if (!ok) result.errors.Add("demo days proof incomplete");
             return ok;
         }
 
-        // A second launch of the host on the finished demo's own file: still the fifth morning, still not playable.
+        private int demoReloadStage;
+        private float demoReloadAt;
+
+        // A second launch of the host on the finished demo's own file: still the fifth morning, the same result. Then the host starts again:
+        // the room closes, and the next room opens day 1 of an empty campaign.
         private bool HostDemoReload()
         {
-            var engine = adapter.GetComponent<DayNetworkBinding>()?.Engine;
-            if (engine == null || adapter.Connection.Status != ConnectionStatus.Connected) return false;
-            result.demoReloadNumber = engine.DayNumber;
-            result.demoReloadHistory = engine.History.Count;
-            result.demoReloadPhase = engine.Phase.ToString();
-            result.passed = engine.IsFinished && engine.DayNumber == 5 && engine.History.Count == 4 &&
-                engine.ClockMinute == DayProfile.Demo.StartMinute && result.errors.Count == 0;
-            return true;
+            var binding = adapter.GetComponent<DayNetworkBinding>();
+            var engine = binding != null ? binding.Engine : null;
+            var now = Time.realtimeSinceStartup;
+            var sync = FindObjectsByType<EconomyPlayerSync>(FindObjectsSortMode.None).FirstOrDefault(s => s.IsSpawned && s.IsOwner);
+            var store = adapter.GetComponent<EconomySaveStore>();
+            switch (demoReloadStage)
+            {
+                case 0:
+                    if (engine == null || sync == null || sync.DemoResultFollowers.Value < 0 || adapter.Connection.Status != ConnectionStatus.Connected) return false;
+                    result.demoReloadNumber = engine.DayNumber;
+                    result.demoReloadHistory = engine.History.Count;
+                    result.demoReloadPhase = engine.Phase.ToString();
+                    result.demoReloadResult = sync.DemoResultFollowers.Value;
+                    if (!engine.IsFinished || engine.DayNumber != 5 || engine.History.Count != 4 || engine.ClockMinute != DayProfile.Demo.StartMinute)
+                        result.errors.Add("finished demo did not come back");
+                    demoReloadAt = now; demoReloadStage = 1;
+                    if (Arg("-p407-hold").Length > 0) demoReloadAt += 15f;   // time to photograph the window
+                    return false;
+                case 1:
+                    if (now < demoReloadAt + 1f) return false;
+                    if (!DemoResultView.TryRestart(adapter)) { result.errors.Add("restart refused"); return true; }
+                    demoReloadAt = now; demoReloadStage = 2; return false;
+                case 2:
+                    if (now - demoReloadAt > 20f) { result.errors.Add("restart never reached a new room"); return true; }
+                    if (now - demoReloadAt < 3f || adapter.Connection.Status != ConnectionStatus.Offline ||
+                        !adapter.CreateRoom((ushort)(int.Parse(Arg("-p1-port")) + 1))) return false;
+                    demoReloadStage = 3; return false;
+                default:
+                    if (now - demoReloadAt > 20f) { result.errors.Add("the new campaign did not open"); return true; }
+                    if (engine == null || sync == null || engine.Phase != DayPhase.Running || adapter.Connection.Status != ConnectionStatus.Connected ||
+                        sync.DayNumber.Value != 1 || MediaNetworkBinding.HostFollowers != 0) return false;
+                    var disk = JsonUtility.FromJson<EconomySaveData>(File.ReadAllText(store.SavePath));
+                    result.demoRestarted = engine.History.Count == 0 && engine.ClockMinute == DayProfile.Demo.StartMinute &&
+                        sync.DemoResultFollowers.Value == -1 && adapter.GetComponent<EconomyManager>().SharedBalance == 0 &&
+                        adapter.GetComponent<MediaNetworkBinding>().Channel.Publications().Count == 0 &&
+                        disk.Day.DayNumber == 1 && disk.Media.Publications.Count == 0 && disk.SharedBalance == 0 && File.Exists(store.BackupPath);
+                    result.passed = result.demoRestarted && result.errors.Count == 0;
+                    return true;
+            }
         }
     }
 }

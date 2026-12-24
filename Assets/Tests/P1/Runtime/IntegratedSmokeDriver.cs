@@ -59,8 +59,8 @@ namespace DeepDive.P1.Lab
             public List<string> tripTrace = new List<string>();
             // #405 demo days, as this process saw them through its own mirror.
             public List<int> demoDays = new List<int>(), demoSummaries = new List<int>(), demoReasons = new List<int>();
-            public int demoFirstMinute = -1, demoHighestMinute = -1, demoLostDivers = -1, demoFinishedMinute = -1, demoReloadNumber, demoReloadHistory;
-            public bool demoProfileSeen, demoWarningSeen, demoFinishedSeen, demoRanAfterFinish, demoPace, demoSaved, demoRefused, demoHostDone;
+            public int demoFirstMinute = -1, demoHighestMinute = -1, demoLostDivers = -1, demoFinishedMinute = -1, demoReloadNumber, demoReloadHistory, demoResult = -1, demoReloadResult = -1;
+            public bool demoProfileSeen, demoWarningSeen, demoFinishedSeen, demoRanAfterFinish, demoPace, demoSaved, demoRefused, demoHostDone, demoResultVisible, demoLatePublishRefused, demoRestarted;
             public string demoReloadPhase = "";
             public List<int> dayNumbers = new List<int>(), daySummaries = new List<int>();
             public bool dayClockAdvanced, dayMidnightClosed, daySavedOnDisk, dayReloadNoAdvance, dayReplayIgnored,

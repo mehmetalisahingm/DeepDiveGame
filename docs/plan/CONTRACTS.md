@@ -355,6 +355,15 @@ Mehmet onaylı oyuncu/aktif tekne konumunu, Utku dünya-harita dönüşümünü/
 - **Erken uyku:** Kalan süre ertesi güne eklenmez; sonraki gün yine 09:00'da tam gün başlar. Dört günün üst sınırı 156 gerçek dakikadır.
 - **Beşinci sabah:** Dördüncü kapanıştan sonra faz `Morning` → `Finished` olur. Saat 09:00'da durur; satış, yayın, sefer, uyku ve yeni dalış kapalıdır. Bitmiş kayıt diskten yine `Finished` açılır. Sonuç ekranı (#407) `DayEngine.IsFinished` / `DayPhase.Finished` okur.
 
+**Demo kanal hedefi ve sonuç — #407 (D04).** Kod: `Media/DemoChannelGoal.cs`. Yalnız `Demo` profilinde geçerlidir; tam oyunun 10 milyon hedefi ve `ChannelResultRules` değişmez.
+- **Puan:** Kusursuz (kalite 4) normal çekim 820.000, kusursuz boss çekimi 2.400.000 abonedir. Düşük kalite `kalite² / 16` ile çarpılır.
+- **Sınır:** Bir konu bir kez, bir günde en çok 2 yayın sayılır (`CountedPerDay`). 2 değeri çalışma değeridir, kesin karar #411'dedir. `event_bioluminescence` normal konu sayılır.
+- **Toplam:** Bu sınırlar içindeki en iyi geçerli toplam. Kesinleşmiş yayınlardan her seferinde baştan sayılır; dosyadaki `Followers` değerine güvenilmez. Bu yüzden tekrar yükleme çift abone üretmez ve fazladan yayın toplamı düşürmez.
+- **Kayıt:** `PublicationSave.Quality` eklendi. Klip silinse de yayının puanı korunur. `MediaSaveData.DemoGoal` yalnız istemci aynası içindir.
+- **Kredi:** Demo geliri eski formülle, takipçi sayısı 0 kabul edilerek hesaplanır; milyonlar ekonomiye karışmaz.
+- **Sonuç:** Host `EconomyPlayerSync.DemoResultFollowers` alanını yalnız faz `Finished` iken yazar (öncesinde -1). 4.000.000 ve üzeri iyi son, altı kötü sondur. Bütün süreçler bu sayıyı gösterir, kendisi hesaplamaz.
+- **Yeniden başla:** Yalnız host, yalnız bitmiş demoda. Önce boş birinci gün kaydı aynı doğrulamalı yazımla diske geçer (biten kampanya `.bak` olarak kalır), sonra oda kapanır. Yazılamazsa hiçbir şey değişmez. Ekip lobiden yeniden toplanır.
+
 ### İzlenebilir medya ve kanal — P4.2 taslak
 
 Mehmet medya/oynatma, Utku hedef/kalite, Mert PC/arşiv/yayın/para/kayıt sahibidir. Encoding/kapsayıcı/paket seçimi teknik ön denemede netleşir; herhangi bir yöntem henüz doğrulanmış değildir.

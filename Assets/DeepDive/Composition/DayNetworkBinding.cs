@@ -203,6 +203,7 @@ namespace DeepDive.Composition
             for (var i = 0; i < syncs.Length; i++)
             {
                 if (!syncs[i].IsSpawned || !syncs[i].IsServer) continue;
+                syncs[i].PublishDemoResult(state.Phase == DayPhase.Finished ? MediaNetworkBinding.HostFollowers : -1);
                 syncs[i].PublishDay(state);
                 syncs[i].PublishSummary(day.Engine.LastSummary);
                 syncs[i].PublishStorage(economy.StoredCount);
