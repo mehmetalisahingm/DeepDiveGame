@@ -946,7 +946,7 @@ namespace DeepDive.P1.Lab
                 townTraceAt = Time.realtimeSinceStartup + 2f;
                 result.townTrace.Add($"rec t={Time.realtimeSinceStartup - sceneStarted:F0} pos={local.transform.position} stopped={result.recordingStopped} swimming={local.Swimming.Value}");
             }
-            var delta = subject.transform.position - local.RecordingEyePosition;
+            var delta = (P362HeadCameraProbe.Active ? subject.GetComponent<Collider>().bounds.center : subject.transform.position) - local.RecordingEyePosition;   // #362 also shoots it
             var yaw = Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg;
             var pitch = -Mathf.Atan2(delta.y, new Vector2(delta.x, delta.z).magnitude) * Mathf.Rad2Deg;
             // After the take finishes, actually swim to the exit. Do not inject a safe-return flag: SafeReturnZone
@@ -974,6 +974,7 @@ namespace DeepDive.P1.Lab
             {
                 result.recordingStarted = true;
                 if (recordingStartTime == 0) recordingStartTime = Time.realtimeSinceStartup;
+                P362HeadCameraProbe.HuntWhileFilming(local, subject.NetworkObject, Time.realtimeSinceStartup - recordingStartTime);
             }
             else if (recordingStartTime > 0) result.recordingStopped = true;
             if (result.recordingStopped || Time.realtimeSinceStartup < nextAction) return;
@@ -993,7 +994,7 @@ namespace DeepDive.P1.Lab
                     result.mediaTrace.Add($"record start aimed={subject.name}");
                 }
                 nextAction = Time.realtimeSinceStartup + .75f;
-                bridge.ToggleRecordingLocal();
+                if (P362HeadCameraProbe.Active) bridge.ToggleHeadRecordingLocal(); else bridge.ToggleRecordingLocal();
             }
         }
 
@@ -4218,9 +4219,10 @@ namespace DeepDive.P1.Lab
             cameraSeeded = true;
             var economy = adapter.GetComponent<EconomyManager>();
             var seed = economy.ExportSaveData("smoke", "smoke");
-            seed.SharedBalance = 150;
+            var camera = P362HeadCameraProbe.Active ? HeadCameraEquipment.Id : EconomyManager.CameraBasicId;   // #362: no hand camera at all
+            seed.SharedBalance = P362HeadCameraProbe.Active ? HeadCameraEquipment.Price : 150;
             economy.TryRestore(seed);
-            if (!economy.TryPurchase(recorder, EconomyManager.CameraBasicId, 9001).Accepted)
+            if (!economy.TryPurchase(recorder, camera, 9001).Accepted)
                 result.errors.Add("smoke camera seed rejected");
         }
 

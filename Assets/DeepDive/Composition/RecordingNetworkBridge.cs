@@ -80,6 +80,23 @@ namespace DeepDive.Composition
             SubmitLocal(player);
         }
 
+        // The V key, and the same owner intent for the opt-in multiplayer smoke test (#362).
+        public void ToggleHeadRecordingLocal()
+        {
+            var player = LocalPlayer();
+            if (player == null || adapter.Session.State.Phase != SessionPhase.Dive || player.Seated.Value ||
+                player.Passive.Value || player.RepairHandsBusy) return;
+            if (localRecording && !headCameraMode) ShowStatus("STOP HAND CAMERA FIRST");
+            else if (!player.HeadCameraOwned.Value) ShowStatus("KAFA KAMERASI GEREKLI");
+            else
+            {
+                headCameraMode = true;
+                cameraMode = false;
+                if (!localRecording) player.SetHeldEquipmentLocal(HeldEquipmentMode.Harpoon);
+                SubmitLocal(player);
+            }
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
         {
@@ -165,19 +182,7 @@ namespace DeepDive.Composition
 
             if (Application.isFocused && cameraMode && Input.GetKeyDown(KeyCode.R))
                 ToggleRecordingLocal();
-            if (Application.isFocused && Input.GetKeyDown(KeyCode.V) && !player.Seated.Value &&
-                !player.Passive.Value && !player.RepairHandsBusy)
-            {
-                if (localRecording && !headCameraMode) ShowStatus("STOP HAND CAMERA FIRST");
-                else if (!player.HeadCameraOwned.Value) ShowStatus("KAFA KAMERASI GEREKLI");
-                else
-                {
-                    headCameraMode = true;
-                    cameraMode = false;
-                    if (!localRecording) player.SetHeldEquipmentLocal(HeldEquipmentMode.Harpoon);
-                    SubmitLocal(player);
-                }
-            }
+            if (Application.isFocused && Input.GetKeyDown(KeyCode.V)) ToggleHeadRecordingLocal();
             var visible = (cameraMode || localRecording || headCameraMode) && !player.Passive.Value && !player.RepairHandsBusy &&
                 (headCameraMode ? player.HeadCameraOwned.Value : player.CurrentHeldEquipment == HeldEquipmentMode.Camera);
             if (visible)

@@ -62,6 +62,7 @@ namespace DeepDive.Composition
             }
             ShopShelfPresentation.BindStore(shop, store);
             EnsureDisplayLabels(store);
+            EnsureHeadCameraSample(binding, store);
             return binding;
         }
 
@@ -98,6 +99,34 @@ namespace DeepDive.Composition
                 mesh.color = new Color(0.98f, 0.91f, 0.70f);
                 label.AddComponent<DepthTestedText>();
             }
+        }
+
+        // #362: the head camera is sold at the till without a shelf, so nothing in the shop showed it. One sample lies on the counter
+        // beside the till. Cosmetic and local like the labels: no collider, no selection; the purchase stays in the till's list.
+        public const string HeadCameraSampleName = "HeadCameraSample";
+        private static void EnsureHeadCameraSample(EquipmentStoreShopBinding binding, EquipmentStoreLayout store)
+        {
+            var prefab = Resources.Load<HeadCameraRig>(HeadCameraRig.Resource);
+            if (prefab == null || store.Register == null || !binding.IsCatalogOnlyItem(HeadCameraEquipment.Id) ||
+                store.Register.Find(HeadCameraSampleName) != null) return;
+            var sample = new GameObject(HeadCameraSampleName).transform;
+            sample.SetParent(store.Register, false);
+            sample.localPosition = new Vector3(-0.6f, 0f, -0.08f);
+            var model = Instantiate(prefab, sample, false);
+            model.ShowRecording(false);
+            model.transform.localPosition = new Vector3(0f, -0.145f, 0f);        // modelled around a head: rest the strap on the counter
+            model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);      // lens towards the customer
+            var label = new GameObject("HeadCameraLabel");
+            label.transform.SetParent(sample, false);
+            label.transform.localPosition = new Vector3(0f, 0.12f, 0.02f);
+            var mesh = label.AddComponent<TextMesh>();
+            mesh.text = ShopShelfPresentation.Label(HeadCameraEquipment.Id) + "\nKASADAN AL";
+            mesh.anchor = TextAnchor.MiddleCenter;
+            mesh.alignment = TextAlignment.Center;
+            mesh.fontSize = 100;
+            mesh.characterSize = 0.0065f;
+            mesh.color = new Color(0.98f, 0.91f, 0.70f);
+            label.AddComponent<DepthTestedText>();
         }
 
         // Authored displays may not yet cover the full existing equipment catalog.

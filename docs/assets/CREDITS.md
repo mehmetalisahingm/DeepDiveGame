@@ -1,5 +1,9 @@
 # Varlık kaynak kaydı
 
+## Yerel üretim — kafa kamerası — 26 Aralık 2026
+
+`Assets/DeepDive/Art/Resources/HeadCamera/` projeye özgü kodla üretildi: `Assets/Editor/P362HeadCameraBuilder.cs`. Dış model, doku veya ses indirilmedi; lisans yükümlülüğü yok. El kamerasının mevcut malzemelerini kullanır, yeni malzeme yalnız kayıt lambasıdır. Ayrıntı: [P362-HEAD-CAMERA-20261226.md](../reports/P362-HEAD-CAMERA-20261226.md).
+
 ## Yerel üretim — mercan/kaya/deniz bitkisi kiti — 30 Ekim 2026
 
 `Assets/DeepDive/Art/Resources/ReefKit/` (üç mercan, iki kaya, bir deniz otu grubu) projeye özgü kodla üretildi: `Assets/Editor/P411ReefKitBuilder.cs`. Dış model, doku veya ses indirilmedi/yeniden paketlenmedi; lisans yükümlülüğü yok. Ayrıntı: [P411-REEF-KIT-20261030.md](../reports/P411-REEF-KIT-20261030.md).
