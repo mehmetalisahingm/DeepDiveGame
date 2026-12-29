@@ -31,12 +31,21 @@ namespace DeepDive.World
         private const float VerticalWanderFactor = 0.5f;
         private const int WanderAttempts = 8;
         private const float Epsilon = 0.0001f;
+        // #406: running along the edge of the water. How long the edge is remembered after the last touch, how long a
+        // cornered fish holds its dash past the diver, and how much a new heading must beat the present one.
+        private const float EdgeSeconds = 0.6f, DashSeconds = 0.8f, KeepHeading = 0.6f;
+        // A fish that has just got away swims on a moment before it turns back to wandering.
+        private const float SettleSeconds = 0.8f;
+        private const int EdgeHeadings = 16;
+        private static readonly float[] EdgePitches = { float.NaN, 0f, 0.5f };
 
         private readonly SwimTuning tuning;
         private readonly System.Random random;
         private readonly Vector3 home;
         private Vector3 wanderTarget;
         private float repathTimer;
+        private Vector3 edgeHeading;
+        private float edgeTimer, dashTimer, settleTimer;
 
         public FishMotion(SwimTuning tuning, Vector3 home, System.Random random)
         {
@@ -97,6 +106,15 @@ namespace DeepDive.World
             // Turn before touching the wall rather than after: probe a point ahead and steer
             // home if it is already outside. This is what keeps the fish off the boundary.
             var lookAhead = Mathf.Max(MinLookAhead, speed * deltaTime * 4f);
+            if (tuning.Style != SwimStyle.Lurker)
+            {
+                // Just out of the diver's reach it keeps going, at its easy speed; turning straight back would only
+                // bring it into reach again.
+                settleTimer = IsFleeing ? SettleSeconds : settleTimer - deltaTime;
+                if (settleTimer > 0f)
+                    direction = AlongTheEdge(position, FleeDirection(position, LastThreat), speed * deltaTime, lookAhead, deltaTime, water);
+                else edgeTimer = dashTimer = 0f;
+            }
             if (water != null && !water.Contains(position + direction * lookAhead))
             {
                 direction = Direction(position, home);
@@ -138,6 +156,50 @@ namespace DeepDive.World
             var away = Direction(threat, position);
             return away == Vector3.zero ? Vector3.forward : away;
         }
+
+        // A fleeing fish that meets the edge of its water runs along it instead of turning for home: home is towards the
+        // diver, so the next step fled again and the fish shook in place (#406). Of the open headings it takes the one
+        // most away from the diver, favouring the one it already has. With only headings towards the diver left it is
+        // cornered: it picks one and dashes past, rather than changing its mind every step.
+        private Vector3 AlongTheEdge(Vector3 position, Vector3 away, float step, float lookAhead, float deltaTime, IWaterBounds water)
+        {
+            edgeTimer -= deltaTime;
+            dashTimer -= deltaTime;
+            if (!Open(position, away, step, lookAhead, water)) edgeTimer = EdgeSeconds;
+            else if (edgeTimer <= 0f)
+            {
+                edgeHeading = away;
+                return away;
+            }
+            if (dashTimer > 0f && Open(position, edgeHeading, step, lookAhead, water)) return edgeHeading;
+
+            var flat = new Vector3(away.x, 0f, away.z);
+            if (flat.sqrMagnitude < 0.01f) flat = new Vector3(edgeHeading.x, 0f, edgeHeading.z);
+            flat = flat.sqrMagnitude < 0.01f ? Vector3.forward : flat.normalized;
+            var best = Vector3.zero;
+            var bestScore = float.NegativeInfinity;
+            for (var i = 0; i < EdgeHeadings; i++)
+            {
+                var yaw = Quaternion.Euler(0f, i * (360f / EdgeHeadings), 0f) * flat;
+                for (var p = 0; p < EdgePitches.Length; p++)
+                {
+                    var rise = float.IsNaN(EdgePitches[p]) ? Mathf.Clamp(away.y, -0.7f, 0.7f) : EdgePitches[p];
+                    var heading = yaw * Mathf.Sqrt(1f - rise * rise) + Vector3.up * rise;
+                    var score = Vector3.Dot(heading, away) + KeepHeading * Vector3.Dot(heading, edgeHeading);
+                    if (score <= bestScore || !Open(position, heading, step, lookAhead, water)) continue;
+                    best = heading;
+                    bestScore = score;
+                }
+            }
+            if (best == Vector3.zero) return away; // nothing open: Step turns for home, as before
+            if (Vector3.Dot(best, away) < 0f) dashTimer = DashSeconds;
+            edgeHeading = best;
+            return best;
+        }
+
+        // The next step as well as the point ahead: a thin rock can lie between the two.
+        private static bool Open(Vector3 position, Vector3 heading, float step, float lookAhead, IWaterBounds water) =>
+            water == null || (water.Contains(position + heading * lookAhead) && water.Contains(position + heading * step));
 
         private Vector3 WanderDirection(Vector3 position, float deltaTime, IWaterBounds water, FishCompany company)
         {
