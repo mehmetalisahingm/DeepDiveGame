@@ -820,6 +820,25 @@ namespace DeepDive.P4.Tests
                 Assert.AreEqual(me != 0, Enumerable.Range(0, 4).Any(peer => peer != me && Taken(me, peer, Head(peer))), "slot " + me);
         }
 
+        // #207, CI run 52538687333: all four stood round the shared corridor point (-4.7, -43) and none could reach it.
+        [Test]
+        public void TheCrewLeavesTheHouseOneAfterTheOther()
+        {
+            bool Taken(int me, int peer, Vector3 at) => DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeExitTaken(me, peer, at);
+            Vector3 Home(float x, float z) => ContinuousTownLayout.HomeOrigin + new Vector3(x, 0f, z);
+            // Everyone at their morning place: exactly the lowest slot goes, so the queue can neither lock nor start twice.
+            for (var me = 0; me < 4; me++)
+                Assert.AreEqual(me != 0, Enumerable.Range(0, 4).Any(peer => peer != me && Taken(me, peer, ContinuousTownLayout.HomeRig.Spawn(peer))), "slot " + me);
+            // The positions of the locked run: nobody behind may join while someone is at the corner.
+            foreach (var at in new[] { Home(-4.7f, -2f), Home(-4.68f, 4.69f), Home(-4.09f, 5.18f), Home(-4.77f, 5.46f), Home(-5.36f, 5.05f) })
+            {
+                Assert.IsTrue(Taken(1, 0, at), at.ToString());
+                Assert.IsFalse(Taken(0, 1, at), "a higher slot never holds a lower one");
+            }
+            Assert.IsFalse(Taken(3, 0, HomeEntrance.InsideLanding), "at the door the corner is free");
+            Assert.IsFalse(Taken(3, 0, new Vector3(0f, ContinuousTownLayout.WalkSurfaceY, -36f)), "on the street");
+        }
+
         [Test]
         public void FourPlayerDockQueueLeavesTheCentreLaneOpenUntilFrontArrives()
         {
