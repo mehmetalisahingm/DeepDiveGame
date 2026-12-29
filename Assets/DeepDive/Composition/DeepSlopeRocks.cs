@@ -27,6 +27,9 @@ namespace DeepDive.Composition
             (12.5f, 63f, 240f, 3.2f, 3), (-12.5f, 62.5f, 120f, 3.0f, 5), (2.5f, 63f, 10f, 2.8f, 4)
         };
 
+        // The shore kit's sand-coloured rocks read as white spots down here: dark, mossy stone instead (same meshes).
+        public const string MaterialPath = "ReefKit/Materials/RK_RockDeep";
+
         public static string RockId(int rock) => "shore-rock-" + rock;
 
         public static Vector3 FootOf(int index) =>
@@ -71,6 +74,8 @@ namespace DeepDive.Composition
                 if (existing.name == RootName) return;
             var root = new GameObject(RootName);
             SceneManager.MoveGameObjectToScene(root, scene);
+            var stone = Resources.Load<Material>(MaterialPath);
+            if (stone == null) Debug.LogWarning("P355_ROCK_MATERIAL_MISSING " + MaterialPath);
             for (var i = 0; i < Placements.Length; i++)
             {
                 var prefab = ShoreKitPiece.Load(RockId(Placements[i].Rock));
@@ -78,6 +83,13 @@ namespace DeepDive.Composition
                 var rock = Object.Instantiate(prefab, root.transform, false);
                 rock.name = "DeepRock_" + i.ToString("00") + "_" + RockId(Placements[i].Rock);
                 foreach (var c in rock.GetComponentsInChildren<Collider>(true)) Discard(c);
+                if (stone != null)
+                    foreach (var r in rock.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var slots = r.sharedMaterials;
+                        for (var s = 0; s < slots.Length; s++) slots[s] = stone;
+                        r.sharedMaterials = slots;
+                    }
                 rock.transform.localScale = Vector3.one * Placements[i].Scale;
                 Seat(rock.transform, i);
             }
