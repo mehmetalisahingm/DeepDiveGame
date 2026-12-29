@@ -1,0 +1,38 @@
+{
+ "before": {
+  "caught": [
+   "sea_bass oxygen=118 at=(-4.50, 3.85, 6.92) shallow grams=2100",
+   "tuna oxygen=114 at=(-7.89, 4.29, 8.49) shallow grams=2197",
+   "red_snapper oxygen=99 at=(7.96, -4.01, 28.43) reef grams=2539",
+   "grouper oxygen=82 at=(-9.83, -2.72, 27.10) reef grams=3866",
+   "lanternfish oxygen=46 at=(-9.77, -17.23, 59.83) deep grams=324"
+  ],
+  "views": [
+   "tuna Fish_SeaBass_04 at=(-2.77, 6.32, 7.46) shallow from=(-3.17, 9.13, -6.34) distance=13,9 size=1,079",
+   "sea_bass Fish_SeaBass_02 at=(-6.19, 4.15, 7.66) shallow from=(-3.46, 9.02, -4.99) distance=14,0 size=1,063",
+   "red_snapper Fish_SeaBass_08 at=(8.20, -5.43, 33.10) reef from=(6.16, 6.37, 27.03) distance=13,5 size=1,000",
+   "grouper Fish_SeaBass_11 at=(-9.54, -4.42, 33.16) reef from=(-4.78, 7.19, 27.39) distance=13,9 size=1,054",
+   "lanternfish Fish_SeaBass_13 at=(-11.09, -18.40, 55.98) deep from=(-11.61, -6.83, 53.36) distance=12,0 size=0,823",
+   "reward reward:day1:order-fish-quick 80"
+  ],
+  "sold": 5
+ },
+ "after": {
+  "caught": [
+   "sea_bass oxygen=118 at=(-2.49, 3.90, 5.08) shallow grams=1357",
+   "tuna oxygen=112 at=(0.57, 3.09, 8.90) shallow grams=1398",
+   "red_snapper oxygen=99 at=(8.94, -2.74, 29.78) reef grams=956",
+   "grouper oxygen=78 at=(-9.57, -3.18, 27.17) reef grams=3663",
+   "lanternfish oxygen=57 at=(-9.73, -17.65, 54.96) deep grams=573"
+  ],
+  "views": [
+   "sea_bass Fish_SeaBass_03 at=(-2.73, 4.22, 7.76) shallow from=(-1.91, 9.04, -5.36) distance=14,0 size=1,007",
+   "tuna Fish_SeaBass_04 at=(-2.45, 4.76, 9.30) shallow from=(-2.02, 8.95, -4.11) distance=14,0 size=1,040",
+   "red_snapper Fish_SeaBass_07 at=(6.46, -2.64, 30.38) reef from=(6.39, 7.74, 24.55) distance=12,0 size=0,817",
+   "grouper Fish_SeaBass_12 at=(-10.09, -4.28, 37.64) reef from=(-4.78, 6.06, 31.06) distance=13,6 size=0,898",
+   "lanternfish Fish_SeaBass_14 at=(-9.47, -19.60, 58.71) deep from=(-9.52, -6.87, 53.16) distance=14,0 size=0,876",
+   "reward reward:day1:order-fish-quick 80"
+  ],
+  "sold": 5
+ }
+}
