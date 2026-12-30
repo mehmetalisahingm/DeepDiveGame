@@ -445,14 +445,15 @@ namespace DeepDive.P1.Lab
             report.trace.Add(value + " " + adapter.Session.State.Phase + " " + local.transform.position);
             Debug.Log("P46_WORLD_STEP " + report.trace.Last());
         }
-        private bool homeDoorWaiting, homeDoorEntered, homeExitWaiting, homeExitStarted;
+        private bool homeDoorWaiting, homeDoorEntered, homeExitWaiting;
         private void SetRoute(IEnumerable<Vector3> points) { route = points.ToList(); waypoint = 0; }
         private static Vector3 P(float x, float z) => new Vector3(x, ContinuousTownLayout.WalkSurfaceY, z);
         private static Vector3 H(float x, float z) => ContinuousTownLayout.HomeOrigin + new Vector3(x, 0f, z);
         private IEnumerable<Vector3> Outward()
         {
             yield return H(-4.7f, -2f); yield return H(-4.7f, 5f); yield return HomeEntrance.InsideLanding;
-            yield return P(0f, -36f); yield return P(0f, -24f);
+            // Side by side on the street, in the lanes of the way home.
+            yield return HomeStreetStop(slot, expected, HomeDoorQueueZ); yield return HomeStreetStop(slot, expected, -24f);
             // Stop in front of the real equipment store and send the same F request as keyboard input.
             // Separate standing spots let arrivals and departures pass each other at the counter.
             var shop = ContinuousTownLayout.StorefrontPositions[0] +
@@ -460,7 +461,7 @@ namespace DeepDive.P1.Lab
             yield return shop + new Vector3(0f, 0f, 2.8f);
             yield return shop + new Vector3(0f, 0f, 2f);
             yield return shop + new Vector3(0f, 0f, 2.8f);
-            yield return P(0f, -24f); yield return P(0f, -16f);
+            yield return HomeStreetStop(slot, expected, -24f); yield return HomeStreetStop(slot, expected, -16f);
             // The S1 broken rowboat occupies the direct center beach crossing. Walk past its east end.
             yield return P(9f, -16f); yield return DockRush && expected == 4 ? DockGather(slot) : P(9f, -12.5f);
             // #207 four-process artifact 14173737944: rear slots 2/3 reached the
@@ -518,17 +519,24 @@ namespace DeepDive.P1.Lab
         }
         // #207, CI run 52538687333: the way out starts with corridor points all four share. Everyone reached (-4.7, -43) together and
         // stood 0.31-0.66 m from it, each holding the others outside the 0.3 m arrival distance, until the timeout. The crew now
-        // leaves by slot: a diver stays at its bed until every lower slot is round the corridor corner and near the door.
-        public static bool HomeExitTaken(int playerSlot, int peerSlot, Vector3 peer)
+        // walks out by slot, each at least HomeExitGap behind every lower slot. Waiting for a free corridor instead was safe but cost
+        // the last diver 25 s on CI (run 52554737046).
+        public const float HomeExitGap = 2f;
+        // Metres walked from the eastern beds along the corridor to the door; past the door nobody is held up any more.
+        public static float HomeExitProgress(Vector3 position)
         {
-            var landing = HomeEntrance.InsideLanding;
-            var nearDoor = Mathf.Abs(peer.x - landing.x) < 2f && peer.z > landing.z - .8f;
-            return peerSlot < playerSlot && peer.z < landing.z + .6f && !nearDoor;
+            var home = ContinuousTownLayout.HomeOrigin;
+            float x = position.x - home.x, z = position.z - home.z;
+            if (position.z > HomeEntrance.InsideLanding.z + .6f) return float.PositiveInfinity;
+            if (x < -4f) return 6.2f + Mathf.Clamp(z + 2f, 0f, 7f);
+            return z < 2f ? Mathf.Clamp(1.5f - x, 0f, 6.2f) : 13.2f + Mathf.Max(0f, x + 4.7f);
         }
+        public static bool HomeExitHolds(int playerSlot, Vector3 position, int peerSlot, Vector3 peer) =>
+            peerSlot < playerSlot && HomeExitProgress(peer) < HomeExitProgress(position) + HomeExitGap;
         private bool HomeExitBusy()
         {
             foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
-                if (p.IsSpawned && p != local && HomeExitTaken(slot, (int)p.OwnerClientId, p.transform.position)) return true;
+                if (p.IsSpawned && p != local && HomeExitHolds(slot, local.transform.position, (int)p.OwnerClientId, p.transform.position)) return true;
             return false;
         }
         public static Vector3 HomeReturnStop(int playerSlot) => H(2f + playerSlot * .8f, -2.4f);
@@ -635,16 +643,15 @@ namespace DeepDive.P1.Lab
                     Debug.Log($"P207_DOCK_QUEUE_RELEASE slot={slot} position={local.transform.position}");
                 dockRearWaiting = false;
             }
-            // #207: out of the house one after the other (see HomeExitTaken).
-            if (step == 1 && expected == 4 && waypoint == 0 && !homeExitStarted)
+            // #207: out of the house in a spaced line (see HomeExitHolds); waypoint 2 is the inside landing.
+            if (step == 1 && expected == 4 && waypoint <= 2)
             {
                 if (HomeExitBusy())
                 {
-                    if (!homeExitWaiting) Debug.Log($"P207_HOME_EXIT_WAIT slot={slot} at={local.transform.position}");
+                    if (!homeExitWaiting) Debug.Log($"P207_HOME_EXIT_HOLD slot={slot} waypoint={waypoint} at={local.transform.position}");
                     homeExitWaiting = true; Stop(); return false;
                 }
-                Debug.Log($"P207_HOME_EXIT_START slot={slot} waited={homeExitWaiting} at={local.transform.position}");
-                homeExitStarted = true;
+                homeExitWaiting = false;
             }
             // #207: single file through the house door on the way home (see HomeDoorTaken).
             if (step == 5 && expected == 4 && waypoint == 5 && !homeDoorEntered)
