@@ -820,6 +820,52 @@ namespace DeepDive.P4.Tests
                 Assert.AreEqual(me != 0, Enumerable.Range(0, 4).Any(peer => peer != me && Taken(me, peer, Head(peer))), "slot " + me);
         }
 
+        // #207, CI run 52538687333: all four stood round the shared corridor point (-4.7, -43) and none could reach it.
+        [Test]
+        public void TheCrewLeavesTheHouseInASpacedLine()
+        {
+            const float dt = .05f, speed = 4f;
+            var path = new[] { HomeLocal(-4.7f, -2f), HomeLocal(-4.7f, 5f), XZ(HomeEntrance.InsideLanding), new Vector2(0f, -36f) };
+            var at = Enumerable.Range(0, 4).Select(i => XZ(ContinuousTownLayout.HomeRig.Spawn(i))).ToArray();
+            var next = new int[4];
+            Vector3 World(Vector2 p) => new Vector3(p.x, WalkY, p.y);
+            var nearest = float.PositiveInfinity;
+            var time = 0f;
+            for (; time < 30f && next.Any(n => n < path.Length); time += dt)
+            {
+                var seen = at.ToArray();
+                for (var me = 0; me < 4; me++)
+                {
+                    if (next[me] >= path.Length) continue;
+                    if (next[me] <= 2 && Enumerable.Range(0, 4).Any(peer => peer != me &&
+                        DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeExitHolds(me, World(seen[me]), peer, World(seen[peer])))) continue;
+                    at[me] = Vector2.MoveTowards(at[me], path[next[me]], speed * dt);
+                    if (Vector2.Distance(at[me], path[next[me]]) < .3f) next[me]++;
+                }
+                for (var a = 0; a < 4; a++)
+                    for (var b = a + 1; b < 4; b++)
+                        if (next[a] < path.Length && next[b] < path.Length) nearest = Mathf.Min(nearest, Vector2.Distance(at[a], at[b]));
+            }
+            Assert.IsTrue(next.All(n => n == path.Length), "everyone gets out: " + string.Join(",", next));
+            Assert.Greater(nearest, 2f * Radius, "nobody walks through another diver");
+            Assert.Less(time, 9f, "the line costs the last diver only a few seconds");
+        }
+
+        [Test]
+        public void FourPlayersWalkOutInTheirOwnClearStreetLanes()
+        {
+            ContinuousTownScene.With(scene =>
+            {
+                for (var slot = 0; slot < 4; slot++)
+                {
+                    Vector2 Lane(float z) => XZ(DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeStreetStop(slot, 4, z));
+                    var walk = WalkWithRadius(Radius + Skin, XZ(HomeEntrance.InsideLanding), Lane(DeepDive.P1.Lab.ContinuousWorldSmokeDriver.HomeDoorQueueZ),
+                        Lane(-24f), StreetMiddle, StoreDoorOutside, StreetMiddle, Lane(-24f), Lane(-16f), new Vector2(9f, -16f));   // as TownStoreRoute.Next steers
+                    Assert.IsEmpty(walk.Failures, Report("outbound lane " + slot, walk));
+                }
+            }, furnitureProxies: true);
+        }
+
         [Test]
         public void FourPlayerDockQueueLeavesTheCentreLaneOpenUntilFrontArrives()
         {
